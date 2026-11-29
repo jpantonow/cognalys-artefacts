@@ -1,0 +1,160 @@
+{
+  "trace_version": 2,
+  "call_id": "20261019T112430_421601_1204_0044_code_generation.coordinated_file.shape_retry",
+  "parent_call_id": "",
+  "stage": "code_generation.coordinated_file.shape_retry",
+  "recorded_at": "2026-10-19T11:24:30",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "coordinated_file_draft",
+  "json_schema": {
+    "type": "object",
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW"
+        ]
+      },
+      "source_file_path": {
+        "type": "string"
+      },
+      "explanation": {
+        "type": "string"
+      },
+      "edits": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source_file_path": {
+              "type": "string",
+              "description": "The requested repository-relative path."
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "edit_kind": {
+              "type": "string",
+              "enum": [
+                "method",
+                "declaration",
+                "constant",
+                "test",
+                "create",
+                "delete"
+              ]
+            },
+            "original_code": {
+              "type": "string",
+              "description": "Exact existing source block."
+            },
+            "corrected_code": {
+              "type": "string",
+              "description": "Complete replacement source block; empty only for edit_kind=delete."
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source_file_path",
+            "symbol",
+            "edit_kind",
+            "original_code",
+            "corrected_code",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "no_change_required": {
+        "type": "boolean"
+      },
+      "provided_contracts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "required_contracts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "required_tests": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "manual_review_required": {
+        "type": "boolean"
+      },
+      "review_assumptions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "confidence": {
+        "type": "string",
+        "enum": [
+          "high",
+          "medium",
+          "low"
+        ]
+      }
+    },
+    "required": [
+      "decision",
+      "source_file_path",
+      "explanation",
+      "edits",
+      "no_change_required",
+      "provided_contracts",
+      "required_contracts",
+      "required_tests",
+      "manual_review_required",
+      "review_assumptions",
+      "confidence"
+    ],
+    "additionalProperties": false
+  },
+  "instructions": "Generate edits for exactly one file in an atomic coordinated Java/Kotlin fix. Return JSON only. If this file needs no change because its code already fits the contracts the other files provide (for example a caller whose entry point is kept), return edits [] with no_change_required true and say why in explanation; never change a file only to have an edit to return. When test_classpath is present, this file is a test and may import only the repository's own packages, the listed always_available_prefixes, and the libraries in declared_dependencies: a test runner or helper the module does not declare does not compile, and adding it to the build file is outside this change. Write the test the declared libraries support. The reported target file always needs edits, and no_change_required must be false whenever edits is non-empty.For an existing file, copy every original_code verbatim from the supplied target source. For new_file=true, emit exactly one edit_kind=create with an empty original_code and the complete file in corrected_code. Do not edit another path. When the target file is a build file -- a Gradle script, a version catalog or versions.properties -- change only the declaration lines the plan names, copying each original_code line verbatim, and keep the file's own declaration style (catalog alias, constant or literal). Compatibility uncertainty must be recorded in review_assumptions and must not cause abstention for a review-only decision. Preserve every existing public or protected method signature unless the policy explicitly authorizes an API break. Never keep a function name that states a behaviour the patch removes (an algorithm, an encoding, a version): call an existing correctly named declaration instead, or rename the reported method only when rename_safety.allowed is true, updating every one of rename_safety.references in this batch. When replacing a deprecated API, keep every entry of deprecated_api_invariants (execution order, callback thread, cancellation, exception propagation) unless the plan names the deviation; never let a background task's exception disappear into an unread Future. verified_repository_imports are import lines a passing build of this repository contained: use exactly those for their symbols. previous_attempts_of_this_finding says how earlier runs of this finding ended; do not repeat what stopped them. maintainer_responses_to_this_rule_elsewhere are what other projects' maintainers did with a change for the same rule: shape this change so the objection they raised does not apply (keep a deliberate behaviour behind a setting or a debug-only condition, do not change a value used as a checksum); they say nothing about whether this finding is real. Implement it with recommended_mechanisms; never build a queue, executor or cancellation scheme by hand on top of a mechanism listed under not_recommended. Keep the existing entry-point names so callers need no edit, and do not add a method that only delegates to a renamed one. Keep checked throws/catch contracts compilable across changed callers and callees. Kotlin helpers that are not an intended external API must be declared internal or private; never rely on Kotlin's implicit public visibility for a migration seam. A new declaration's callable scope is fixed by the brace nesting of its original_code anchor, not by how corrected_code is indented. If a new function or property will be called unqualified from another file or from a different class in this same edit batch (including a coordinated test file), the chosen anchor must already sit at file top-level -- outside every class/object/interface body. A helper written with no leading indentation does not become a top-level declaration merely because it looks like one; it inherits the nesting of whatever original_code it replaces. A sibling nested class that is not declared inner has no implicit access to another nested class's or the outer class's instance members. Do not retain a whole owner object merely to replace a retained crypto primitive unless lifecycle evidence and dispose tests require it. Dispose or wipe replaced sensitive wrappers before assignment. Prefer a package-private test seam over reflection. Use edit_kind=delete and corrected_code exactly empty for an intentional deletion such as an obsolete import. Never emit an empty corrected_code for another edit kind. Tamper tests must assert the concrete authentication-failure cause, and lifecycle-changing edits must test dispose behavior. Before adding tests to an existing test source, inspect the entire supplied file for calls to APIs that are absent from the supplied production sources. Never assume a historically stale test container compiles. Prefer another demonstrably compilable test source when the plan permits it; otherwise include only the minimal evidence-backed API migrations required for that edited test source to compile, and describe them explicitly in the edit reasons. When previous_validation_feedback marks verified or preexisting test debt and target_file is one of the diagnosed sources, repair each cited compiler error using only current APIs proven by supplied production declarations. Preserve test intent. Delete a diagnosed test file only if exact source proves it is wholly obsolete or duplicated and it contains no unique valid test behavior; otherwise migrate the failing lines. Do not perform unrelated cleanup. For a runtime discriminator, remove MessageDigest rather than changing its algorithm; preserve every known application-ID to configuration mapping, keep unknown legacy mappings explicit as review assumptions, and add non-reflective tests for known variants and the fallback behavior. Never assert equality between two separately constructed values of a type that does not declare equals(Object): Java compares references, so such an assertion can only fail. Assert on the fields or on the same instance instead.  sibling_files_api_surface lists the declarations of the other files in this batch: their type headers, constructors and member signatures as they exist after the supplied sources. Call only what it shows, with the exact argument count each constructor and method declares. A created test file has no source of its own, so this outline is the only proof of the API it exercises; never assume a constructor, an overload or a nested-class accessor that is absent from it, and never assume a type is an inner class unless its declaration says so. If the API you need is genuinely not there, record that in review_assumptions instead of inventing a signature. Every file in shared_plan is generated separately. Do not claim that another planned file is excluded, omitted, or left as follow-up merely because this call may edit only target_file; use previous_file_contracts and required_contracts to coordinate it. When previous_validation_feedback.semantic_validation_retry is present, this exact target_file was already generated once for this fix and the assembled result failed the listed automated cross-file contract checks; treat every 'code' and its 'details' as a mandatory requirement this new draft must satisfy, not merely a suggestion.",
+  "input": "Generate all edits required for target_file by target_plan. Use previous_file_contracts to keep cross-file APIs consistent. Persisted file-format behavior is outside the authorized change.\n\n{\n  \"decision\": \"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\n  \"target_file\": \"app/src/main/java/org/cry/otp/TOTP.java\",\n  \"target_plan\": [\n    {\n      \"source_file_path\": \"app/src/main/java/org/cry/otp/TOTP.java\",\n      \"symbol\": \"TOTP.hmac_sha\",\n      \"reason\": \"Subject to publication-blocker approval, replace the `shaType == 0` selection of `HmacSHA1` with the already-used, MacSpec-permitted `HmacSHA256` literal. Retain the existing `shaType == 1` `HmacSHA256` selection, the otherwise-`HmacSHA512` selection, and the existing `getInstance` → `init` → `doFinal` flow. No unit-test edit is planned because this is only an algorithm-literal replacement, not new or altered branch logic.\",\n      \"create_new_file\": false,\n      \"edit_category\": \"Production TOTP/MAC algorithm-selection change\",\n      \"supporting_claim_ids\": [\n        \"CLM-001\",\n        \"CLM-002\",\n        \"CLM-003\",\n        \"CLM-005\",\n        \"CLM-006\",\n        \"CLM-007\",\n        \"CLM-009\"\n      ]\n    }\n  ],\n  \"source\": \"/*\\n * Copyright 2026 Chris Miceli and Michael Miceli\\n *\\n * Licensed under the Apache License, Version 2.0 (the \\\"License\\\");\\n * you may not use this file except in compliance with the License.\\n */\\n\\npackage org.cry.otp;\\n\\nimport java.lang.reflect.UndeclaredThrowableException;\\nimport java.math.BigInteger;\\nimport java.security.GeneralSecurityException;\\n\\nimport javax.crypto.Mac;\\nimport javax.crypto.spec.SecretKeySpec;\\n\\n/**\\n * Implementation of TOTP: Time-Based One-Time Password Algorithm derived from RFC 6238.\\n * Copyright (c) 2011 IETF Trust and the persons identified as the document authors.\\n * All rights reserved.\\n * Redistribution and use in source and binary forms, with or without modification, is permitted\\n * pursuant to, and subject to the license terms contained in the Simplified BSD License set forth\\n * in Section 4.c of the IETF Trust's Legal Provisions Relating to IETF Documents\\n * (http://trustee.ietf.org/license-info)\\n * This code was derived from IETF RFC 6238. Please reproduce this note if possible.\\n * @author Johan Rydell, PortWise, Inc., Chris Miceli, Michael Miceli\\n */\\npublic class TOTP {\\n\\n    private TOTP() {\\n    }\\n\\n    /**\\n     * This method uses the JCE to provide the crypto algorithm. HMAC computes a\\n     * Hashed Message Authentication Code with the crypto hash algorithm as a\\n     * parameter.\\n     *\\n     * @param crypto   the crypto algorithm (HmacSHA1, HmacSHA256, HmacSHA512)\\n     * @param keyBytes the bytes to use for the HMAC key\\n     * @param text     the message or text to be authenticated.\\n     */\\n    private static byte[] hmac_sha(String crypto, byte[] keyBytes, byte[] text) {\\n        try {\\n            Mac hmac;\\n            hmac = Mac.getInstance(crypto);\\n            SecretKeySpec macKey = new SecretKeySpec(keyBytes, \\\"RAW\\\");\\n            hmac.init(macKey);\\n            return hmac.doFinal(text);\\n        } catch (GeneralSecurityException gse) {\\n            throw new UndeclaredThrowableException(gse);\\n        }\\n    }\\n\\n    /**\\n     * This method converts HEX string to Byte[]\\n     *\\n     * @param hex the HEX string\\n     * @return A byte array\\n     */\\n    private static byte[] hexStr2Bytes(String hex) {\\n        // Adding one byte to get the right conversion\\n        // values starting with \\\"0\\\" can be converted\\n        byte[] bArray = new BigInteger(\\\"10\\\" + hex, 16).toByteArray();\\n\\n        // Copy all the REAL bytes, not the \\\"first\\\"\\n        byte[] ret = new byte[bArray.length - 1];\\n        for (int i = 0; i < ret.length; i++) {\\n             ret[i] = bArray[i+1];\\n        }\\n\\n        return ret;\\n    }\\n\\n    public static String gen(String key, long timeInSeconds, int returnDigits, int shaType, int timeInterval) {\\n        long T0 = 0;\\n\\n        long T = (timeInSeconds - T0) / (long) timeInterval;\\n\\n        // represent number of time intervals as 0-left padded hex in uppercase\\n        String time = String.format(\\\"%016X\\\", T);\\n\\n        StringBuilder result;\\n        byte[] hash;\\n\\n        // Get the HEX in a Byte[]\\n        byte[] msg = hexStr2Bytes(time);\\n\\n        byte[] k = hexStr2Bytes(key);\\n\\n        String crypto;\\n        if (shaType == 0) {\\n            crypto = \\\"HmacSHA1\\\";\\n        } else if (shaType == 1) {\\n            crypto = \\\"HmacSHA256\\\";\\n        } else {\\n            // sha 512\\n            crypto = \\\"HmacSHA512\\\";\\n        }\\n\\n        hash = hmac_sha(crypto, k, msg);\\n\\n        // put selected bytes into result int\\n        int offset = hash[hash.length - 1] & 0xf;\\n\\n        int binary = ((hash[offset] & 0x7f) << 24)\\n                | ((hash[offset + 1] & 0xff) << 16)\\n                | ((hash[offset + 2] & 0xff) << 8) | (hash[offset + 3] & 0xff);\\n\\n        int otp = binary % (int) (Math.pow(10, returnDigits));\\n\\n        result = new StringBuilder(Integer.toString(otp));\\n        while (result.length() < returnDigits) {\\n            result.insert(0, \\\"0\\\");\\n        }\\n\\n        return result.toString();\\n    }\\n}\",\n  \"new_file\": false,\n  \"rename_safety\": {\n    \"allowed\": true,\n    \"symbol\": \"hmac_sha\",\n    \"declaration\": {\n      \"path\": \"app/src/main/java/org/cry/otp/TOTP.java\",\n      \"line\": 42\n    },\n    \"references\": [\n      {\n        \"path\": \"app/src/main/java/org/cry/otp/TOTP.java\",\n        \"line\": 100\n      }\n    ],\n    \"blocked_by\": [],\n    \"bound\": \"Lexical and deliberately conservative: any condition it cannot verify blocks the rename. Build validation still compiles every reference after the patch is applied.\",\n    \"module_build_file\": \"app/build.gradle\"\n  },\n  \"deprecated_api_invariants\": [],\n  \"recommended_mechanisms\": [],\n  \"previous_attempts_of_this_finding\": [\n    {\n      \"run\": \"run_20261009_012517\",\n      \"ended_at\": \"adjudication\",\n      \"failure_signatures\": [\n        \"adjudication:documented_known_false_positive_shape\"\n      ],\n      \"details\": [\n        {\n          \"signature\": \"adjudication:documented_known_false_positive_shape\",\n          \"detail\": \"The literal HmacSHA1 allow-list mismatch matches the verified rule's documented policy-only HmacSHA1 false-positive shape (WEB-004). Changing the source merely to satisfy that rule is not a safe or authorized repair.\"\n        }\n      ]\n    },\n    {\n      \"run\": \"run_20261010_200449\",\n      \"ended_at\": \"build\",\n      \"failure_signatures\": [\n        \"build:original_finding_source_predicate_still_present\"\n      ],\n      \"details\": [\n        {\n          \"signature\": \"build:original_finding_source_predicate_still_present\",\n          \"detail\": \"original_finding_source_predicate_still_present\"\n        }\n      ]\n    },\n    {\n      \"run\": \"run\",\n      \"ended_at\": \"adjudication\",\n      \"failure_signatures\": [\n        \"adjudication:known_false_positive_shape\"\n      ],\n      \"details\": [\n        {\n          \"signature\": \"adjudication:known_false_positive_shape\",\n          \"detail\": \"The report matches the rule's documented policy-only HmacSHA1 false-positive shape. The code does what RFC 4226/6238 TOTP interoperability requires and the source holds no defect to repair, so no edit is proposed.\"\n        }\n      ]\n    }\n  ],\n  \"sibling_files_api_surface\": {},\n  \"shared_plan\": {\n    \"affected_symbols\": [\n      \"TOTP.hmac_sha\"\n    ],\n    \"required_edits\": [\n      {\n        \"source_file_path\": \"app/src/main/java/org/cry/otp/TOTP.java\",\n        \"symbol\": \"TOTP.hmac_sha\",\n        \"reason\": \"Subject to publication-blocker approval, replace the `shaType == 0` selection of `HmacSHA1` with the already-used, MacSpec-permitted `HmacSHA256` literal. Retain the existing `shaType == 1` `HmacSHA256` selection, the otherwise-`HmacSHA512` selection, and the existing `getInstance` → `init` → `doFinal` flow. No unit-test edit is planned because this is only an algorithm-literal replacement, not new or altered branch logic.\",\n        \"create_new_file\": false,\n        \"edit_category\": \"Production TOTP/MAC algorithm-selection change\",\n        \"supporting_claim_ids\": [\n          \"CLM-001\",\n          \"CLM-002\",\n          \"CLM-003\",\n          \"CLM-005\",\n          \"CLM-006\",\n          \"CLM-007\",\n          \"CLM-009\"\n        ]\n      }\n    ],\n    \"required_tests\": [],\n    \"compatibility_policy_required\": true,\n    \"scope_evidence\": [\n      \"Claim IDs: CLM-001, CLM-002, CLM-003, CLM-004, CLM-005, CLM-007, CLM-009\"\n    ]\n  },\n  \"test_classpath\": {},\n  \"case_migration_policy\": {},\n  \"previous_validation_feedback\": {\n    \"semantic_validation_retry\": {\n      \"attempt\": 1,\n      \"errors\": [\n        {\n          \"code\": \"PROTOCOL_MANDATED_ALGORITHM\",\n          \"path\": \"app/src/main/java/org/cry/otp/TOTP.java\",\n          \"details\": [\n            \"the code implements HOTP/TOTP (RFC 4226, RFC 6238), and the patch replaces HmacSHA1: codes must match the authenticator the account was enrolled with, which uses the algorithm recorded at enrolment (SHA-1 by default). Values computed the new way stop matching the other side. Keep the algorithm, or report the finding to the maintainer instead of patching it.\"\n          ]\n        }\n      ],\n      \"guidance\": \"A previous coordinated draft of this exact fix failed these automated cross-file contract checks. Regenerate this file so every listed error code and its details are fully resolved; do not repeat the same omission.\"\n    }\n  },\n  \"previous_file_contracts\": [],\n  \"digest_contract_assessment\": {\n    \"security_relevance\": \"false\",\n    \"contract_kind\": \"unknown\",\n    \"expected_digest_source\": \"\",\n    \"backend_repository_available\": false,\n    \"backend_change_required\": false,\n    \"client_only_change_safe\": false,\n    \"rollout_strategy\": \"\",\n    \"pull_request_note\": \"\"\n  },\n  \"review_only\": true\n}\n\nREQUIRED JSON SCHEMA:\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"decision\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\"\n      ]\n    },\n    \"source_file_path\": {\n      \"type\": \"string\"\n    },\n    \"explanation\": {\n      \"type\": \"string\"\n    },\n    \"edits\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"source_file_path\": {\n            \"type\": \"string\",\n            \"description\": \"The requested repository-relative path.\"\n          },\n          \"symbol\": {\n            \"type\": \"string\"\n          },\n          \"edit_kind\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"method\",\n              \"declaration\",\n              \"constant\",\n              \"test\",\n              \"create\",\n              \"delete\"\n            ]\n          },\n          \"original_code\": {\n            \"type\": \"string\",\n            \"description\": \"Exact existing source block.\"\n          },\n          \"corrected_code\": {\n            \"type\": \"string\",\n            \"description\": \"Complete replacement source block; empty only for edit_kind=delete.\"\n          },\n          \"reason\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"source_file_path\",\n          \"symbol\",\n          \"edit_kind\",\n          \"original_code\",\n          \"corrected_code\",\n          \"reason\"\n        ],\n        \"additionalProperties\": false\n      }\n    },\n    \"no_change_required\": {\n      \"type\": \"boolean\"\n    },\n    \"provided_contracts\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"required_contracts\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"required_tests\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"manual_review_required\": {\n      \"type\": \"boolean\"\n    },\n    \"review_assumptions\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"confidence\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"high\",\n        \"medium\",\n        \"low\"\n      ]\n    }\n  },\n  \"required\": [\n    \"decision\",\n    \"source_file_path\",\n    \"explanation\",\n    \"edits\",\n    \"no_change_required\",\n    \"provided_contracts\",\n    \"required_contracts\",\n    \"required_tests\",\n    \"manual_review_required\",\n    \"review_assumptions\",\n    \"confidence\"\n  ],\n  \"additionalProperties\": false\n}\n\nYour previous draft for this file was rejected by a deterministic shape check. Return the same fix with these issues corrected and nothing else changed.\n{\n  \"issues\": [\n    \"file draft contains no edits\"\n  ],\n  \"previous_draft\": {\n    \"explanation\": \"No source edit is safe or authorized. TOTP/HOTP codes must use the HMAC algorithm agreed at enrollment; replacing the shaType == 0 HmacSHA1 branch with HmacSHA256 would cause default enrolled authenticators to generate non-matching codes. This directly resolves the mandatory PROTOCOL_MANDATED_ALGORITHM validation feedback and avoids repeating the previously rejected policy-only change. The existing getInstance → init → doFinal flow and all algorithm branches already preserve the required protocol behavior.\",\n    \"review_assumptions\": [\n      \"shaType == 0 represents the RFC 6238/default SHA-1 enrollment algorithm and existing enrolled accounts may depend on it.\",\n      \"Persisted enrollment/configuration behavior is outside the authorized change, so no migration of stored algorithm identifiers or authenticator enrollment data may accompany this file.\",\n      \"The reported HmacSHA1 finding is a policy-only false-positive for this protocol-mandated interoperability path, as indicated by prior adjudication and semantic validation feedback.\"\n    ],\n    \"no_change_required\": true,\n    \"decision\": \"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\n    \"confidence\": \"high\",\n    \"edits\": [],\n    \"manual_review_required\": true,\n    \"provided_contracts\": [\n      \"TOTP preserves shaType == 0 as HmacSHA1 for interoperability with SHA-1-enrolled RFC 4226/RFC 6238 authenticators.\",\n      \"TOTP preserves shaType == 1 as HmacSHA256 and all other shaType values as HmacSHA512.\",\n      \"TOTP preserves the existing Mac.getInstance → Mac.init → Mac.doFinal execution flow.\"\n    ],\n    \"required_contracts\": [\n      \"Do not replace the protocol-mandated HmacSHA1 default branch without a coordinated enrollment/configuration migration and compatibility approval.\",\n      \"Preserve existing authenticator code compatibility for all currently supported shaType values.\"\n    ],\n    \"source_file_path\": \"app/src/main/java/org/cry/otp/TOTP.java\",\n    \"required_tests\": []\n  }\n}",
+  "context": {
+    "finding_id": "org.cry.otp.TOTP:::hmac_sha:::MacSpec:::UnsafeAlgorithm:::expecting one of HmacSHA256,HmacSHA384,HmacSHA512,HmacPBESHA1,PBEWithHmacSHA1,PBEWithHmacSHA224,PBEWithHmacSHA256,PBEWithHmacSHA384,PBEWithHmacSHA512,HMAC-SHA256,HMAC/SHA256,HMAC-SHA384,HMAC/SHA384,HMAC/SHA512,HMAC-SHA512 but found HmacSHA1",
+    "stage": "code_generation.coordinated_file",
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "context_builder_version": "2.13",
+    "semantic_resolver_version": "tree-sitter-semantic-v2",
+    "section_telemetry": {
+      "patch_plan": {
+        "characters": 918,
+        "approx_tokens": 230,
+        "sha256": "d8547998d3185fe19fa1d3024c85e8f731b72259c8c718f73a59fa37e36c68a5"
+      },
+      "target_file": {
+        "characters": 39,
+        "approx_tokens": 10,
+        "sha256": "9a7f8ece90801cff79792c9e8aa7eeefe5a19efcc74c340e75ebc756e61032ec"
+      },
+      "previous_file_contracts": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    }
+  },
+  "input_sha256": "403d25592c5169a6802c0950f92a8ad8dfba17573bec925cd92dc008e2977f21"
+}

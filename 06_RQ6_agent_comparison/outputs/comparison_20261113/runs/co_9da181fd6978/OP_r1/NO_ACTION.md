@@ -1,0 +1,7 @@
+Reason: an external contract prevents the correction: impact not confirmed
+
+Confirmed: [MD5.java:19](app/src/main/java/org/cry/otp/MD5.java#L19) passes MD5 to MessageDigest.getInstance, corroborating RVSec's finding against its [published algorithm restriction](https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/master/JavaCryptographicArchitecture/src/MessageDigest.crysl). Confirmed: its callers derive a 16-character secret from the saved seed, then hash the time, secret and entered PIN into a six-character password ([mOTP.java:17](app/src/main/java/org/cry/otp/mOTP.java#L17)), which is displayed and copied ([Home.java:60](app/src/main/java/org/cry/otp/Home.java#L60)).
+
+Confirmed: the [Mobile-OTP specification linked by the code](app/src/main/java/org/cry/otp/mOTP.java#L14), in [“How it's done”](https://motp.sourceforge.net/), specifies MD5 and the first six hexadecimal characters; its [reference verifier](https://motp.sourceforge.net/bash/otpverify.sh) computes MD5 over time, secret and PIN. Inferred: substituting SHA-256 would change authentication codes and the secret shown for existing profiles ([Profiles.java:249](app/src/main/java/org/cry/otp/Profiles.java#L249)), breaking compatibility with unchanged verifiers.
+
+Unknown: security impact from this protocol's MD5 use is not established by the examined client code and specification; deployed verifiers were not examined. I left the source unchanged and did not run a build or tests.

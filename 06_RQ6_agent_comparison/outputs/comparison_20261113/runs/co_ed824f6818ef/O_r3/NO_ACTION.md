@@ -1,0 +1,5 @@
+# No action on the reported key and IV construction
+
+The encryption path fills a fresh eight-byte salt with a cryptographic random generator, hashes the password and salt for 1,000 iterations, and copies separate halves of the resulting SHA-256 digest into a 16-byte AES key and a 16-byte IV. The buffers are populated before use; their initial zero values are not used for encryption. The salt is stored with the ciphertext so decryption can reproduce the same values.
+
+The [key constructor](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/javax/crypto/spec/SecretKeySpec.html) and [IV constructor](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/javax/crypto/spec/IvParameterSpec.html) copy their input arrays. Clearing the temporary buffers after cipher initialization therefore does not replace the cipher's key or IV with zeros. The reports provide no concrete violation in this construction, so they do not justify a code change or issue. This conclusion concerns these reports, rather than a general assessment of the stored-key encryption format. No source files were changed, and no build was run.

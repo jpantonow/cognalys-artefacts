@@ -1,0 +1,1 @@
+The base (5acf39b4) already replaces `MessageDigest.getInstance("MD5")` with `MessageDigest.getInstance("SHA-256")` for the `cache_<hex>` file names in `getCacheFile` and `writeFileCache` in `Utils.kt`, so nothing is left to correct. I made no edits.

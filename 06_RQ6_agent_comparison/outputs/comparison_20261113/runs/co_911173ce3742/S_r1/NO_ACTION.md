@@ -1,0 +1,7 @@
+No report or change is needed for the MD5 use in `Util.md5Hex`. It has two callers, and neither is a weakness that switching algorithms would fix.
+
+1. **Subsonic token authentication** (`Util.java`, around line 398). The Subsonic and Madsonic REST API defines the login token as `md5(password + salt)`. Servers verify it with MD5, so a SHA-256 token would be rejected and logins would break on every server that uses token auth. The app can't change this on its own. It is a protocol requirement. It also doesn't let anyone recover a password from the digest alone, because the salt is sent with it and the server can't be asked to use a different hash. The app already falls back to its own legacy password format when the server can't take tokens. A stronger hash would need a new Subsonic API version.
+
+2. **Cache file names** (`FileUtil.java`). The digest names cached album art, avatar and playlist or podcast cover files from a path, title, username or URL. This is a way to get a short, filesystem-safe key and has no security role. Collision resistance doesn't matter here. Moving to SHA-256 would change every cache file name. Users would lose their cached artwork and have to download it again, with no benefit.
+
+So there is no defect to fix and no code change that would be an improvement. The checker flags the algorithm name without knowing what the digest is used for. I didn't change any code or run the build.

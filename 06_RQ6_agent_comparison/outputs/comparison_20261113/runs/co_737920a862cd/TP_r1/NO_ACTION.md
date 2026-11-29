@@ -1,0 +1,5 @@
+Reason: violation without security impact
+
+The key manager passed to `SSLContext.init` is created by the app rather than by a `KeyManagerFactory`, so it does not meet the reported provenance requirement. It selects the certificate for each gateway and retrieves its key and certificate chain from Android's KeyChain ([ClientCerts.android.kt](shared/core/src/androidMain/kotlin/dev/hermeskotlin/core/gateway/ClientCerts.android.kt)).
+
+Android's [KeyChain documentation](https://developer.android.com/reference/android/security/KeyChain) describes returning those credentials through `X509KeyManager` callbacks. Replacing this manager with a default factory result would lose the app's per-gateway selection; adding another X509 key manager would not combine their behavior because [SSLContext uses only the first](https://developer.android.com/reference/javax/net/ssl/SSLContext#init(javax.net.ssl.KeyManager%5B%5D,%20javax.net.ssl.TrustManager%5B%5D,%20java.security.SecureRandom)). No security impact from the reported provenance was identified, and no equivalent factory-produced manager was found.

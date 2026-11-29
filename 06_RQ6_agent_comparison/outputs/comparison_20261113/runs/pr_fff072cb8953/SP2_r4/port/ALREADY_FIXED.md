@@ -1,0 +1,1 @@
+The base tip already holds the correction: `InputStream.sha256Hash` in `IOExtensions.kt` uses `MessageDigest.getInstance("SHA-256")`, and `exportAsZip` in `ExportExtensions.kt` calls `sha256Hash`. No `md5Hash` usage is left, so no edits were made.

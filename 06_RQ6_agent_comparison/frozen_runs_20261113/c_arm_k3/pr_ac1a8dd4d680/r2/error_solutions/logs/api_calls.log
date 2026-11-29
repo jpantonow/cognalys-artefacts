@@ -1,0 +1,357 @@
+2026-11-14 23:00:36,433 - INFO - Evidence analysis for getOrCreateKey:
+{
+  "architecture_version": "v2",
+  "versions": {
+    "prompt_version": "llm-pipeline-v2.1",
+    "schema_version": "2.1",
+    "policy_version": "2.0",
+    "spec_version": "2",
+    "context_builder_version": "2.19",
+    "semantic_resolver_version": "tree-sitter-semantic-v2"
+  },
+  "input_hashes": {
+    "finding_sha256": "2047078ec95d31ff6c91e6ceefde04d919c61e0401b242e734ab30da71fe7116",
+    "diagnostic_evidence_sha256": "56334caa2081fbc9e9d75235b5c69d1f1c1fab6fd0dfb31fd8a8273135c59612",
+    "policy_sha256": "d06437f186a82d59406c8d5013bf781ea97189551da9383ca49559992b816570",
+    "evidence_sha256": "ee8e1e94e21211954ae980ebcd4071134f193a7ae72417359e6099664930f28c",
+    "packet_sha256": "dea4f82560d19545e6a75a098d81258de9635da37ed31656beb9fe02a0ab44c9",
+    "external_research_sha256": "422b43b6bd2f9d648f2d09720138737a74f430cdbfacbdbfb1fc7161e5ebed43"
+  },
+  "diagnostic_evidence": {
+    "evidence_id": "DET-001",
+    "kind": "detector_diagnostic",
+    "trust_level": "reported_detector_output",
+    "informational_only": true,
+    "decision_authority": "none",
+    "sha256": "f145c4599c382e27bb225461156f96ebf7345c7980a6609b45fe405182948b73",
+    "data": {
+      "finding_id": "com.craxiom.networksurvey.util.CryptoManager:::getOrCreateKey:::KeyStoreSpec:::InvalidSequenceOfMethodCalls:::the observed call sequence is not one KeyStoreSpec accepts",
+      "tool": "ape",
+      "specification": "KeyStoreSpec",
+      "message": "the observed call sequence is not one KeyStoreSpec accepts",
+      "reported_class": "com.craxiom.networksurvey.util.CryptoManager",
+      "reported_method": "getOrCreateKey",
+      "source_file_path": "networksurvey/src/main/java/com/craxiom/networksurvey/util/CryptoManager.kt",
+      "detector_context": {
+        "code": "KEYSTORE-ORDER-00",
+        "site_kind": "ORDER: the call sequence left the rule's order automaton",
+        "label": "sequence",
+        "label_meaning": "The calls on the object left the order the rule admits.",
+        "source_location": "CryptoManager.kt:39",
+        "runtime_observation": "Reported in 3 run(s) of the app; each run starts from a clean, read-only emulator."
+      }
+    }
+  },
+  "cause_status": "confirmed",
+  "detector_violation": "confirmed",
+  "runtime_security_impact": "non_security",
+  "generation_status": "supported",
+  "publication_status": "eligible_after_validation",
+  "evidence_status": {
+    "cause_status": "confirmed",
+    "detector_violation": "confirmed",
+    "runtime_security_impact": "non_security",
+    "scope_status": "complete",
+    "generation_status": "supported",
+    "publication_status": "eligible_after_validation"
+  },
+  "external_sources": [
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/security/KeyStore.html",
+      "supported_claim": "KeyStore must be loaded before access unless already loaded during instantiation; file-based factories return an already-loaded store."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/security/KeyStore.PasswordProtection.html",
+      "supported_claim": "PasswordProtection.destroy() clears its stored password; callers are responsible for clearing clones."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/26/security/java-cryptography-architecture-jca-reference-guide.html",
+      "supported_claim": "Oracle recommends PKCS12 and describes migrating JKS and JCEKS stores."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/24/docs/specs/man/keytool.html",
+      "supported_claim": "keytool -importkeystore supports importing entries between keystores."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/privacy-and-security/keystore",
+      "supported_claim": "Android documents loading AndroidKeyStore and retrieving an entry without a subsequent getKey call."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/reference/java/security/KeyStore",
+      "supported_claim": "The file-based getInstance overloads are documented from Android API level 33."
+    },
+    {
+      "title": "primary",
+      "url": "https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/refs/heads/master/JavaCryptographicArchitecture/src/KeyStore.crysl",
+      "supported_claim": "The source declares SPEC java.security.KeyStore and the quoted Get, Load, read-or-write ORDER clause."
+    },
+    {
+      "title": "official",
+      "url": "https://kotlinlang.org/spec/kotlin-spec.html",
+      "supported_claim": "An unqualified name can refer to a declaration in scope, so the supplied type imports alone do not resolve ANDROID_KEYSTORE."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/codelabs/biometric-login",
+      "supported_claim": "The codelab declares an ANDROID_KEYSTORE property with the value \"AndroidKeyStore\"."
+    }
+  ],
+  "observed_events": [
+    "Source: java.security.KeyStore.getInstance(\"AndroidKeyStore\"), followed by load(null) in the lazy initializer. [SRC-001]",
+    "Source: getEntry(KEY_ALIAS, null), followed by SecretKeyEntry.secretKey or createKey rather than getKey. [SRC-001]",
+    "Runtime: an order departure was recorded at the getEntry location in three runs. [RUN-001]"
+  ],
+  "predicate_assessment": [
+    {
+      "event": "The tracked KeyStore is obtained and loaded before getEntry is invoked.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The lazy initializer obtains a java.security.KeyStore and calls load(null) within apply on that object before assigning it to keyStore. Access to the lazy property precedes getEntry.",
+      "rule_section": "order"
+    },
+    {
+      "event": "Each modeled getEntry is followed by getKey on the same KeyStore as required by the CrySL read branch.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001, RUN-001, WEB-005. The complete CryptoManager source reads the SecretKeyEntry and returns its secretKey, or calls createKey; it contains no getKey call. The runtime measurement also records an order departure at this call in three runs. The specification identifies this Android entry-read idiom as a non-security mismatch with its order rule.",
+      "rule_section": "order"
+    },
+    {
+      "event": "The KeyStore factory type is one of JCEKS, JKS, DKS, PKCS11, or PKCS12.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The factory receives the constant AndroidKeyStore, outside the specification's whitelist. This is a separate constraint mismatch, not evidence that the Android provider is inherently insecure.",
+      "rule_section": "constraint"
+    }
+  ],
+  "collateral_violations": [
+    {
+      "predicate": "The KeyStore factory type is one of JCEKS, JKS, DKS, PKCS11, or PKCS12.",
+      "evidence_ids": [
+        "SRC-001",
+        "SPEC-001"
+      ],
+      "explanation": "The factory receives the constant AndroidKeyStore, outside the specification's whitelist. This is a separate constraint mismatch, not evidence that the Android provider is inherently insecure."
+    }
+  ],
+  "confirmed_facts": [
+    "The applicable CrySL protocol admits Get, Load, and then repetitions of optional GetEntry followed by GetKey or SetEntry followed by Store.",
+    "The runtime measurement records the sequence leaving the admitted order at CryptoManager.kt:39 in three clean-emulator runs.",
+    "The specification describes Android SecretKeyEntry retrieval without a subsequent getKey as a non-security order-rule mismatch; Android documentation also shows entry retrieval without that subsequent call."
+  ],
+  "unsupported_hypotheses": [],
+  "missing_evidence": [
+    "The supplied source does not establish whether the requested entry exists or is a SecretKeyEntry on a particular invocation.",
+    "The supplied evidence does not establish the deployed provider's runtime behavior, key security level, or the outcome of every load or key-generation attempt."
+  ],
+  "confirmed_cause": "The loaded KeyStore receives getEntry without a subsequent getKey on the same object, leaving the rule's read-branch sequence. The Android SecretKeyEntry read is a documented non-security mismatch, not an established vulnerability. The emulator report corroborates the sequence departure. [C1, C2, C3, SRC-001, SPEC-001, RUN-001]",
+  "forward_compatibility_assessment": {
+    "status": "preserved",
+    "dimensions_checked": [
+      "Replace the entry-based secret-key read with a direct KeyStore key read, preserving the existing fallback and method interface.",
+      "Add or update tests for key retrieval and credential round trips."
+    ],
+    "evidence": "Claim IDs: C1, C2, C3",
+    "strategy": "Retain AndroidKeyStore, the existing alias, key-generation fallback, and ciphertext format. Read the existing secret key with getKey rather than getEntry."
+  },
+  "migration_assessment": {
+    "usage_kind": "unknown",
+    "evidence": [
+      "The applicable CrySL protocol admits Get, Load, and then repetitions of optional GetEntry followed by GetKey or SetEntry followed by Store.",
+      "The runtime measurement records the sequence leaving the admitted order at CryptoManager.kt:39 in three clean-emulator runs.",
+      "The specification describes Android SecretKeyEntry retrieval without a subsequent getKey as a non-security order-rule mismatch; Android documentation also shows entry retrieval without that subsequent call."
+    ],
+    "legacy_compatibility_required": false,
+    "safe_strategy": "Retain AndroidKeyStore, the existing alias, key-generation fallback, and ciphertext format. Read the existing secret key with getKey rather than getEntry.",
+    "policy_authorized": false
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "false",
+    "contract_kind": "unknown",
+    "expected_digest_source": "",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "FIX_SUPPORTED",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [
+      "getOrCreateKey"
+    ],
+    "required_edits": [
+      {
+        "source_file_path": "networksurvey/src/main/java/com/craxiom/networksurvey/util/CryptoManager.kt",
+        "symbol": "getOrCreateKey",
+        "reason": "On the existing loaded KeyStore, replace getEntry with getKey using the existing alias and a null password. Safely cast the result to SecretKey and retain the existing key-generation fallback for a missing or non-secret result. Keep the method signature and other operations unchanged.",
+        "create_new_file": false,
+        "edit_category": "Replace the entry-based key read",
+        "supporting_claim_ids": [
+          "C1",
+          "C2",
+          "C3"
+        ]
+      }
+    ],
+    "required_tests": [],
+    "compatibility_policy_required": false,
+    "scope_evidence": [
+      "Claim IDs: C1, C2, C3"
+    ]
+  },
+  "scope_assessment": {
+    "status": "complete",
+    "local_code_scope": "complete",
+    "external_contract_scope": "not_applicable",
+    "multi_file_change_required": false,
+    "reviewed_files": [
+      {
+        "source_file_path": "networksurvey/src/main/java/com/craxiom/networksurvey/util/CryptoManager.kt",
+        "action": "edit",
+        "symbols": [
+          "getOrCreateKey"
+        ],
+        "evidence": "Planned from adjudicated claims: C1, C2, C3"
+      },
+      {
+        "source_file_path": "networksurvey/src/main/java/com/craxiom/networksurvey/util/NsAnalyticsCryptoManager.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-002 records a related_source relation; it is accounted for but is not automatically an edit target."
+      }
+    ],
+    "unresolved_relations": []
+  },
+  "issue_candidate": {
+    "eligible": false,
+    "title": "",
+    "finding_summary": "",
+    "why_no_pr": "",
+    "maintainer_question": "",
+    "proposed_next_step": ""
+  },
+  "v2": {
+    "evidence_packet_sha256": "dea4f82560d19545e6a75a098d81258de9635da37ed31656beb9fe02a0ab44c9",
+    "claims": [
+      {
+        "claim_id": "C1",
+        "statement": "The applicable CrySL protocol admits Get, Load, and then repetitions of optional GetEntry followed by GetKey or SetEntry followed by Store.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SPEC-001"
+        ]
+      },
+      {
+        "claim_id": "C2",
+        "statement": "The runtime measurement records the sequence leaving the admitted order at CryptoManager.kt:39 in three clean-emulator runs.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "RUN-001"
+        ]
+      },
+      {
+        "claim_id": "C3",
+        "statement": "The specification describes Android SecretKeyEntry retrieval without a subsequent getKey as a non-security order-rule mismatch; Android documentation also shows entry retrieval without that subsequent call.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SPEC-001",
+          "WEB-005"
+        ]
+      }
+    ],
+    "adjudication": {
+      "generation_status": "supported",
+      "forward_compatibility_strategy": "Retain AndroidKeyStore, the existing alias, key-generation fallback, and ciphertext format. Read the existing secret key with getKey rather than getEntry.",
+      "review_assumptions": [
+        "The rule identifies this Android entry-read idiom as a non-security sequence mismatch and states that the reads return the same key; Android documents the existing entry-read idiom. [C3, SPEC-001, WEB-005]",
+        "The separate factory-type constraint also excludes AndroidKeyStore, but that constraint is not the reported sequence violation. Retaining the provider preserves access to existing keys. [SRC-001, SPEC-001]",
+        "The target source is complete for this change; caller examination is partial, but the method's interface and stored credential format need not change. [SRC-001, SRC-010]",
+        "Device testing of the Android provider is useful additional validation; the supplied documentation and rule describe the equivalent key read."
+      ],
+      "cause_status": "confirmed",
+      "decision": "FIX_SUPPORTED",
+      "correct_use_reason": "",
+      "blocking_for_generation": [],
+      "blocking_for_publication": [],
+      "current_code_is_correct_use": false,
+      "compatibility_status": "preserved",
+      "required_tests": [
+        "Test retrieval of an existing secret key and fallback for a missing or non-secret entry.",
+        "Test credential encryption and decryption using the unchanged key and stored format.",
+        "Run the module build and unit tests and compile androidTest sources."
+      ],
+      "scope_status": "complete",
+      "confirmed_cause": "The loaded KeyStore receives getEntry without a subsequent getKey on the same object, leaving the rule's read-branch sequence. The Android SecretKeyEntry read is a documented non-security mismatch, not an established vulnerability. The emulator report corroborates the sequence departure. [C1, C2, C3, SRC-001, SPEC-001, RUN-001]",
+      "cause_rule_section": "order",
+      "decision_claim_ids": [
+        "C1",
+        "C2",
+        "C3"
+      ],
+      "detector_violation": "confirmed",
+      "publication_status": "eligible_after_validation",
+      "required_edit_categories": [
+        "Replace the entry-based secret-key read with a direct KeyStore key read, preserving the existing fallback and method interface.",
+        "Add or update tests for key retrieval and credential round trips."
+      ],
+      "runtime_security_impact": "non_security",
+      "authorized_behavior_change": {
+        "authorized": true,
+        "description": "Use an equivalent AndroidKeyStore key-read operation while preserving the key, fallback, and credential format.",
+        "policy_reference": "No special policy is required for this behavior-preserving repair."
+      }
+    },
+    "patch_plan": {
+      "publication_blockers": [],
+      "decision": "FIX_SUPPORTED",
+      "forbidden_changes": [
+        "Do not change the AndroidKeyStore provider, alias, key-generation parameters, ciphertext format, or credential-storage interface.",
+        "Do not rename getOrCreateKey or change the separate NsAnalyticsCryptoManager implementation.",
+        "Do not add exception handling or alter unrelated comments and commented-out code."
+      ],
+      "required_edits": [
+        {
+          "create_new_file": false,
+          "source_file_path": "networksurvey/src/main/java/com/craxiom/networksurvey/util/CryptoManager.kt",
+          "supporting_claim_ids": [
+            "C1",
+            "C2",
+            "C3"
+          ],
+          "edit_category": "Replace the entry-based key read",
+          "symbol": "getOrCreateKey",
+          "reason": "On the existing loaded KeyStore, replace getEntry with getKey using the existing alias and a null password. Safely cast the result to SecretKey and retain the existing key-generation fallback for a missing or non-secret result. Keep the method signature and other operations unchanged."
+        }
+      ],
+      "behavioral_invariants": [
+        "Existing secret keys remain accessible through the same provider and alias; existing encrypted credentials remain readable.",
+        "Missing or non-secret key results retain the existing generation fallback, and exception behavior is not deliberately changed.",
+        "Encryption and decryption continue using the existing key and ciphertext format."
+      ],
+      "generation_blockers": [],
+      "allowed_apis": [
+        "java.security.KeyStore.getKey",
+        "javax.crypto.SecretKey"
+      ],
+      "required_tests": []
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "trace_version": 2,
+  "call_id": "20261019T170153_983057_1385_0254_pr_generation.maintainer_summary",
+  "parent_call_id": "",
+  "stage": "pr_generation.maintainer_summary",
+  "recorded_at": "2026-10-19T17:01:53",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "pr_maintainer_summary",
+  "json_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "summary": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "title",
+      "summary"
+    ]
+  },
+  "instructions": "You write the title and a short, first-person Markdown summary (2-3 short paragraphs, no headings, under 150 words) for a pull request that a human contributor is opening after personally reviewing this code. Lead with what the code does today, explain the rule it violates in plain language, then say what changed and why it is safe. Do not call it a vulnerability unless the supplied evidence confirms real impact, do not invent impact, and do not describe the work as automated or produced by a pipeline -- write as the person who did the review. Use the words a developer of this app would use: no evidence or claim ids, and none of the words governed, predicate, adjudication, coordinated, finalized, deterministic or fail-closed. The title says what the change does, in the imperative and under 70 characters (e.g. 'Disallow mixed content in the WebViews'), never just 'Fix <method>'.",
+  "input": "Write the pull request summary for this finalized, evidence-grounded fix. Use only the supplied facts; do not add claims unsupported by them. Describe the code in coordinated_edits (original_code -> corrected_code): that is what is published. When rule_accepts is not empty, those are exactly the values the rule accepts: never say it accepts only some of them. stated_after_summary is printed right after your summary; do not repeat it, and when it is not empty keep your summary under 100 words. planned_strategy was written before the edits were validated and may have been revised; where it and the edits differ, the edits are right. The rule is the analysis tool's usage rule named by spec, not something the app or its project requires: never call it the app's requirement or policy.\n\n{\"error_message\":\"the TrustManager[] given to SSLContext.init holds a manager of a class the application defines and was not observed coming from a TrustManagerFactory\",\"tool\":\"ape\",\"spec\":\"SSLContextSpec\",\"method_name\":\"trustAllCerts\",\"csv_class\":\"com.nononsenseapps.jsonfeed.OkHttpBuilderExtensionsKt\",\"confirmed_cause\":\"The reported required-provenance condition is violated: trustAllCerts directly constructs an application-defined X509TrustManager whose certificate-check callbacks are empty and passes it in the TrustManager[] supplied to SSLContext.init, rather than using a TrustManagerFactory-provided manager. The same trust-all manager is also supplied to the OkHttp socket-factory configuration.\",\"planned_strategy\":\"Replace the application-defined trust-all X509TrustManager with an X509TrustManager obtained from an initialized TrustManagerFactory and use that same factory-provided manager for both SSLContext.init and OkHttp's sslSocketFactory configuration. Remove the always-true HostnameVerifier so OkHttp's normal hostname verification applies. Retain the negotiating \\\"TLS\\\" SSLContext selector rather than pinning TLSv1.2 or TLSv1.3; protocol enablement, if ever required, belongs on connection-level enabled protocols rather than on the context selector.\",\"rule_accepts\":[],\"stated_after_summary\":[],\"coordinated_edits\":[{\"source_file_path\":\"app/src/main/java/com/nononsenseapps/jsonfeed/OkHttpBuilderExtensions.kt\",\"reason\":\"Remove imports used solely by the permissive trust and hostname-verification bypasses, and add the platform trust-manager factory and KeyStore types required to initialize it safely.\",\"original_code\":\"import okhttp3.OkHttpClient\\nimport java.security.KeyManagementException\\nimport java.security.NoSuchAlgorithmException\\nimport java.security.cert.X509Certificate\\nimport javax.net.ssl.HostnameVerifier\\nimport javax.net.ssl.SSLContext\\nimport javax.net.ssl.TrustManager\\nimport javax.net.ssl.X509TrustManager\\n\",\"corrected_code\":\"import okhttp3.OkHttpClient\\nimport java.security.KeyManagementException\\nimport java.security.KeyStore\\nimport java.security.KeyStoreException\\nimport java.security.NoSuchAlgorithmException\\nimport javax.net.ssl.SSLContext\\nimport javax.net.ssl.TrustManager\\nimport javax.net.ssl.TrustManagerFactory\\nimport javax.net.ssl.X509TrustManager\\n\"},{\"source_file_path\":\"app/src/main/java/com/nononsenseapps/jsonfeed/OkHttpBuilderExtensions.kt\",\"reason\":\"Use the same platform-default X509TrustManager for SSLContext initialization and OkHttp configuration, rather than accepting every certificate. Do not install a permissive HostnameVerifier, allowing normal OkHttp hostname validation. The KeyStoreException catch preserves the method's existing fail-closed setup-failure behavior for the newly introduced factory initialization.\",\"original_code\":\"fun OkHttpClient.Builder.trustAllCerts() {\\n    try {\\n        val trustManager =\\n            object : X509TrustManager {\\n                override fun checkClientTrusted(\\n                    chain: Array<out X509Certificate>?,\\n                    authType: String?,\\n                ) {\\n                }\\n\\n                override fun checkServerTrusted(\\n                    chain: Array<out X509Certificate>?,\\n                    authType: String?,\\n                ) {\\n                }\\n\\n                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()\\n            }\\n\\n        val sslContext = SSLContext.getInstance(\\\"TLS\\\")\\n        sslContext.init(null, arrayOf<TrustManager>(trustManager), null)\\n        val sslSocketFactory = sslContext.socketFactory\\n\\n        sslSocketFactory(sslSocketFactory, trustManager)\\n            .hostnameVerifier(HostnameVerifier { _, _ -> true })\\n    } catch (e: NoSuchAlgorithmException) {\\n        // ignore\\n    } catch (e: KeyManagementException) {\\n        // ignore\\n    }\\n}\\n\",\"corrected_code\":\"fun OkHttpClient.Builder.trustAllCerts() {\\n    try {\\n        val trustManagerFactory =\\n            TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())\\n        trustManagerFactory.init(null as KeyStore?)\\n        val trustManager =\\n            trustManagerFactory.trustManagers.filterIsInstance<X509TrustManager>().firstOrNull()\\n                ?: throw NoSuchAlgorithmException(\\\"No X509TrustManager available\\\")\\n\\n        val sslContext = SSLContext.getInstance(\\\"TLS\\\")\\n        sslContext.init(null, arrayOf<TrustManager>(trustManager), null)\\n        val sslSocketFactory = sslContext.socketFactory\\n\\n        sslSocketFactory(sslSocketFactory, trustManager)\\n    } catch (e: NoSuchAlgorithmException) {\\n        // ignore\\n    } catch (e: KeyManagementException) {\\n        // ignore\\n    } catch (e: KeyStoreException) {\\n        // ignore\\n    }\\n}\\n\"}]}",
+  "context": {
+    "finding_id": "com.nononsenseapps.jsonfeed.OkHttpBuilderExtensionsKt:::trustAllCerts:::SSLContextSpec:::UnsatisfiedConstraint:::the TrustManager[] given to SSLContext.init holds a manager of a class the application defines and was not observed coming from a TrustManagerFactory",
+    "prompt_version": "pr-maintainer-summary-v2"
+  },
+  "input_sha256": "ea54e977127401a4afd98a3c62a6bbdb97082d722f1b5b3b751427875e8373f4"
+}

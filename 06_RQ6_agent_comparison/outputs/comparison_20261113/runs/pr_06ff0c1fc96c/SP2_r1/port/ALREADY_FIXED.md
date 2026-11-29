@@ -1,0 +1,1 @@
+The base tip already holds the correction: `Utils.kt` no longer uses MD5, and `getCacheFile` and `writeFileCache` name cache files with `MessageDigest.getInstance("SHA-256")` (inlined, with the `md5()` helper removed). I made no net edits; `Utils.kt` matches HEAD and the patch's extra `7.json` Room schema file was removed again.

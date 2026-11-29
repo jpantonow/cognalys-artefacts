@@ -1,0 +1,482 @@
+2026-11-14 22:10:12,085 - INFO - Evidence analysis for getAndroidSecretKey:
+{
+  "architecture_version": "v2",
+  "versions": {
+    "prompt_version": "llm-pipeline-v2.1",
+    "schema_version": "2.1",
+    "policy_version": "2.0",
+    "spec_version": "2",
+    "context_builder_version": "2.19",
+    "semantic_resolver_version": "tree-sitter-semantic-v2"
+  },
+  "input_hashes": {
+    "finding_sha256": "022e548f89089c925a2ed6618a343b5086b3f9974374577ed8b079d6298f0740",
+    "diagnostic_evidence_sha256": "e6acc06aa15d4d9586bc12c20915e0339758ea59ceba87759d0598e2bf4df266",
+    "policy_sha256": "d06437f186a82d59406c8d5013bf781ea97189551da9383ca49559992b816570",
+    "evidence_sha256": "51ee902557e2c5d4db41cb4c1ee1dc101fad2da1b38a8bc27560abe4acd929e9",
+    "packet_sha256": "9d53d0989179293b2ef6f32a709d2ab1ec383ddbb4da4da7f6cfe2207362737d",
+    "external_research_sha256": "bf1e70747de21c9231f6c30f2ed5b57c13f1fb014ec058615a2f955b903854bd"
+  },
+  "diagnostic_evidence": {
+    "evidence_id": "DET-001",
+    "kind": "detector_diagnostic",
+    "trust_level": "reported_detector_output",
+    "informational_only": true,
+    "decision_authority": "none",
+    "sha256": "8e6a24bcb5dc2c2efb1cba43f61007077bed89d449986bbe7910dea423b46beb",
+    "data": {
+      "finding_id": "de.jepfa.yapm.service.secret.SecretService:::getAndroidSecretKey:::KeyStoreSpec:::InvalidSequenceOfMethodCalls:::the observed call sequence is not one KeyStoreSpec accepts",
+      "tool": "ape:sata",
+      "specification": "KeyStoreSpec",
+      "message": "the observed call sequence is not one KeyStoreSpec accepts",
+      "reported_class": "de.jepfa.yapm.service.secret.SecretService",
+      "reported_method": "getAndroidSecretKey",
+      "source_file_path": "app/src/main/java/de/jepfa/yapm/service/secret/SecretService.kt",
+      "detector_context": {
+        "code": "KEYSTORE-ORDER-00",
+        "source_location": "SecretService.kt:512",
+        "codes": "KEYSTORE-ORDER-00 (4)",
+        "tools": "ape:sata, monkey:fast",
+        "runtime_observation": "Reported in 2 run(s) of the app; each run starts from a clean, read-only emulator."
+      }
+    }
+  },
+  "cause_status": "confirmed",
+  "detector_violation": "confirmed",
+  "runtime_security_impact": "non_security",
+  "generation_status": "supported_for_review",
+  "publication_status": "blocked",
+  "evidence_status": {
+    "cause_status": "confirmed",
+    "detector_violation": "confirmed",
+    "runtime_security_impact": "non_security",
+    "scope_status": "incomplete",
+    "generation_status": "supported_for_review",
+    "publication_status": "blocked"
+  },
+  "external_sources": [
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/security/KeyStore.html",
+      "supported_claim": "KeyStore must be loaded before access unless already loaded during instantiation; file-based factories return an already-loaded store."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/security/KeyStore.PasswordProtection.html",
+      "supported_claim": "PasswordProtection.destroy() clears its stored password; callers are responsible for clearing clones."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/26/security/java-cryptography-architecture-jca-reference-guide.html",
+      "supported_claim": "Oracle recommends PKCS12 and describes migrating JKS and JCEKS stores."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/24/docs/specs/man/keytool.html",
+      "supported_claim": "keytool -importkeystore supports importing entries between keystores."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/privacy-and-security/keystore",
+      "supported_claim": "Android documents loading AndroidKeyStore and retrieving an entry without a subsequent getKey call."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/reference/java/security/KeyStore",
+      "supported_claim": "The file-based getInstance overloads are documented from Android API level 33."
+    },
+    {
+      "title": "primary",
+      "url": "https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/refs/heads/master/JavaCryptographicArchitecture/src/KeyStore.crysl",
+      "supported_claim": "The source declares SPEC java.security.KeyStore and the quoted Get, Load, read-or-write ORDER clause."
+    },
+    {
+      "title": "official",
+      "url": "https://kotlinlang.org/docs/packages.html",
+      "supported_claim": "Imports alone do not establish the declaring type or runtime value of the identifier."
+    },
+    {
+      "title": "official",
+      "url": "https://kotlinlang.org/spec/kotlin-spec.html",
+      "supported_claim": "Kotlin name resolution can depend on scope as well as imports."
+    }
+  ],
+  "observed_events": [
+    "Source initializer: KeyStore.getInstance(ANDROID_KEY_STORE) assigns the shared field. [SRC-001]",
+    "Target method: androidKeyStore.load(null), then androidKeyStore.getEntry(androidKey.alias, null). [SRC-001, SEQ-001]",
+    "Target method: the returned entry is cast to SecretKeyEntry and its secretKey is read, or a key is generated by the fallback. [SRC-001]",
+    "Another method calls androidKeyStore.load(null), checks containsAlias, and calls androidKeyStore.getKey(alias, null). [SRC-001, SUP-001]"
+  ],
+  "predicate_assessment": [
+    {
+      "event": "The keystore is loaded before getEntry is called on the same object.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001, SUP-001. The target calls load(null) immediately before getEntry on the same androidKeyStore field. This establishes invocation order, not successful loading.",
+      "rule_section": "order"
+    },
+    {
+      "event": "A modeled getEntry read is immediately followed by getKey on the same keystore object.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SUP-001, SPEC-001, WEB-005. The target reads the secret key from SecretKeyEntry and returns without calling getKey. In sequential use, the only getKey call on this field is in another method, which first calls load. This is the non-security read shape identified by the specification; it is a CrySL order mismatch, not evidence of a security impact.",
+      "rule_section": "order"
+    },
+    {
+      "event": "The modeled getInstance call precedes load on the same java.security.KeyStore object.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SUP-001, SPEC-001. The field is initialized by KeyStore.getInstance before the target uses it, but the supplied factory binding is described as consistent with, rather than definitively resolved to, java.security.KeyStore. The supplementary entry lists references but does not provide a compiled owner or descriptor.",
+      "rule_section": "order"
+    },
+    {
+      "event": "The modeled getInstance type argument is one of JCEKS, JKS, DKS, PKCS11, or PKCS12.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001, SUP-001. The source passes the locally declared value \"AndroidKeyStore\", which is outside the rule's whitelist. Whether this factory invocation is definitively bound to the governed API is not established by the supplied binding evidence. The specification cautions that exclusion from this whitelist does not itself establish insecurity.",
+      "rule_section": "constraint"
+    }
+  ],
+  "collateral_violations": [],
+  "confirmed_facts": [
+    "The specification's read branch requires an optional getEntry to be followed by getKey.",
+    "The specification identifies Android secret-key retrieval through getEntry and SecretKeyEntry.getSecretKey as a non-security order-violation shape.",
+    "The source alone does not establish that loading succeeded, that an entry existed, or that the key was hardware-backed.",
+    "The supplied reference search lists 12 uses of androidKeyStore and is not marked truncated."
+  ],
+  "unsupported_hypotheses": [],
+  "missing_evidence": [
+    "What compiled owner and descriptor does the getInstance call at the field initializer use?",
+    "Did the calls complete normally, and what entry or key was returned on a particular device?",
+    "What exact interleaved runtime trace and detector configuration produced the report?"
+  ],
+  "confirmed_cause": "The shared keystore is loaded and then read with getEntry, but that read is not immediately followed by getKey as required by the rule's read branch. This is the documented non-security Android secret-key read shape [C1, C2; SRC-001, SEQ-001, SPEC-001].",
+  "forward_compatibility_assessment": {
+    "status": "preserved",
+    "dimensions_checked": [
+      "Replace the getEntry-based secret-key read with a getKey-based read, preserving the secret-key type check and existing fallback.",
+      "Preserve loading, aliases, key material, and the returned holder contract."
+    ],
+    "evidence": "Claim IDs: C1, C2, C3, C4",
+    "strategy": "Keep AndroidKeyStore and the existing aliases, key material, fallback behavior, and stored formats. Do not migrate to a whitelisted keystore type solely to address the separate type constraint."
+  },
+  "migration_assessment": {
+    "usage_kind": "unknown",
+    "evidence": [
+      "The specification's read branch requires an optional getEntry to be followed by getKey.",
+      "The specification identifies Android secret-key retrieval through getEntry and SecretKeyEntry.getSecretKey as a non-security order-violation shape.",
+      "The source alone does not establish that loading succeeded, that an entry existed, or that the key was hardware-backed.",
+      "The supplied reference search lists 12 uses of androidKeyStore and is not marked truncated."
+    ],
+    "legacy_compatibility_required": true,
+    "safe_strategy": "Keep AndroidKeyStore and the existing aliases, key material, fallback behavior, and stored formats. Do not migrate to a whitelisted keystore type solely to address the separate type constraint.",
+    "policy_authorized": false
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "false",
+    "contract_kind": "unknown",
+    "expected_digest_source": "",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [
+      "getAndroidSecretKey"
+    ],
+    "required_edits": [
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/service/secret/SecretService.kt",
+        "symbol": "getAndroidSecretKey",
+        "reason": "Replace the getEntry/SecretKeyEntry read with androidKeyStore.getKey using the existing alias and a null password. Accept the result only if it is a SecretKey, and retain the existing fallback for a missing or non-secret result. Preserve loading, exception handling, and construction of the existing return holder.",
+        "create_new_file": false,
+        "edit_category": "Keystore read sequence",
+        "supporting_claim_ids": [
+          "C1",
+          "C2",
+          "C3",
+          "C4"
+        ]
+      }
+    ],
+    "required_tests": [],
+    "compatibility_policy_required": true,
+    "scope_evidence": [
+      "Claim IDs: C1, C2, C3, C4"
+    ]
+  },
+  "scope_assessment": {
+    "status": "incomplete",
+    "local_code_scope": "incomplete",
+    "external_contract_scope": "unresolved",
+    "multi_file_change_required": false,
+    "reviewed_files": [
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/service/secret/SecretService.kt",
+        "action": "edit",
+        "symbols": [
+          "getAndroidSecretKey"
+        ],
+        "evidence": "Planned from adjudicated claims: C1, C2, C3, C4"
+      },
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/model/secret/Key.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-002 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/service/PreferenceService.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-003 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/service/io/FileIOService.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-004 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/service/io/VaultExportService.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-005 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/service/label/LabelService.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-006 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/service/label/LabelsHolder.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-007 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/service/net/HttpCredentialRequestHandler.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-008 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/service/overlay/DetachHelper.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-009 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/service/overlay/OverlayShowingService.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-010 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/service/secret/MasterKeyService.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-011 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/service/secret/MasterPasswordService.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-012 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/service/secret/SaltService.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-013 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/ui/createvault/CreateVaultSummarizeFragment.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-014 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/ui/importread/VerifyActivity.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-015 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/usecase/secret/ExportEncMasterKeyUseCase.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-016 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/jepfa/yapm/usecase/secret/GenerateMasterPasswordTokenUseCase.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-017 records a related_source relation; it is accounted for but is not automatically an edit target."
+      }
+    ],
+    "unresolved_relations": [
+      {
+        "kind": "other",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "Verify on a supported Android device that existing aliases still retrieve usable keys and that missing or non-secret entries retain the intended fallback behavior. The pipeline compiles but does not run instrumentation tests."
+      }
+    ]
+  },
+  "issue_candidate": {
+    "eligible": false,
+    "title": "",
+    "finding_summary": "",
+    "why_no_pr": "",
+    "maintainer_question": "",
+    "proposed_next_step": ""
+  },
+  "v2": {
+    "evidence_packet_sha256": "9d53d0989179293b2ef6f32a709d2ab1ec383ddbb4da4da7f6cfe2207362737d",
+    "claims": [
+      {
+        "claim_id": "C1",
+        "statement": "The specification's read branch requires an optional getEntry to be followed by getKey.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SPEC-001",
+          "WEB-007"
+        ]
+      },
+      {
+        "claim_id": "C2",
+        "statement": "The specification identifies Android secret-key retrieval through getEntry and SecretKeyEntry.getSecretKey as a non-security order-violation shape.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SPEC-001",
+          "WEB-005"
+        ]
+      },
+      {
+        "claim_id": "C3",
+        "statement": "The source alone does not establish that loading succeeded, that an entry existed, or that the key was hardware-backed.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "SPEC-001"
+        ]
+      },
+      {
+        "claim_id": "C4",
+        "statement": "The supplied reference search lists 12 uses of androidKeyStore and is not marked truncated.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SUP-001"
+        ]
+      }
+    ],
+    "adjudication": {
+      "generation_status": "supported_for_review",
+      "forward_compatibility_strategy": "Keep AndroidKeyStore and the existing aliases, key material, fallback behavior, and stored formats. Do not migrate to a whitelisted keystore type solely to address the separate type constraint.",
+      "review_assumptions": [
+        "The rule identifies this Android getEntry/SecretKeyEntry read as a non-security order violation and states that getEntry and getKey return the same Android keystore key [C1, C2; SPEC-001].",
+        "Android documents the existing getEntry-based idiom [WEB-005]. A maintainer in another repository confirmed the same-key equivalence but declined a rule-only change; other repositories accepted similar changes.",
+        "The initializer passes AndroidKeyStore, which is outside the rule's type whitelist. The supplied extraction does not definitively resolve the factory binding, so the separate type constraint is not confirmed.",
+        "The returned holder reaches encryption and decryption callers, including external export paths; this repair must not change their key or format [SRC-009, SRC-010, SRC-011, SRC-013]."
+      ],
+      "cause_status": "confirmed",
+      "decision": "FIX_SUPPORTED",
+      "correct_use_reason": "",
+      "blocking_for_generation": [],
+      "blocking_for_publication": [
+        {
+          "discharged_by_pipeline_validation": false,
+          "kind": "android_keystore_regression",
+          "supporting_claim_ids": [
+            "C2",
+            "C3"
+          ],
+          "category": "runtime_behavior",
+          "description": "Verify on a supported Android device that existing aliases still retrieve usable keys and that missing or non-secret entries retain the intended fallback behavior. The pipeline compiles but does not run instrumentation tests."
+        }
+      ],
+      "current_code_is_correct_use": false,
+      "compatibility_status": "preserved",
+      "required_tests": [
+        "Test existing secret-key retrieval and the missing-entry fallback.",
+        "On a supported Android device, verify that data encrypted with an existing key remains decryptable after the change.",
+        "Run the module build, unit tests, androidTest compilation, and source-level predicate recheck."
+      ],
+      "scope_status": "incomplete",
+      "confirmed_cause": "The shared keystore is loaded and then read with getEntry, but that read is not immediately followed by getKey as required by the rule's read branch. This is the documented non-security Android secret-key read shape [C1, C2; SRC-001, SEQ-001, SPEC-001].",
+      "cause_rule_section": "order",
+      "decision_claim_ids": [
+        "C1",
+        "C2",
+        "C3",
+        "C4"
+      ],
+      "detector_violation": "confirmed",
+      "publication_status": "blocked",
+      "required_edit_categories": [
+        "Replace the getEntry-based secret-key read with a getKey-based read, preserving the secret-key type check and existing fallback.",
+        "Preserve loading, aliases, key material, and the returned holder contract."
+      ],
+      "runtime_security_impact": "non_security",
+      "authorized_behavior_change": {
+        "authorized": false,
+        "description": "No change to trusted keys, accepted data, or stored formats is required; the proposed change addresses the rule's call sequence.",
+        "policy_reference": ""
+      }
+    },
+    "patch_plan": {
+      "publication_blockers": [
+        "On a supported Android device, verify retrieval and usability of an existing secret-key alias, decryption of data encrypted before the change, and the intended fallback for missing and non-secret entries.",
+        "Reviewer checklist: run the module build, unit tests, androidTest compilation, and the source-level predicate recheck."
+      ],
+      "decision": "FIX_SUPPORTED",
+      "forbidden_changes": [
+        "Do not change the keystore type, aliases, key material, fallback behavior, holder type, or stored and exported formats.",
+        "Do not rename getAndroidSecretKey or change its callers.",
+        "Do not add a getEntry call before getKey."
+      ],
+      "required_edits": [
+        {
+          "create_new_file": false,
+          "source_file_path": "app/src/main/java/de/jepfa/yapm/service/secret/SecretService.kt",
+          "supporting_claim_ids": [
+            "C1",
+            "C2",
+            "C3",
+            "C4"
+          ],
+          "edit_category": "Keystore read sequence",
+          "symbol": "getAndroidSecretKey",
+          "reason": "Replace the getEntry/SecretKeyEntry read with androidKeyStore.getKey using the existing alias and a null password. Accept the result only if it is a SecretKey, and retain the existing fallback for a missing or non-secret result. Preserve loading, exception handling, and construction of the existing return holder."
+        }
+      ],
+      "behavioral_invariants": [
+        "Keep AndroidKeyStore, existing aliases and key material, and the SecretKeyHolder return contract unchanged.",
+        "Existing encrypted data and exports remain readable through their existing paths, including FileIOService, VaultExportService, and VerifyActivity; do not alter the SecretService or Key stored formats.",
+        "Keep all unrelated comments and commented-out lines unchanged.",
+        "Review assumption: this replaces a provider call without adding application logic; its behavior requires Android keystore verification rather than a new unit test. The rule-only nature of the change is for maintainer review."
+      ],
+      "generation_blockers": [],
+      "allowed_apis": [
+        "java.security.KeyStore.getKey",
+        "javax.crypto.SecretKey"
+      ],
+      "required_tests": []
+    }
+  }
+}

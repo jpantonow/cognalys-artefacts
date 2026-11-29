@@ -1,0 +1,1 @@
+No maintainer action is needed. Account creation, migration, and password resets generate a fresh salt using `SecureRandom`; the salt is stored with the password hash and reused to verify logins. For an unknown username, a fixed dummy salt is used only to perform a password derivation before rejecting the request; it does not protect a stored password.

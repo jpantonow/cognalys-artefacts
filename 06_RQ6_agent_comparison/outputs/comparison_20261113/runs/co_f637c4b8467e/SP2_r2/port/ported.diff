@@ -1,0 +1,73 @@
+diff --git a/android/app/src/main/java/br/eng/thsouza/winterhold/WebAccessUsers.kt b/android/app/src/main/java/br/eng/thsouza/winterhold/WebAccessUsers.kt
+index c4dfff0..a6e00f8 100644
+--- a/android/app/src/main/java/br/eng/thsouza/winterhold/WebAccessUsers.kt
++++ b/android/app/src/main/java/br/eng/thsouza/winterhold/WebAccessUsers.kt
+@@ -35,15 +35,15 @@ internal class WebAccessUsers(context: Context) {
+             val legacy = JSONArray(prefs.getString("users", "[]"))
+             repeat(legacy.length()) {
+                 val item = legacy.getJSONObject(it)
+-                val salt = random()
+-                users.add(WebUser(item.getString("id"), item.getString("name"), "usuario${it + 1}", salt,
++                val salt = newSalt()
++                users.add(WebUser(item.getString("id"), item.getString("name"), "usuario${it + 1}", encodeSalt(salt),
+                     derive(item.getString("key"), salt), item.getBoolean("active"), System.currentTimeMillis() + 7 * 86_400_000L))
+             }
+             if (users.isEmpty()) {
+                 val password = prefs.getString("secret", null) ?: random().take(20)
+                 initialPassword = password
+-                val salt = random()
+-                users.add(WebUser(UUID.randomUUID().toString(), "Administrador", "admin", salt, derive(password, salt)))
++                val salt = newSalt()
++                users.add(WebUser(UUID.randomUUID().toString(), "Administrador", "admin", encodeSalt(salt), derive(password, salt)))
+             }
+             persist()
+         }
+@@ -61,8 +61,8 @@ internal class WebAccessUsers(context: Context) {
+         val normalized = username(login)
+         require(name.trim().length in 1..60 && users.size < 16 && users.none { it.username == normalized }) { "Nome/login inválido, duplicado ou limite atingido" }
+         require(password.length in 12..256) { "Use senha de 12 a 256 caracteres" }
+-        val salt = random()
+-        return WebUser(UUID.randomUUID().toString(), name.trim(), normalized, salt, derive(password, salt))
++        val salt = newSalt()
++        return WebUser(UUID.randomUUID().toString(), name.trim(), normalized, encodeSalt(salt), derive(password, salt))
+             .also { users.add(it); persist() }
+     }
+     @Synchronized fun edit(id: String, name: String, login: String) {
+@@ -85,8 +85,8 @@ internal class WebAccessUsers(context: Context) {
+     @Synchronized fun resetPassword(id: String, password: String) {
+         require(password.length in 12..256) { "Use senha de 12 a 256 caracteres" }
+         val index = users.indexOfFirst { it.id == id }; require(index >= 0)
+-        val salt = random()
+-        users[index] = users[index].copy(salt = salt, hash = derive(password, salt), legacyUntil = 0)
++        val salt = newSalt()
++        users[index] = users[index].copy(salt = encodeSalt(salt), hash = derive(password, salt), legacyUntil = 0)
+         initialPassword = null; revoke(id); persist()
+     }
+     @Synchronized fun revoke(id: String) { sessions.entries.removeAll { it.value.userId == id } }
+@@ -100,7 +100,7 @@ internal class WebAccessUsers(context: Context) {
+         }
+         if (password.length !in 1..256 || login.length > 40) return 401 to null
+         val user = users.firstOrNull { it.username == login.trim().lowercase(java.util.Locale.ROOT) }
+-        val derived = derive(password, user?.salt ?: "0".repeat(48))
++        val derived = derive(password, user?.let { decodeSalt(it.salt) } ?: newSalt())
+         if (user == null || !user.active || user.legacyUntil != 0L && now > user.legacyUntil ||
+             !MessageDigest.isEqual(derived.toByteArray(), user.hash.toByteArray())) return 401 to null
+         sessions.entries.removeAll { it.value.expires <= now }
+@@ -117,8 +117,15 @@ internal class WebAccessUsers(context: Context) {
+     @Synchronized fun logout(token: String) { sessions.remove(token) }
+     companion object {
+         private fun random() = ByteArray(24).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
+-        private fun derive(password: String, salt: String): String {
+-            val spec = PBEKeySpec(password.toCharArray(), salt.toByteArray(), 210_000, 256)
++        private const val SALT_PREFIX = "v2:"
++        private fun newSalt() = ByteArray(24).also(SecureRandom()::nextBytes)
++        private fun encodeSalt(salt: ByteArray) = SALT_PREFIX + salt.joinToString("") { "%02x".format(it) }
++        // Salts stored without the prefix were used as their own ASCII bytes; keep reading them that way.
++        private fun decodeSalt(stored: String): ByteArray =
++            if (stored.startsWith(SALT_PREFIX)) stored.substring(SALT_PREFIX.length).chunked(2).map { it.toInt(16).toByte() }.toByteArray()
++            else stored.toByteArray()
++        private fun derive(password: String, salt: ByteArray): String {
++            val spec = PBEKeySpec(password.toCharArray(), salt, 210_000, 256)
+             return try { SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+                 .joinToString("") { "%02x".format(it) } } finally { spec.clearPassword() }
+         }

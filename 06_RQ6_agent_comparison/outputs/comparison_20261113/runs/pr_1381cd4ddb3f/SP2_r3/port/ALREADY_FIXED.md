@@ -1,0 +1,1 @@
+The base tip (commit 0402067, "Use KeyStore.getKey to read Android secret keys") already reads the key in `SecretService.getAndroidSecretKey` with `androidKeyStore.getKey(alias, null) as? SecretKey` and the same `initAndroidSecretKey` fallback as my change, so nothing is left to edit.

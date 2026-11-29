@@ -1,0 +1,67 @@
+diff --git a/app/src/main/java/de/jepfa/yapm/service/secret/SecretService.kt b/app/src/main/java/de/jepfa/yapm/service/secret/SecretService.kt
+index 1799668e..5e1377bf 100644
+--- a/app/src/main/java/de/jepfa/yapm/service/secret/SecretService.kt
++++ b/app/src/main/java/de/jepfa/yapm/service/secret/SecretService.kt
+@@ -51,7 +51,16 @@ object SecretService {
+     private var userSeed: Key? = null
+     private var userSeedUsed: Boolean = false
+     private var random: SecureRandom? = null
+-    private val androidKeyStore = KeyStore.getInstance(ANDROID_KEY_STORE)
++
++    /**
++     * Returns a freshly created and loaded Android key store. A new instance is used for each
++     * operation instead of re-loading one shared instance over and over.
++     */
++    private fun loadAndroidKeyStore(): KeyStore {
++        val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE)
++        keyStore.load(null)
++        return keyStore
++    }
+ 
+     @Synchronized
+     fun getSecureRandom(context: Context?): SecureRandom {
+@@ -213,8 +222,6 @@ object SecretService {
+      * Flag workaround see IllegalBlockSizeException for SHA256 decrypt: https://issuetracker.google.com/issues/36708951
+      */
+     fun generateRsaKeyPair(alias: String, context: Context, workaroundMode: Boolean = false): KeyPair {
+-        androidKeyStore.load(null)
+-
+         val keyGen = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, ANDROID_KEY_STORE)
+         val spec = KeyGenParameterSpec.Builder(
+             alias,
+@@ -253,7 +260,7 @@ object SecretService {
+     }
+ 
+     fun getServerPrivateKey(alias: String): PrivateKey? {
+-        androidKeyStore.load(null)
++        val androidKeyStore = loadAndroidKeyStore()
+ 
+         if (!androidKeyStore.containsAlias(alias)) {
+             Log.i("SS", "RSA key $alias doesn't exist")
+@@ -263,7 +270,7 @@ object SecretService {
+     }
+ 
+     fun getServerPublicKey(alias: String): PublicKey? {
+-        androidKeyStore.load(null)
++        val androidKeyStore = loadAndroidKeyStore()
+ 
+         if (!androidKeyStore.containsAlias(alias)) {
+             Log.i("SS", "RSA key $alias doesn't exist")
+@@ -509,7 +516,7 @@ object SecretService {
+     Android SK are always AES/GCM/NoPAdding with 128bit
+      */
+     fun getAndroidSecretKey(androidKey: AndroidKey, context: Context): SecretKeyHolder {
+-        androidKeyStore.load(null)
++        val androidKeyStore = loadAndroidKeyStore()
+         val entry: KeyStore.Entry? = androidKeyStore.getEntry(androidKey.alias, null)
+ 
+         val sk = (entry as? KeyStore.SecretKeyEntry)?.secretKey ?: initAndroidSecretKey(androidKey, context)
+@@ -545,7 +552,7 @@ object SecretService {
+     }
+ 
+     fun removeAndroidSecretKey(alias: String) {
+-        androidKeyStore.load(null)
++        val androidKeyStore = loadAndroidKeyStore()
+         try {
+             androidKeyStore.deleteEntry(alias)
+         } catch (e: Exception) {

@@ -1,0 +1,213 @@
+diff --git a/app/src/main/kotlin/io/treehouses/remote/ssh/Encryptor.kt b/app/src/main/kotlin/io/treehouses/remote/ssh/Encryptor.kt
+index d80fa4a..6203d8f 100644
+--- a/app/src/main/kotlin/io/treehouses/remote/ssh/Encryptor.kt
++++ b/app/src/main/kotlin/io/treehouses/remote/ssh/Encryptor.kt
+@@ -4,7 +4,9 @@ import java.security.MessageDigest
+ import java.security.SecureRandom
+ import java.util.*
+ import javax.crypto.Cipher
++import javax.crypto.SecretKeyFactory
+ import javax.crypto.spec.IvParameterSpec
++import javax.crypto.spec.PBEKeySpec
+ import javax.crypto.spec.SecretKeySpec
+ 
+ /*
+@@ -27,6 +29,15 @@ object Encryptor {
+     /** message digest algorithm (must be sufficiently long to provide the key and initialization vector)  */
+     private const val DIGEST_ALGORITHM = "SHA-256"
+ 
++    /** key derivation algorithm used for newly encrypted data  */
++    private const val KDF_ALGORITHM = "PBKDF2WithHmacSHA1"
++
++    /** key size in bytes  */
++    private const val KEY_SIZE = 16
++
++    /** size in bytes of the initialization vector stored in front of the ciphertext  */
++    private const val IV_SIZE = 16
++
+     /** key algorithm (must be compatible with CIPHER_ALGORITHM)  */
+     private const val KEY_ALGORITHM = "AES"
+ 
+@@ -38,9 +49,9 @@ object Encryptor {
+      * With the correct salt, number of iterations, and password, the decrypt() method reverses
+      * the effect of this method.
+      * This method generates and uses a random salt, and the user-specified number of iterations
+-     * and password to create a 16-byte secret key and 16-byte initialization vector.
+-     * The secret key and initialization vector are then used in the AES-128 cipher to encrypt
+-     * the given cleartext.
++     * and password to derive a 16-byte secret key with PBKDF2.
++     * The secret key is then used in the AES-128 cipher to encrypt the given cleartext. The cipher
++     * generates a random initialization vector, which is returned in front of the ciphertext.
+      *
+      * @param salt
+      * salt that was used in the encryption (to be populated)
+@@ -51,7 +62,7 @@ object Encryptor {
+      * @param cleartext
+      * cleartext to be encrypted
+      * @return
+-     * ciphertext
++     * initialization vector followed by the ciphertext
+      * @throws Exception
+      * on any error encountered in encryption
+      */
+@@ -64,27 +75,19 @@ object Encryptor {
+         /* generate salt randomly */
+         SecureRandom.getInstance(RNG_ALGORITHM).nextBytes(salt)
+ 
+-        /* compute key and initialization vector */
+-        val shaDigest = MessageDigest.getInstance(DIGEST_ALGORITHM)
+-        var pw = password.toByteArray(charset(CHARSET_NAME))
+-        pw = computePw(iterations, pw, salt, shaDigest)
+-
+-        /* extract the 16-byte key and initialization vector from the SHA-256 digest */
+-        val key = ByteArray(16)
+-        val iv = ByteArray(16)
+-        System.arraycopy(pw, 0, key, 0, 16)
+-        System.arraycopy(pw, 16, iv, 0, 16)
+-        Arrays.fill(pw, 0x00.toByte())
++        /* derive the key from the password and salt */
++        val key = deriveKey(iterations, password, salt)
+ 
+-        /* perform AES-128 encryption */
++        /* perform AES-128 encryption, the cipher chooses a random initialization vector */
+         val cipher = Cipher.getInstance(CIPHER_ALGORITHM)
+-        cipher.init(
+-                Cipher.ENCRYPT_MODE,
+-                SecretKeySpec(key, KEY_ALGORITHM),
+-                IvParameterSpec(iv))
++        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, KEY_ALGORITHM))
+         Arrays.fill(key, 0x00.toByte())
+-        Arrays.fill(iv, 0x00.toByte())
+-        return cipher.doFinal(cleartext)
++        val ciphertext = cipher.doFinal(cleartext)
++        val iv = cipher.iv
++        val complete = ByteArray(iv.size + ciphertext.size)
++        System.arraycopy(iv, 0, complete, 0, iv.size)
++        System.arraycopy(ciphertext, 0, complete, iv.size, ciphertext.size)
++        return complete
+     }
+ 
+     /**
+@@ -92,9 +95,10 @@ object Encryptor {
+      * With the correct salt, number of iterations, and password, this method reverses the effect
+      * of the encrypt() method.
+      * This method uses the user-specified salt, number of iterations, and password
+-     * to recreate the 16-byte secret key and 16-byte initialization vector.
+-     * The secret key and initialization vector are then used in the AES-128 cipher to decrypt
++     * to recreate the 16-byte secret key, and reads the initialization vector from the front of
+      * the given ciphertext.
++     * The secret key and initialization vector are then used in the AES-128 cipher to decrypt
++     * the rest of the given ciphertext.
+      *
+      * @param salt
+      * salt to be used in decryption
+@@ -103,7 +107,7 @@ object Encryptor {
+      * @param password
+      * password to be used for decryption
+      * @param ciphertext
+-     * ciphertext to be decrypted
++     * initialization vector followed by the ciphertext to be decrypted
+      * @return
+      * cleartext
+      * @throws Exception
+@@ -112,6 +116,49 @@ object Encryptor {
+     @JvmStatic
+     @Throws(Exception::class)
+     fun decrypt(
++            salt: ByteArray,
++            iterations: Int,
++            password: String,
++            ciphertext: ByteArray): ByteArray {
++        /* split the initialization vector from the ciphertext */
++        val iv = ciphertext.copyOfRange(0, IV_SIZE)
++        val encrypted = ciphertext.copyOfRange(IV_SIZE, ciphertext.size)
++
++        /* derive the key from the password and salt */
++        val key = deriveKey(iterations, password, salt)
++
++        /* perform AES-128 decryption */
++        val cipher = Cipher.getInstance(CIPHER_ALGORITHM)
++        cipher.init(
++                Cipher.DECRYPT_MODE,
++                SecretKeySpec(key, KEY_ALGORITHM),
++                IvParameterSpec(iv))
++        Arrays.fill(key, 0x00.toByte())
++        return cipher.doFinal(encrypted)
++    }
++
++    /**
++     * Decrypt ciphertext that earlier versions of the app produced.
++     * Those versions derived the key and the initialization vector from the password and salt
++     * with repeated SHA-256 digests, and stored only the salt and the ciphertext.
++     * This method only exists so that private keys saved by those versions can still be read.
++     *
++     * @param salt
++     * salt to be used in decryption
++     * @param iterations
++     * number of iterations to use in salting
++     * @param password
++     * password to be used for decryption
++     * @param ciphertext
++     * ciphertext to be decrypted
++     * @return
++     * cleartext
++     * @throws Exception
++     * on any error encountered in decryption
++     */
++    @JvmStatic
++    @Throws(Exception::class)
++    fun decryptLegacy(
+             salt: ByteArray,
+             iterations: Int,
+             password: String,
+@@ -139,6 +186,15 @@ object Encryptor {
+         return cipher.doFinal(ciphertext)
+     }
+ 
++    private fun deriveKey(iterations: Int, password: String, salt: ByteArray): ByteArray {
++        val spec = PBEKeySpec(password.toCharArray(), salt, iterations, KEY_SIZE * 8)
++        try {
++            return SecretKeyFactory.getInstance(KDF_ALGORITHM).generateSecret(spec).encoded
++        } finally {
++            spec.clearPassword()
++        }
++    }
++
+     private fun computePw(iterations: Int, pw: ByteArray, salt: ByteArray, shaDigest: MessageDigest) : ByteArray {
+         var newPw = pw
+         for (i in 0 until iterations) {
+diff --git a/app/src/main/kotlin/io/treehouses/remote/ssh/PubKeyUtils.kt b/app/src/main/kotlin/io/treehouses/remote/ssh/PubKeyUtils.kt
+index 8749310..cbd73d0 100644
+--- a/app/src/main/kotlin/io/treehouses/remote/ssh/PubKeyUtils.kt
++++ b/app/src/main/kotlin/io/treehouses/remote/ssh/PubKeyUtils.kt
+@@ -74,6 +74,15 @@ object PubKeyUtils {
+         return decrypt(salt, ITERATIONS, secret, ciphertext)
+     }
+ 
++    @Throws(Exception::class)
++    private fun decryptLegacy(saltAndCiphertext: ByteArray, secret: String): ByteArray {
++        val salt = ByteArray(SALT_SIZE)
++        val ciphertext = ByteArray(saltAndCiphertext.size - salt.size)
++        System.arraycopy(saltAndCiphertext, 0, salt, 0, salt.size)
++        System.arraycopy(saltAndCiphertext, salt.size, ciphertext, 0, ciphertext.size)
++        return Encryptor.decryptLegacy(salt, ITERATIONS, secret, ciphertext)
++    }
++
+     @Throws(java.lang.Exception::class)
+     fun getEncodedPrivate(pk: PrivateKey, secret: String?): ByteArray {
+         val encoded = pk.encoded
+@@ -91,7 +100,13 @@ object PubKeyUtils {
+ 
+     @Throws(Exception::class)
+     fun decodePrivate(encoded: ByteArray, keyType: String?, secret: String?): PrivateKey {
+-        return if (!secret.isNullOrEmpty()) decodeKey(decrypt(encoded, secret), keyType, "private") as PrivateKey else decodeKey(encoded, keyType, "private") as PrivateKey
++        if (secret.isNullOrEmpty()) return decodeKey(encoded, keyType, "private") as PrivateKey
++        return try {
++            decodeKey(decrypt(encoded, secret), keyType, "private") as PrivateKey
++        } catch (e: Exception) {
++            // keys saved by earlier versions have no stored IV and use the older key derivation
++            decodeKey(decryptLegacy(encoded, secret), keyType, "private") as PrivateKey
++        }
+     }
+ 
+     fun getBitStrength(encoded : ByteArray, keyType: String) : Int {

@@ -1,0 +1,5 @@
+Reason: violation without security impact
+
+The current Android encryption path initializes the cipher without an IV, stores the IV returned by the cipher alongside the ciphertext, and uses that stored IV when decrypting ([SecretEncryption.android.kt](commons/src/androidMain/kotlin/com/vitorpamplona/amethyst/commons/model/preferences/SecretEncryption.android.kt)). Android documents that this encryption initialization generates a random IV and recommends retrieving it with `getIV()` ([Android KeyGenParameterSpec.Builder documentation](https://developer.android.com/reference/android/security/keystore/KeyGenParameterSpec.Builder#setRandomizedEncryptionRequired(boolean))). Supplying a newly chosen IV during decryption would prevent existing ciphertext from being read, and supplying one during encryption can be rejected by AndroidKeyStore.
+
+The source does not establish the origin of every historical or malformed input, or identify the particular input seen by RVSec. This conclusion concerns the current writer's provider-generated IV path; it does not establish the provenance of every possible input.

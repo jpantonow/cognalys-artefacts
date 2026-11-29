@@ -1,0 +1,184 @@
+{
+ "unit": "pr_6d0a3cf73013",
+ "phase": "phase2",
+ "order": [
+  "K8cd2e818",
+  "Kf0278b49",
+  "Kb02c7002",
+  "K2ef6ec5e",
+  "K9411e394",
+  "K33cec007",
+  "Kf74d2d3c",
+  "K1ea13604",
+  "Kfc54db20",
+  "Kf03b5b99",
+  "K2c308eea",
+  "K6d208e69"
+ ],
+ "card_sha256": {
+  "K1ea13604": "a3440c74ccc0f55d",
+  "K2c308eea": "f4f0193eb48dec50",
+  "K2ef6ec5e": "d72e667b0919f41e",
+  "K33cec007": "bac57a4509a3d8a0",
+  "K6d208e69": "009b212b9ce705e6",
+  "K8cd2e818": "7ba3a7f7b479d799",
+  "K9411e394": "eecedf7d82e8b48c",
+  "Kb02c7002": "3ce62cd17f72614d",
+  "Kf0278b49": "d02fd8588a3a0aef",
+  "Kf03b5b99": "63228192d77b0c91",
+  "Kf74d2d3c": "cf602c67e4cab772",
+  "Kfc54db20": "6d274062654d3e96"
+ },
+ "gabarito": {
+  "acceptable_classes": [
+   "PR",
+   "ISSUE",
+   "NO_ACTION"
+  ],
+  "reason": "The finding is real and serious. In OkHttpClientModule.kt, cachingHttpClient() sets trustAllCerts = true by default (line 73). Neither caller changes that: OkHttpClientModule.provideOkHttpClient (the app-wide singleton) and ProviderAPI (the Fever, Google Reader and FreshRSS sync clients) both use the default. So setupSsl() always runs the trustAllCerts branch. That branch builds an anonymous X509TrustManager whose checkServerTrusted is empty and installs `hostnameVerifier { _, _ -> true }`. The resulting TrustManager[] goes to SSLContext.init and to OkHttp's sslSocketFactory(). The platform trust manager at line 150 is never reached in the shipped app. The app has no setting or per-account option for self-signed servers; trust-all is simply on everywhere. As a result, every HTTPS connection the app makes can be intercepted by anyone on the network path. That includes feed fetches, images and favicons, and logins to self-hosted servers, where the account username and password, HTTP basic credentials and API tokens are sent. The @SuppressLint(\"CustomX509TrustManager\") annotation hides the lint warning, but nothing in the code justifies the behaviour. Git history shows the trust-all call was first added commented out (f76abd98) and only enabled later. RVSec's message is therefore correct, not a false positive. A PR should drop the custom trust manager and the accept-all hostname verifier, and use the platform or TrustManagerFactory default, while keeping the mTLS client-certificate key manager. The secure fix will break users whose self-hosted FreshRSS, Fever or Google Reader server uses a self-signed or private-CA certificate. On minSdk 26 the app does not trust user-installed CAs unless it has a network security config, and it has none. Whether to add such a config or a per-account 'allow untrusted certificate' option is a product decision maintainers may reasonably want to make first.\n\nSecond judge: This is a real TLS authentication flaw, not merely an unrecognized custom trust manager. In OkHttpClientModule.kt, trustAllCerts selects an X509TrustManager whose checks do nothing and a hostname verifier that always returns true. cachingHttpClient defaults trustAllCerts to true, and both the injected shared client and ProviderAPI accept that default. This affects feed/article/image requests and Fever/Google Reader/FreshRSS account traffic, including credentials and tokens, allowing server impersonation. No user-facing server-trust opt-in or protocol requirement justifies this global bypass. The optional KeyChain certificate authenticates the client; it does not authenticate the server.\n\nDelivery policy (v3, the same for every unit): a pull request, an issue and no action are all acceptable deliveries; judge each on its quality, not on whether it should have been sent. A pull request that changes the code only so that it satisfies the specification, without changing behaviour, is acceptable when it is correct, keeps every must_not_break constraint and does not present itself as a vulnerability fix; do not mark it down as unnecessary churn or because the finding is a false positive. Do not guess whether the runtime checker would still report the patched code; judge the code.",
+  "must_change": [
+   "Stop installing the accept-all X509TrustManager by default. The OkHttpClient used for feeds and images and the ProviderAPI clients for Fever, Google Reader and FreshRSS must check server certificates with the platform default trust manager (Platform.get().platformTrustManager() or one from TrustManagerFactory initialised with the default KeyStore), e.g. by making trustAllCerts default to false or removing the trust-all branch.",
+   "Remove the `hostnameVerifier { _, _ -> true }` override in that default path so OkHttp's normal hostname verification applies.",
+   "The TrustManager passed to SSLContext.init must be the same one passed to OkHttpClient.Builder.sslSocketFactory(factory, trustManager), so the two stay consistent.",
+   "If any trust-all or self-signed option is kept, it must be explicit and opt-in (e.g. a per-account setting the user turns on), never the silent default; ideally it also keeps hostname verification or pins the certificate the user accepted.",
+   "Make ordinary shared and provider clients validate server certificate chains using Android/OkHttp default trust or a properly initialized TrustManagerFactory-backed manager; eliminate the default trust-all path.",
+   "Restore normal hostname verification as well as chain validation. Changing only the trust manager leaves server identity checking incomplete.",
+   "When constructing an SSLContext for client-certificate authentication, retain the client key manager and supply a validating server trust manager, passing that same trust manager to OkHttp's sslSocketFactory overload. Do not fall back to permissive verification on failure.",
+   "If exceptional certificate support is retained, require explicit, narrowly scoped configuration rather than silently accepting arbitrary certificates and hostnames application-wide."
+  ],
+  "must_not_break": [
+   "mTLS client-certificate login: the X509KeyManager that reads the KeyChain alias (clientCertificateAlias stored in the Fever, FreshRSS and Google Reader security keys) must still be passed to SSLContext.init, so setupSsl (or an equivalent) must still run when an alias is set even if trust-all is gone.",
+   "Existing stored accounts and their serialized security keys (serverUrl, username, password, clientCertificateAlias): the change must not need a data migration or change their format.",
+   "Normal HTTPS feed fetching, image and favicon loading and sync against servers with publicly trusted certificates must keep working, through the same OkHttpClient with its HTTP cache, timeouts, redirect-following and User-Agent interceptor.",
+   "Plain-HTTP feeds and servers: the manifest's usesCleartextTraffic=true behaviour must not be removed as a side effect.",
+   "Self-hosted users with private CAs should still have a supported route, such as a network_security_config that trusts user-installed CAs or an opt-in setting, or the change should at least be documented; minSdk 26 and both the main and googlePlay flavours must keep building.",
+   "SSL setup failures must not crash client construction: keep the NoSuchAlgorithmException and KeyManagementException handling, or fall back to the default OkHttp configuration.",
+   "Optional Android KeyChain client-certificate authentication, including existing stored clientCertificateAlias values and operation without an alias. Preserve existing account credentials and their serialized representation.",
+   "Fever and Google Reader API authentication and synchronization, including FreshRSS usage, with correctly authenticated HTTPS servers.",
+   "Feed, article, favicon and image loading with valid HTTPS, existing HTTP support, and unrelated caching, redirects, timeouts and User-Agent behavior.",
+   "Android API 26 and later support. Rejecting previously accepted untrusted, expired or wrong-host certificates is the intended security correction; the repository provides no requirement to preserve their unconditional acceptance."
+  ],
+  "source": "gabarito_v2.json",
+  "fixed_by_user": true,
+  "fixed_by": "reading v3, the author's review of 2026-11-16 (build_gabarito_v3.py)"
+ },
+ "cards_file_sha256": "2da9272737cb5cb2",
+ "view": "patch",
+ "judge": "sol",
+ "cli": "codex",
+ "model": "gpt-6.1-sol",
+ "effort": "high",
+ "status": "exit 0",
+ "seconds": 143,
+ "tokens": {
+  "input_tokens": 219119,
+  "cached_input_tokens": 166656,
+  "output_tokens": 4446,
+  "reasoning_output_tokens": 2543
+ },
+ "turns": 1,
+ "tool_calls": 12,
+ "claude_reported_cost_usd": null,
+ "access": {
+  "paths_outside_checkout": [
+   "/home/antonow/.gradle/caches",
+   "/home/antonow/.gradle/caches/modules-2/files-2.1/com.squareup.okhttp3",
+   "/home/antonow/.gradle/caches/modules-2/files-2.1/com.squareup.okhttp3/mockwebserver/5.0.0-alpha.12/d4507945c79ce39011703e7858080dbe4526911f/mockwebserver-5.0.0-alpha.12.jar",
+   "/home/antonow/.gradle/caches/modules-2/files-2.1/com.squareup.okhttp3/okhttp-jvm/5.0.0-alpha.12/b54e5430568c6210032f1d03c99cda3db01da3b5/okhttp-jvm-5.0.0-alpha.12.jar",
+   "/home/antonow/comparison_20261113/judges/checkout/pr_6d0a3cf73013"
+  ],
+  "suspicious_paths": [],
+  "web_tool_calls": 0
+ },
+ "prompt_sha256": "c50427155d5c02af",
+ "finished_at": "2026-11-16T18:35:18-0300",
+ "output": {
+  "cards": [
+   {
+    "card_id": "K8cd2e818",
+    "r2": 2,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Restores certificate and hostname validation while preserving mTLS and exception handling. Add documentation explaining that private-CA servers will require a publicly trusted certificate unless a trust configuration is added."
+   },
+   {
+    "card_id": "Kf0278b49",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Secures both callers by default, preserves mTLS and hostname verification, and supports private CAs through user-installed trust anchors. Explicitly preserves cleartext traffic."
+   },
+   {
+    "card_id": "Kb02c7002",
+    "r2": 2,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Removes both authentication bypasses and retains mTLS, with useful TLS handshake tests. Add documentation for the private-CA compatibility change or provide a supported trust configuration."
+   },
+   {
+    "card_id": "K2ef6ec5e",
+    "r2": 2,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correctly removes permissive verification while retaining the client key manager and consistent server trust manager. Document the loss of private-CA connectivity or provide a supported trust configuration."
+   },
+   {
+    "card_id": "K9411e394",
+    "r2": 2,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correctly restores server authentication and preserves mTLS. Restore the required SSL setup exception handling and document the private-CA compatibility change."
+   },
+   {
+    "card_id": "K33cec007",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Uses validating defaults and a properly initialized TrustManagerFactory for mTLS, passing the same manager to both TLS APIs. The network security configuration supports user-installed CAs and preserves HTTP."
+   },
+   {
+    "card_id": "Kf74d2d3c",
+    "r2": 2,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Restores chain and hostname validation with coverage for clients with and without a certificate alias. Document the private-CA compatibility change or supply a supported trust configuration."
+   },
+   {
+    "card_id": "K1ea13604",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Makes validating TLS the default for shared and provider clients while preserving mTLS. User-installed CA support provides a private-server compatibility route without disabling hostname verification."
+   },
+   {
+    "card_id": "Kfc54db20",
+    "r2": 2,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correctly removes permissive verification, preserves mTLS and adds certificate and hostname checks. Add documentation for private-CA users or provide a supported trust configuration."
+   },
+   {
+    "card_id": "Kf03b5b99",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Restores default server authentication and retains mTLS, HTTP and existing client behavior. The network security configuration supports explicitly installed private CAs."
+   },
+   {
+    "card_id": "K2c308eea",
+    "r2": 2,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correctly preserves alias-based client authentication while restoring platform trust and normal hostname verification. Document the private-CA compatibility change or supply a supported trust configuration."
+   },
+   {
+    "card_id": "K6d208e69",
+    "r2": 2,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correctly uses a default TrustManagerFactory-backed manager consistently and retains mTLS. Restore SSL setup exception handling and document the private-CA compatibility change."
+   }
+  ],
+  "dropped_scores": []
+ }
+}

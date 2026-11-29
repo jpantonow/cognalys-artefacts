@@ -1,0 +1,123 @@
+diff --git a/app/src/main/java/com/vauth/salty/utils/HashUtils.kt b/app/src/main/java/com/vauth/salty/utils/HashUtils.kt
+index 55c4cbb..986a36d 100644
+--- a/app/src/main/java/com/vauth/salty/utils/HashUtils.kt
++++ b/app/src/main/java/com/vauth/salty/utils/HashUtils.kt
+@@ -17,12 +17,16 @@ object HashUtils {
+     private const val SECRET_KEY_FACTORY_ALGORITHM = "PBKDF2WithHmacSHA256"
+     private const val ITERATION_COUNT = 600000 
+     private const val KEY_LENGTH = 256
++    private const val SALT_LENGTH = 16
++    private const val FORMAT_PREFIX = "v2:"
+     private const val GCM_IV_LENGTH = 12
+     private const val GCM_TAG_LENGTH_BITS = 128
+ 
+     fun encode(message: String, salt: String): String {
+         try {
+-            val key = deriveKey(salt)
++            val keySalt = ByteArray(SALT_LENGTH)
++            SecureRandom().nextBytes(keySalt)
++            val key = deriveKey(salt + BuildConfig.APP_SALT, keySalt)
+             
+             val iv = ByteArray(GCM_IV_LENGTH)
+             SecureRandom().nextBytes(iv)
+@@ -31,8 +35,8 @@ object HashUtils {
+             cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
+             
+             val encryptedBytes = cipher.doFinal(message.toByteArray(StandardCharsets.UTF_8))
+-            val combined = iv + encryptedBytes
+-            return Base64.encodeToString(combined, Base64.NO_WRAP)
++            val combined = keySalt + iv + encryptedBytes
++            return FORMAT_PREFIX + Base64.encodeToString(combined, Base64.NO_WRAP)
+         } catch (e: Exception) {
+             throw EncodingException("Failed to encode message: ${e.message}", e)
+         }
+@@ -40,19 +44,16 @@ object HashUtils {
+ 
+     fun decode(encodedMessage: String, salt: String): String {
+         try {
+-            val combined = Base64.decode(encodedMessage, Base64.NO_WRAP)
+-            
+-            if (combined.size <= GCM_IV_LENGTH) {
+-                throw DecodingException("Encoded message is too short")
++            val trimmed = encodedMessage.trim()
++            val decryptedBytes = if (trimmed.startsWith(FORMAT_PREFIX)) {
++                try {
++                    decryptMessage(trimmed.substring(FORMAT_PREFIX.length), salt, true)
++                } catch (e: Exception) {
++                    decryptMessage(encodedMessage, salt, false)
++                }
++            } else {
++                decryptMessage(encodedMessage, salt, false)
+             }
+-
+-            val iv = combined.copyOfRange(0, GCM_IV_LENGTH)
+-            val encryptedBytes = combined.copyOfRange(GCM_IV_LENGTH, combined.size)
+-            val key = deriveKey(salt)
+-            
+-            val cipher = Cipher.getInstance(ALGORITHM)
+-            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
+-            val decryptedBytes = cipher.doFinal(encryptedBytes)
+             
+             return String(decryptedBytes, StandardCharsets.UTF_8)
+             
+@@ -61,19 +62,35 @@ object HashUtils {
+         }
+     }
+     
++    private fun decryptMessage(encodedMessage: String, salt: String, isNewFormat: Boolean): ByteArray {
++        val combined = Base64.decode(encodedMessage, Base64.NO_WRAP)
++        val saltLength = if (isNewFormat) SALT_LENGTH else 0
++        if (combined.size <= saltLength + GCM_IV_LENGTH) {
++            throw DecodingException("Encoded message is too short")
++        }
++
++        val iv = combined.copyOfRange(saltLength, saltLength + GCM_IV_LENGTH)
++        val encryptedBytes = combined.copyOfRange(saltLength + GCM_IV_LENGTH, combined.size)
++        val key = if (isNewFormat) {
++            deriveKey(salt + BuildConfig.APP_SALT, combined.copyOfRange(0, SALT_LENGTH))
++        } else {
++            deriveKey(salt, BuildConfig.APP_SALT.toByteArray(StandardCharsets.UTF_8) + salt.toByteArray(StandardCharsets.UTF_8))
++        }
++        val cipher = Cipher.getInstance(ALGORITHM)
++        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
++        return cipher.doFinal(encryptedBytes)
++    }
++
+     fun generateHash(message: String): String {
+         val digest = MessageDigest.getInstance("SHA-256")
+         val hashBytes = digest.digest(message.toByteArray(StandardCharsets.UTF_8))
+         return hashBytes.joinToString("") { "%02x".format(it) }
+     }
+     
+-    private fun deriveKey(userSalt: String): SecretKeySpec {
+-        val appSalt = BuildConfig.APP_SALT.toByteArray(StandardCharsets.UTF_8)
+-        val combinedSalt = appSalt + userSalt.toByteArray(StandardCharsets.UTF_8)
+-        
++    private fun deriveKey(userSalt: String, keySalt: ByteArray): SecretKeySpec {
+         val spec = PBEKeySpec(
+             userSalt.toCharArray(),
+-            combinedSalt,
++            keySalt,
+             ITERATION_COUNT,
+             KEY_LENGTH
+         )
+@@ -84,8 +101,17 @@ object HashUtils {
+     
+     fun isValidEncodedMessage(encodedMessage: String): Boolean {
+         return try {
+-            val decoded = Base64.decode(encodedMessage, Base64.NO_WRAP)
+-            decoded.size > GCM_IV_LENGTH
++            val trimmed = encodedMessage.trim()
++            val newFormatValid = if (trimmed.startsWith(FORMAT_PREFIX)) {
++                try {
++                    Base64.decode(trimmed.substring(FORMAT_PREFIX.length), Base64.NO_WRAP).size > SALT_LENGTH + GCM_IV_LENGTH
++                } catch (e: IllegalArgumentException) {
++                    false
++                }
++            } else {
++                false
++            }
++            newFormatValid || Base64.decode(encodedMessage, Base64.NO_WRAP).size > GCM_IV_LENGTH
+         } catch (e: Exception) {
+             false
+         }

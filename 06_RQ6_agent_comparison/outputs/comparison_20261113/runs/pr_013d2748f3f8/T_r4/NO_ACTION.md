@@ -1,0 +1,1 @@
+The encryption key is retrieved from Android Keystore when it already exists. Otherwise, the app generates a new AES key using the keystore parameters and stores it under the same alias. A run that reuses the existing key will therefore not observe its generation; this alone does not indicate a problem requiring a maintainer report.

@@ -1,0 +1,696 @@
+2026-10-20 12:57:38,061 - INFO - Evidence analysis for encodePbkdf2:
+{
+  "architecture_version": "v2",
+  "versions": {
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "spec_version": "2",
+    "context_builder_version": "2.14",
+    "semantic_resolver_version": "tree-sitter-semantic-v2"
+  },
+  "input_hashes": {
+    "finding_sha256": "7b234bb1d383afe748839e171563f2ab7ff5dacaaeea16190314ebac57903cd3",
+    "diagnostic_evidence_sha256": "f53c5836e6c732622491136eabd9b9c13672e3d65df7174b36b1cc489b52838e",
+    "policy_sha256": "a2036b4585dffee68403eaa7cb79213f65f433ee2bad872da8920953a0713abb",
+    "evidence_sha256": "9a50091d300d0b0bc3dfe1ed30c9127c384bbdb4586328d4c900106ce3a2c097",
+    "packet_sha256": "7546c86892248cf1d1cfd537bfee07451e5f222ed67f73dac60a77b5f1d06596",
+    "external_research_sha256": "75d0cd6d46f18593b078fb57d4888156462b8ae3f026c559f5861c724c89eb46"
+  },
+  "diagnostic_evidence": {
+    "evidence_id": "DET-001",
+    "kind": "detector_diagnostic",
+    "trust_level": "reported_detector_output",
+    "informational_only": true,
+    "decision_authority": "none",
+    "sha256": "cba2666bd1474d51869100694083b62f50798367c914db5d3e6d86728c602d6a",
+    "data": {
+      "finding_id": "app.michaelwuensch.bitbanana.util.UtilFunctions:::encodePbkdf2:::PBEKeySpecSpec:::UnsatisfiedConstraint:::the third argument should be >= 10000",
+      "tool": "ape",
+      "specification": "PBEKeySpecSpec",
+      "message": "the third argument should be >= 10000",
+      "reported_class": "app.michaelwuensch.bitbanana.util.UtilFunctions",
+      "reported_method": "encodePbkdf2",
+      "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/util/UtilFunctions.java",
+      "detector_context": {
+        "code": "PBEKEYSPEC-CONSTR-00",
+        "site_kind": "CONSTR: a value constraint was broken, or a required origin was positively contradicted",
+        "label": "violation",
+        "label_meaning": "A value check of the rule fired: an algorithm, key size, protocol, keystore type or other constraint outside what the rule admits, a required origin positively contradicted, or a forbidden call. The value seen and the admitted values are in value/expected.",
+        "value": "5000",
+        "expected": ">= 10000",
+        "source_location": "UtilFunctions.java:93",
+        "runtime_observation": "Reported in 2 run(s) of the app; each run starts from a clean, read-only emulator. Mechanical constant check of this site (PBEKEYSPEC-NOBS-01): verdict=varying; evidence: runs=2; distinct_vfp=2"
+      }
+    }
+  },
+  "cause_status": "confirmed",
+  "detector_violation": "confirmed",
+  "runtime_security_impact": "confirmed",
+  "generation_status": "supported_for_review",
+  "publication_status": "blocked",
+  "evidence_status": {
+    "cause_status": "confirmed",
+    "detector_violation": "confirmed",
+    "runtime_security_impact": "confirmed",
+    "scope_status": "complete",
+    "generation_status": "supported_for_review",
+    "publication_status": "blocked"
+  },
+  "external_sources": [
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/26/docs/api/java.base/javax/crypto/spec/PBEKeySpec.html",
+      "supported_claim": "The four-argument constructor's third parameter is `iterationCount`, which must be positive; `PBEKeySpec` does not document a 10,000 minimum. It documents `char[]` password handling, copying, and clearing behavior."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/crypto/SecretKeyFactory.html",
+      "supported_claim": "A `SecretKeyFactory` derives secret keys from key specifications, with algorithm/provider support determining whether a particular specification is accepted."
+    },
+    {
+      "title": "primary",
+      "url": "https://www.rfc-editor.org/rfc/rfc8018.html",
+      "supported_claim": "PBKDF2 parameters include salt and iteration count, and PBES2 can convey the relevant derivation parameters to a decrypting party."
+    },
+    {
+      "title": "primary",
+      "url": "https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/master/JavaCryptographicArchitecture/src/PBEKeySpec.crysl",
+      "supported_claim": "The rule scopes itself to `javax.crypto.spec.PBEKeySpec`, declares `PBEKeySpec(password, salt, iterationCount, keyLength)` and `clearPassword()` events, and evaluates `iterationCount >= 10000` with additional declared predicates."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/javax/crypto/spec/PBEKeySpec.html",
+      "supported_claim": "The third constructor argument is iterationCount, the number of iterations used to derive the key."
+    }
+  ],
+  "observed_events": [
+    "A four-argument PBEKeySpec construction occurs in UtilFunctions.encodePbkdf2. [SRC-001]",
+    "A SecretKeyFactory using PBKDF2WithHmacSHA1 generates a secret from the constructed PBEKeySpec. [SRC-001]",
+    "No clearPassword() call is present in the supplied encodePbkdf2 method. [SRC-001]",
+    "The derived hexadecimal result is written to encrypted-preference keys for password and PIN verifier values. [STORE-001, FLOW-001]",
+    "Password and PIN entry paths compute a fresh hash and compare it with stored verifier values. [FLOW-001, SRC-002, SRC-005]"
+  ],
+  "predicate_assessment": [
+    {
+      "event": "The construction in encodePbkdf2 is a four-argument construction of javax.crypto.spec.PBEKeySpec.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. UtilFunctions imports javax.crypto.spec.PBEKeySpec and constructs it with password, salt, iterations, and bytes * 8. The specification governs this four-argument constructor event.",
+      "rule_section": "other"
+    },
+    {
+      "event": "The iteration count passed to the four-argument PBEKeySpec construction is at least 10000.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SUP-001, SPEC-001. encodePbkdf2 receives its iteration argument from appLockDataHash, which passes RefConstants.NUM_HASH_ITERATIONS. That constant is 5000, below the specification floor of 10000.",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "The iteration count passed to the PBEKeySpec construction is positive.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SUP-001, SPEC-001, WEB-001. The only shown call path supplies RefConstants.NUM_HASH_ITERATIONS, whose declared value is 5000, a positive value. This satisfies the Java API's positive-iteration precondition, independently of the stricter CrySL threshold.",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "The password argument passed to the PBEKeySpec construction is not a java.lang.String.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. encodePbkdf2 declares password as char[], and appLockDataHash passes data.toCharArray() to that parameter.",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "The password material passed to the PBEKeySpec construction is not hard-coded.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The target method receives a char[] parameter derived from appLockDataHash's data parameter, but the supplied source does not provide a complete, cited proof of every origin that can reach appLockDataHash or the detector's exact notHardCoded predicate semantics.",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "The salt passed to the PBEKeySpec construction has the specification's recognized randomized provenance.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. getAppSalt conditionally invokes createRandomSource, which uses SecureRandom and stores a generated integer in encrypted preferences, then returns a prefixed stored value as bytes. The supplied specification does not define which provenance paths satisfy randomized[salt], and the source includes exception/default paths whose effective salt provenance is not fully established.",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "The key length passed to the four-argument PBEKeySpec construction is positive.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. appLockDataHash supplies bytes as 32, and encodePbkdf2 passes bytes * 8 as the requested key length, producing 256.",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "The PBEKeySpec object is followed by a clearPassword() call on the same object.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The local spec object is constructed, passed to generateSecret, and the method returns the encoded key. No clearPassword() invocation occurs in the complete supplied target method.",
+      "rule_section": "order"
+    },
+    {
+      "event": "The PBEKeySpec construction uses neither of the specification's forbidden constructor signatures.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The source construction has four arguments. The specification identifies only the password-only and password/salt/iteration signatures as forbidden.",
+      "rule_section": "forbidden_call"
+    }
+  ],
+  "collateral_violations": [
+    {
+      "predicate": "The iteration count passed to the four-argument PBEKeySpec construction is at least 10000.",
+      "evidence_ids": [
+        "SRC-001",
+        "SUP-001",
+        "SPEC-001"
+      ],
+      "explanation": "encodePbkdf2 receives its iteration argument from appLockDataHash, which passes RefConstants.NUM_HASH_ITERATIONS. That constant is 5000, below the specification floor of 10000."
+    },
+    {
+      "predicate": "The PBEKeySpec object is followed by a clearPassword() call on the same object.",
+      "evidence_ids": [
+        "SRC-001",
+        "SPEC-001"
+      ],
+      "explanation": "The local spec object is constructed, passed to generateSecret, and the method returns the encoded key. No clearPassword() invocation occurs in the complete supplied target method."
+    }
+  ],
+  "confirmed_facts": [
+    "UtilFunctions.encodePbkdf2 constructs a javax.crypto.spec.PBEKeySpec with password, salt, iterations, and bytes * 8, then derives encoded bytes through SecretKeyFactory.getInstance(\"PBKDF2WithHmacSHA1\").",
+    "The iteration value reaching the governed constructor is RefConstants.NUM_HASH_ITERATIONS, declared as 5000.",
+    "The CrySL PBEKeySpec specification requires an iteration count of at least 10000 for its accepted four-argument construction event.",
+    "The derived app-lock values are persisted and later recomputed from entered password or PIN input for comparisons against the persisted values.",
+    "The target method does not invoke clearPassword() on its locally constructed PBEKeySpec instance."
+  ],
+  "unsupported_hypotheses": [],
+  "missing_evidence": [
+    "Whether the salt supplied to the constructor satisfies the specification's recognized randomized[salt] predicate on all relevant paths.",
+    "Whether every possible caller-origin for appLockDataHash satisfies the specification's notHardCoded[password] predicate.",
+    "Whether an external system, protocol, backup format, or another application expects the current derived-value representation or parameters.",
+    "Whether the stored verifier format includes an unexamined version or parameter marker outside the shown encrypted-preferences key/value contract."
+  ],
+  "confirmed_cause": "The governed javax.crypto.spec.PBEKeySpec four-argument construction in encodePbkdf2 receives RefConstants.NUM_HASH_ITERATIONS, whose declared value is 5,000; this violates the reported iterationCount >= 10,000 constraint. Separately, the same local PBEKeySpec instance is not followed by clearPassword().",
+  "forward_compatibility_assessment": {
+    "status": "regression_risk",
+    "dimensions_checked": [
+      "compliant versioned KDF parameter definition",
+      "legacy verifier verification and post-success migration",
+      "marked verifier persistence format",
+      "password and PIN verifier read/compare handling",
+      "PBEKeySpec password-material lifecycle cleanup",
+      "legacy/new/wrong-input migration tests"
+    ],
+    "evidence": "Claim IDs: CLM-001, CLM-002, CLM-003, CLM-004, CLM-005",
+    "strategy": "Use a versioned verify-then-migrate path across the local verifier creation, persistence, and verification code: retain the 5,000-iteration derivation solely to verify existing unmarked values; after a successful legacy verification, derive and store a marked verifier using named compliant parameters with an iteration count of at least 10,000; create all new verifiers only in the marked compliant form. Preserve rejection of incorrect input for both forms. The legacy derivation must not be changed in place or removed while legacy values may exist. The separate PBEKeySpec lifecycle violation should also be repaired by clearing the constructed specification after key generation while preserving derivation behavior."
+  },
+  "migration_assessment": {
+    "usage_kind": "unknown",
+    "evidence": [
+      "UtilFunctions.encodePbkdf2 constructs a javax.crypto.spec.PBEKeySpec with password, salt, iterations, and bytes * 8, then derives encoded bytes through SecretKeyFactory.getInstance(\"PBKDF2WithHmacSHA1\").",
+      "The iteration value reaching the governed constructor is RefConstants.NUM_HASH_ITERATIONS, declared as 5000.",
+      "The CrySL PBEKeySpec specification requires an iteration count of at least 10000 for its accepted four-argument construction event.",
+      "The derived app-lock values are persisted and later recomputed from entered password or PIN input for comparisons against the persisted values.",
+      "The target method does not invoke clearPassword() on its locally constructed PBEKeySpec instance."
+    ],
+    "legacy_compatibility_required": true,
+    "safe_strategy": "Use a versioned verify-then-migrate path across the local verifier creation, persistence, and verification code: retain the 5,000-iteration derivation solely to verify existing unmarked values; after a successful legacy verification, derive and store a marked verifier using named compliant parameters with an iteration count of at least 10,000; create all new verifiers only in the marked compliant form. Preserve rejection of incorrect input for both forms. The legacy derivation must not be changed in place or removed while legacy values may exist. The separate PBEKeySpec lifecycle violation should also be repaired by clearing the constructed specification after key generation while preserving derivation behavior.",
+    "policy_authorized": true
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "false",
+    "contract_kind": "unknown",
+    "expected_digest_source": "",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [
+      "PasswordEntryActivity password submission/authentication flow",
+      "PasswordSetupActivity password/emergency-password setup and recovery flows",
+      "PasswordSetupFragment preference-presence reads",
+      "PinEntryActivity PIN submission/authentication flow",
+      "PinSetupActivity PIN/emergency-PIN setup and recovery flows",
+      "PinSetupFragment preference-presence reads",
+      "UtilFunctions.encodePbkdf2 and app-lock verifier helpers",
+      "UtilFunctionsAppLockVerifierTest"
+    ],
+    "required_edits": [
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/util/UtilFunctions.java",
+        "symbol": "UtilFunctions.encodePbkdf2 and app-lock verifier helpers",
+        "reason": "Retain existing externally used entry-point names, but centralize app-lock verifier creation and verification behind one API. New verifiers must use a named, internal compliant parameter set with an iteration count of at least 10,000 and a marked storage representation. Preserve a private legacy derivation using the exact existing 5,000-iteration behavior solely to verify unmarked values. The verification result must distinguish failure, successful marked verification, and successful legacy verification with the marked replacement value; malformed or unknown markers must fail rather than fall back to legacy. Ensure every locally constructed PBEKeySpec is cleared in a finally-equivalent cleanup path after secret generation without altering the bytes returned by that derivation.",
+        "create_new_file": false,
+        "edit_category": "versioned verifier API, compliant KDF parameters, legacy verification, and PBEKeySpec lifecycle cleanup",
+        "supporting_claim_ids": [
+          "CLM-001",
+          "CLM-002",
+          "CLM-003",
+          "CLM-004",
+          "CLM-005"
+        ]
+      },
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PasswordEntryActivity.java",
+        "symbol": "PasswordEntryActivity password submission/authentication flow",
+        "reason": "Replace direct recomputation/string comparison for PASSWORD_HASH and EMERGENCY_PASSWORD_HASH with the common UtilFunctions verifier API. Accept both the legacy unmarked and current marked forms, reject incorrect or malformed values, and persist the returned marked replacement only after the corresponding successful authentication. Preserve the existing primary-password and emergency-password success actions, including any emergency recovery behavior; where an authenticated emergency verifier is promoted or copied, use the verified current representation rather than recomputing with legacy parameters.",
+        "create_new_file": false,
+        "edit_category": "password and emergency-password verifier read, comparison, and post-success migration",
+        "supporting_claim_ids": [
+          "CLM-004"
+        ]
+      },
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PasswordSetupActivity.java",
+        "symbol": "PasswordSetupActivity password/emergency-password setup and recovery flows",
+        "reason": "Write newly chosen PASSWORD_HASH and EMERGENCY_PASSWORD_HASH values through the common current-verifier creation API so all new values are marked and compliant. Preserve the existing emergency-to-primary copy action as an opaque copy of the complete stored verifier representation, so a legacy emergency value remains verifiable until authenticated and a marked emergency value remains marked. Route any authentication comparison performed by this screen through the common verifier API and only persist a legacy upgrade after success.",
+        "create_new_file": false,
+        "edit_category": "marked password and emergency-password verifier persistence",
+        "supporting_claim_ids": [
+          "CLM-004"
+        ]
+      },
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PasswordSetupFragment.java",
+        "symbol": "PasswordSetupFragment preference-presence reads",
+        "reason": "No code change is required if the existing reads of PASSWORD_HASH and EMERGENCY_PASSWORD_HASH are only presence/configuration-state reads and do not derive, parse, compare, rewrite, or copy verifier content. Both legacy and marked forms remain non-empty stored strings, so this reader is format-compatible. Do not add a cosmetic parser or rewrite here; any discovered authentication comparison must instead delegate to the common verifier API and perform post-success-only migration.",
+        "create_new_file": false,
+        "edit_category": "no_change_required",
+        "supporting_claim_ids": [
+          "CLM-004"
+        ]
+      },
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PinEntryActivity.java",
+        "symbol": "PinEntryActivity PIN submission/authentication flow",
+        "reason": "Replace direct appLockDataHash comparison for PIN_HASH and EMERGENCY_PIN_HASH with the same common UtilFunctions verifier API used by the password entry screen. Support both legacy and marked representations, rewrite only the successfully authenticated legacy value to its marked replacement, and preserve all normal-PIN and emergency-PIN success actions.",
+        "create_new_file": false,
+        "edit_category": "PIN and emergency-PIN verifier read, comparison, and post-success migration",
+        "supporting_claim_ids": [
+          "CLM-004"
+        ]
+      },
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PinSetupActivity.java",
+        "symbol": "PinSetupActivity PIN/emergency-PIN setup and recovery flows",
+        "reason": "Create all newly configured PIN_HASH and EMERGENCY_PIN_HASH values through the common current-verifier API. Preserve the existing emergency-to-primary copy action as a complete representation copy rather than hashing or stripping the marker. Replace any direct verification in this screen with the common verifier API so legacy values are upgraded only after successful authentication; this addresses the previously incomplete reader update for PIN_HASH.",
+        "create_new_file": false,
+        "edit_category": "marked PIN and emergency-PIN verifier persistence",
+        "supporting_claim_ids": [
+          "CLM-004"
+        ]
+      },
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PinSetupFragment.java",
+        "symbol": "PinSetupFragment preference-presence reads",
+        "reason": "No code change is required if the existing reads of PIN_HASH and EMERGENCY_PIN_HASH are only presence/configuration-state reads and do not derive, parse, compare, rewrite, or copy verifier content. Legacy and marked representations remain compatible with that use. Do not add cosmetic migration logic; any discovered verifier comparison must use the common verifier API and migrate only after success.",
+        "create_new_file": false,
+        "edit_category": "no_change_required",
+        "supporting_claim_ids": [
+          "CLM-004"
+        ]
+      },
+      {
+        "source_file_path": "app/src/test/java/app/michaelwuensch/bitbanana/util/UtilFunctionsAppLockVerifierTest.java",
+        "symbol": "UtilFunctionsAppLockVerifierTest",
+        "reason": "Add JUnit tests for the common pure verifier API using a fixed pre-migration verifier fixture generated by the unchanged legacy derivation. Verify that correct input accepts the legacy fixture and returns a marked compliant replacement, correct input accepts a newly created marked verifier without requesting a downgrade, and wrong input fails for both forms. Execute each assertion path for the password, emergency-password, PIN, and emergency-PIN storage roles so the shared API contract used by all four preference keys is covered. The test uses only repository classes, java/javax APIs, and declared JUnit.",
+        "create_new_file": true,
+        "edit_category": "legacy/current/wrong-input verifier migration unit tests",
+        "supporting_claim_ids": [
+          "CLM-001",
+          "CLM-002",
+          "CLM-003",
+          "CLM-004"
+        ]
+      }
+    ],
+    "required_tests": [
+      "app/src/test/java/app/michaelwuensch/bitbanana/util/UtilFunctionsAppLockVerifierTest.java: a fixed legacy verifier accepts only correct input and yields a marked compliant replacement after successful verification.",
+      "app/src/test/java/app/michaelwuensch/bitbanana/util/UtilFunctionsAppLockVerifierTest.java: a newly created marked verifier accepts correct input, and incorrect input fails for both marked and legacy forms across password, emergency-password, PIN, and emergency-PIN roles."
+    ],
+    "compatibility_policy_required": true,
+    "scope_evidence": [
+      "Claim IDs: CLM-001, CLM-002, CLM-003, CLM-004, CLM-005"
+    ]
+  },
+  "scope_assessment": {
+    "status": "complete",
+    "local_code_scope": "complete",
+    "external_contract_scope": "unresolved",
+    "multi_file_change_required": true,
+    "reviewed_files": [
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/util/UtilFunctions.java",
+        "action": "edit",
+        "symbols": [
+          "UtilFunctions.encodePbkdf2 and app-lock verifier helpers"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-001, CLM-002, CLM-003, CLM-004, CLM-005"
+      },
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PasswordEntryActivity.java",
+        "action": "edit",
+        "symbols": [
+          "PasswordEntryActivity password submission/authentication flow"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-004"
+      },
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PasswordSetupActivity.java",
+        "action": "edit",
+        "symbols": [
+          "PasswordSetupActivity password/emergency-password setup and recovery flows"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-004"
+      },
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PasswordSetupFragment.java",
+        "action": "edit",
+        "symbols": [
+          "PasswordSetupFragment preference-presence reads"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-004"
+      },
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PinEntryActivity.java",
+        "action": "edit",
+        "symbols": [
+          "PinEntryActivity PIN submission/authentication flow"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-004"
+      },
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PinSetupActivity.java",
+        "action": "edit",
+        "symbols": [
+          "PinSetupActivity PIN/emergency-PIN setup and recovery flows"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-004"
+      },
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PinSetupFragment.java",
+        "action": "edit",
+        "symbols": [
+          "PinSetupFragment preference-presence reads"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-004"
+      },
+      {
+        "source_file_path": "app/src/test/java/app/michaelwuensch/bitbanana/util/UtilFunctionsAppLockVerifierTest.java",
+        "action": "required_test",
+        "symbols": [
+          "UtilFunctionsAppLockVerifierTest"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-001, CLM-002, CLM-003, CLM-004"
+      },
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/listViews/transactionHistory/items/DateItem.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-008 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/models/DecodedBolt11.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-009 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/models/LnInvoice.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-010 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/util/AppLockUtil.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-011 records a related_source relation; it is accounted for but is not automatically an edit target."
+      }
+    ],
+    "unresolved_relations": [
+      {
+        "kind": "other",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "Local persistence and recomputation are established, but the supplied evidence explicitly leaves external consumers and contracts unknown. The pipeline's build, unit tests, androidTest-source compilation, and source recheck cannot establish that external compatibility."
+      }
+    ]
+  },
+  "issue_candidate": {
+    "eligible": false,
+    "title": "",
+    "finding_summary": "",
+    "why_no_pr": "",
+    "maintainer_question": "",
+    "proposed_next_step": ""
+  },
+  "v2": {
+    "evidence_packet_sha256": "7546c86892248cf1d1cfd537bfee07451e5f222ed67f73dac60a77b5f1d06596",
+    "claims": [
+      {
+        "claim_id": "CLM-001",
+        "statement": "UtilFunctions.encodePbkdf2 constructs a javax.crypto.spec.PBEKeySpec with password, salt, iterations, and bytes * 8, then derives encoded bytes through SecretKeyFactory.getInstance(\"PBKDF2WithHmacSHA1\").",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-002",
+        "statement": "The iteration value reaching the governed constructor is RefConstants.NUM_HASH_ITERATIONS, declared as 5000.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "SUP-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-003",
+        "statement": "The CrySL PBEKeySpec specification requires an iteration count of at least 10000 for its accepted four-argument construction event.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SPEC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-004",
+        "statement": "The derived app-lock values are persisted and later recomputed from entered password or PIN input for comparisons against the persisted values.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "STORE-001",
+          "FLOW-001",
+          "SRC-002",
+          "SRC-005"
+        ]
+      },
+      {
+        "claim_id": "CLM-005",
+        "statement": "The target method does not invoke clearPassword() on its locally constructed PBEKeySpec instance.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "SPEC-001"
+        ]
+      }
+    ],
+    "adjudication": {
+      "generation_status": "supported_for_review",
+      "forward_compatibility_strategy": "Use a versioned verify-then-migrate path across the local verifier creation, persistence, and verification code: retain the 5,000-iteration derivation solely to verify existing unmarked values; after a successful legacy verification, derive and store a marked verifier using named compliant parameters with an iteration count of at least 10,000; create all new verifiers only in the marked compliant form. Preserve rejection of incorrect input for both forms. The legacy derivation must not be changed in place or removed while legacy values may exist. The separate PBEKeySpec lifecycle violation should also be repaired by clearing the constructed specification after key generation while preserving derivation behavior.",
+      "review_assumptions": [
+        "The detector rendered an iteration-count message, and the reviewed source independently corroborates it; source_established is therefore not applicable. CLM-001, CLM-002, and CLM-003 establish that the governed four-argument PBEKeySpec constructor receives 5,000 iterations, below the rule's 10,000 minimum.",
+        "The local authorization condition is met: derived password/PIN values are persisted and later recomputed from entered input for verifier comparisons (CLM-004).",
+        "The case policy is present, but its condition that no server, protocol, or other application computes or expects the same value is not established: the supplied scope explicitly leaves that external contract unknown. The policy therefore does not automatically authorize the representation-changing migration; this is a review requirement, not a reason the patch cannot be generated.",
+        "The examined local stored-value-consumer scope is complete, but that bounded result does not establish the absence of external, backup, packaged, or otherwise unexamined consumers.",
+        "The salt randomized-provenance and password not-hard-coded predicates remain unresolved. They do not negate the confirmed reported iteration constraint, but they may remain independent reasons a complete rule recheck could report a violation.",
+        "The target method separately violates the rule's terminal lifecycle requirement because its locally created PBEKeySpec is not cleared (CLM-005). This is an order predicate distinct from the reported iteration constraint and should not be dismissed with it."
+      ],
+      "cause_status": "confirmed",
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "blocking_for_generation": [],
+      "blocking_for_publication": [
+        {
+          "discharged_by_pipeline_validation": false,
+          "kind": "External compatibility review is required before publishing a migration that introduces a marked verifier representation and higher KDF parameters. The reviewer must confirm that no server, protocol, backup/import format, or other application computes or expects the existing unmarked derived value, or ensure that such consumers retain compatible legacy handling.",
+          "supporting_claim_ids": [
+            "CLM-004"
+          ],
+          "category": "compatibility_contract",
+          "description": "Local persistence and recomputation are established, but the supplied evidence explicitly leaves external consumers and contracts unknown. The pipeline's build, unit tests, androidTest-source compilation, and source recheck cannot establish that external compatibility."
+        }
+      ],
+      "compatibility_status": "regression_risk",
+      "required_tests": [
+        "A verifier stored using the legacy 5,000-iteration derivation verifies with correct input and is rewritten in the marked compliant form after successful verification.",
+        "A newly stored marked compliant verifier verifies with correct input.",
+        "Incorrect input fails for both legacy and compliant marked verifier forms.",
+        "The migration preserves the existing password, emergency-password, PIN, and emergency-PIN verifier paths identified by the local consumer scope.",
+        "The PBEKeySpec lifecycle path clears the local specification after secret generation without changing the derived result.",
+        "Run the pipeline build, patched-module unit tests, androidTest-source compilation, and deterministic source recheck for removal of the reported sub-10,000 iteration predicate."
+      ],
+      "scope_status": "complete",
+      "confirmed_cause": "The governed javax.crypto.spec.PBEKeySpec four-argument construction in encodePbkdf2 receives RefConstants.NUM_HASH_ITERATIONS, whose declared value is 5,000; this violates the reported iterationCount >= 10,000 constraint. Separately, the same local PBEKeySpec instance is not followed by clearPassword().",
+      "cause_rule_section": "constraint",
+      "decision_claim_ids": [
+        "CLM-001",
+        "CLM-002",
+        "CLM-003",
+        "CLM-004",
+        "CLM-005"
+      ],
+      "detector_violation": "confirmed",
+      "publication_status": "blocked",
+      "required_edit_categories": [
+        "compliant versioned KDF parameter definition",
+        "legacy verifier verification and post-success migration",
+        "marked verifier persistence format",
+        "password and PIN verifier read/compare handling",
+        "PBEKeySpec password-material lifecycle cleanup",
+        "legacy/new/wrong-input migration tests"
+      ],
+      "runtime_security_impact": "confirmed",
+      "authorized_behavior_change": {
+        "authorized": false,
+        "description": "The supplied case policy authorizes verify-then-migrate only if the examined scope establishes both local verifier usage and that no external system computes or expects the value. Local verifier usage is established by CLM-004, but the no-external-consumer condition remains unknown. A reviewer must resolve that specific condition before publishing the behavior-changing storage migration.",
+        "policy_reference": "case_policy: stored_secret_verifier"
+      }
+    },
+    "patch_plan": {
+      "publication_blockers": [
+        "Before publication, confirm that no server, protocol, backup/import format, or other application computes or expects the existing unmarked app-lock verifier values. If any such consumer exists, it must retain explicit legacy-format handling before marked compliant values are published. (CLM-004)"
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "forbidden_changes": [
+        "Do not edit app/src/main/java/app/michaelwuensch/bitbanana/util/RefConstants.java: its exact source is unavailable, and the 5,000-iteration value must remain available only for exact legacy verification.",
+        "Do not change legacy values in place, remove legacy verification, or treat a marked value as a legacy value while unmarked stored verifiers may exist.",
+        "Do not create a new verifier with the legacy parameters or accept KDF parameters supplied by a caller or encoded in an untrusted stored value.",
+        "Do not rewrite a stored verifier until its corresponding password, PIN, emergency-password, or emergency-PIN input has authenticated successfully.",
+        "Do not remove or bypass emergency-password, emergency-PIN, or emergency recovery/copy actions; when such an action copies an existing verifier, preserve its complete marked or legacy representation.",
+        "Do not edit build files or unrelated tests to support the migration."
+      ],
+      "required_edits": [
+        {
+          "create_new_file": false,
+          "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/util/UtilFunctions.java",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-003",
+            "CLM-004",
+            "CLM-005"
+          ],
+          "edit_category": "versioned verifier API, compliant KDF parameters, legacy verification, and PBEKeySpec lifecycle cleanup",
+          "symbol": "UtilFunctions.encodePbkdf2 and app-lock verifier helpers",
+          "reason": "Retain existing externally used entry-point names, but centralize app-lock verifier creation and verification behind one API. New verifiers must use a named, internal compliant parameter set with an iteration count of at least 10,000 and a marked storage representation. Preserve a private legacy derivation using the exact existing 5,000-iteration behavior solely to verify unmarked values. The verification result must distinguish failure, successful marked verification, and successful legacy verification with the marked replacement value; malformed or unknown markers must fail rather than fall back to legacy. Ensure every locally constructed PBEKeySpec is cleared in a finally-equivalent cleanup path after secret generation without altering the bytes returned by that derivation."
+        },
+        {
+          "create_new_file": false,
+          "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PasswordEntryActivity.java",
+          "supporting_claim_ids": [
+            "CLM-004"
+          ],
+          "edit_category": "password and emergency-password verifier read, comparison, and post-success migration",
+          "symbol": "PasswordEntryActivity password submission/authentication flow",
+          "reason": "Replace direct recomputation/string comparison for PASSWORD_HASH and EMERGENCY_PASSWORD_HASH with the common UtilFunctions verifier API. Accept both the legacy unmarked and current marked forms, reject incorrect or malformed values, and persist the returned marked replacement only after the corresponding successful authentication. Preserve the existing primary-password and emergency-password success actions, including any emergency recovery behavior; where an authenticated emergency verifier is promoted or copied, use the verified current representation rather than recomputing with legacy parameters."
+        },
+        {
+          "create_new_file": false,
+          "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PasswordSetupActivity.java",
+          "supporting_claim_ids": [
+            "CLM-004"
+          ],
+          "edit_category": "marked password and emergency-password verifier persistence",
+          "symbol": "PasswordSetupActivity password/emergency-password setup and recovery flows",
+          "reason": "Write newly chosen PASSWORD_HASH and EMERGENCY_PASSWORD_HASH values through the common current-verifier creation API so all new values are marked and compliant. Preserve the existing emergency-to-primary copy action as an opaque copy of the complete stored verifier representation, so a legacy emergency value remains verifiable until authenticated and a marked emergency value remains marked. Route any authentication comparison performed by this screen through the common verifier API and only persist a legacy upgrade after success."
+        },
+        {
+          "create_new_file": false,
+          "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PasswordSetupFragment.java",
+          "supporting_claim_ids": [
+            "CLM-004"
+          ],
+          "edit_category": "no_change_required",
+          "symbol": "PasswordSetupFragment preference-presence reads",
+          "reason": "No code change is required if the existing reads of PASSWORD_HASH and EMERGENCY_PASSWORD_HASH are only presence/configuration-state reads and do not derive, parse, compare, rewrite, or copy verifier content. Both legacy and marked forms remain non-empty stored strings, so this reader is format-compatible. Do not add a cosmetic parser or rewrite here; any discovered authentication comparison must instead delegate to the common verifier API and perform post-success-only migration."
+        },
+        {
+          "create_new_file": false,
+          "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PinEntryActivity.java",
+          "supporting_claim_ids": [
+            "CLM-004"
+          ],
+          "edit_category": "PIN and emergency-PIN verifier read, comparison, and post-success migration",
+          "symbol": "PinEntryActivity PIN submission/authentication flow",
+          "reason": "Replace direct appLockDataHash comparison for PIN_HASH and EMERGENCY_PIN_HASH with the same common UtilFunctions verifier API used by the password entry screen. Support both legacy and marked representations, rewrite only the successfully authenticated legacy value to its marked replacement, and preserve all normal-PIN and emergency-PIN success actions."
+        },
+        {
+          "create_new_file": false,
+          "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PinSetupActivity.java",
+          "supporting_claim_ids": [
+            "CLM-004"
+          ],
+          "edit_category": "marked PIN and emergency-PIN verifier persistence",
+          "symbol": "PinSetupActivity PIN/emergency-PIN setup and recovery flows",
+          "reason": "Create all newly configured PIN_HASH and EMERGENCY_PIN_HASH values through the common current-verifier API. Preserve the existing emergency-to-primary copy action as a complete representation copy rather than hashing or stripping the marker. Replace any direct verification in this screen with the common verifier API so legacy values are upgraded only after successful authentication; this addresses the previously incomplete reader update for PIN_HASH."
+        },
+        {
+          "create_new_file": false,
+          "source_file_path": "app/src/main/java/app/michaelwuensch/bitbanana/appLock/PinSetupFragment.java",
+          "supporting_claim_ids": [
+            "CLM-004"
+          ],
+          "edit_category": "no_change_required",
+          "symbol": "PinSetupFragment preference-presence reads",
+          "reason": "No code change is required if the existing reads of PIN_HASH and EMERGENCY_PIN_HASH are only presence/configuration-state reads and do not derive, parse, compare, rewrite, or copy verifier content. Legacy and marked representations remain compatible with that use. Do not add cosmetic migration logic; any discovered verifier comparison must use the common verifier API and migrate only after success."
+        },
+        {
+          "create_new_file": true,
+          "source_file_path": "app/src/test/java/app/michaelwuensch/bitbanana/util/UtilFunctionsAppLockVerifierTest.java",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-003",
+            "CLM-004"
+          ],
+          "edit_category": "legacy/current/wrong-input verifier migration unit tests",
+          "symbol": "UtilFunctionsAppLockVerifierTest",
+          "reason": "Add JUnit tests for the common pure verifier API using a fixed pre-migration verifier fixture generated by the unchanged legacy derivation. Verify that correct input accepts the legacy fixture and returns a marked compliant replacement, correct input accepts a newly created marked verifier without requesting a downgrade, and wrong input fails for both forms. Execute each assertion path for the password, emergency-password, PIN, and emergency-PIN storage roles so the shared API contract used by all four preference keys is covered. The test uses only repository classes, java/javax APIs, and declared JUnit."
+        }
+      ],
+      "behavioral_invariants": [
+        "Existing unmarked 5,000-iteration verifier values remain verifiable only through an exact legacy derivation path.",
+        "All newly created password, emergency-password, PIN, and emergency-PIN verifiers use fixed internal compliant KDF parameters with an iteration count of at least 10,000.",
+        "Every newly created verifier is stored in a marked representation that unambiguously distinguishes it from the legacy unmarked representation.",
+        "Marked values are verified only with their known named current parameters; malformed or unknown marked forms are rejected and are not interpreted as legacy values.",
+        "Correct input succeeds for both legacy and marked verifiers; incorrect input fails for both forms.",
+        "A legacy verifier is rewritten to the marked compliant representation only after successful authentication of that specific stored verifier.",
+        "PASSWORD_HASH, EMERGENCY_PASSWORD_HASH, PIN_HASH, and EMERGENCY_PIN_HASH readers and writers preserve complete legacy or marked representations, including emergency recovery/copy actions.",
+        "Password and PIN authentication screens use one common verifier API rather than screen-specific recomputation and comparison logic.",
+        "Existing entry-point names remain available so unrelated callers do not require edits.",
+        "Every PBEKeySpec constructed by the affected derivation paths is cleared after key generation, while the derivation result and failure behavior remain unchanged.",
+        "No verifier migration is published until external consumer compatibility is reviewed."
+      ],
+      "generation_blockers": [],
+      "allowed_apis": [
+        "javax.crypto.SecretKeyFactory with a fixed, named current PBKDF2 algorithm and compliant fixed iteration constant",
+        "javax.crypto.spec.PBEKeySpec for current derivation and exact legacy verification only",
+        "PBEKeySpec.clearPassword() in guaranteed post-generation cleanup",
+        "java.security.MessageDigest.isEqual or an equivalent byte-oriented constant-time comparison for verifier bytes",
+        "The repository's existing encoded-byte representation for legacy compatibility, plus a fixed version marker owned by UtilFunctions",
+        "JUnit 4 APIs already declared by the module for the new unit test"
+      ],
+      "required_tests": [
+        "app/src/test/java/app/michaelwuensch/bitbanana/util/UtilFunctionsAppLockVerifierTest.java: a fixed legacy verifier accepts only correct input and yields a marked compliant replacement after successful verification.",
+        "app/src/test/java/app/michaelwuensch/bitbanana/util/UtilFunctionsAppLockVerifierTest.java: a newly created marked verifier accepts correct input, and incorrect input fails for both marked and legacy forms across password, emergency-password, PIN, and emergency-PIN roles."
+      ]
+    }
+  }
+}

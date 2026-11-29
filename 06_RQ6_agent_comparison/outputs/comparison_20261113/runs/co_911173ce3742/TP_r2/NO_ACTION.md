@@ -1,0 +1,3 @@
+Reason: an external contract prevents the correction: impact not confirmed
+
+`Util.md5Hex` uses MD5 both for artwork filenames and for the password-and-salt token included in server requests (`app/src/main/java/github/paroj/dsub2000/util/Util.java:393-404`, `app/src/main/java/github/paroj/dsub2000/util/FileUtil.java:268-296`). The [Subsonic API authentication specification](https://www.subsonic.org/pages/api.jsp) defines that token using MD5, so changing the client alone would change the value expected by the server. The security impact of this use in the app is not established. No source change is proposed.

@@ -1,0 +1,134 @@
+diff --git a/app/src/main/kotlin/io/treehouses/remote/ssh/Encryptor.kt b/app/src/main/kotlin/io/treehouses/remote/ssh/Encryptor.kt
+index d80fa4a..093d6dd 100644
+--- a/app/src/main/kotlin/io/treehouses/remote/ssh/Encryptor.kt
++++ b/app/src/main/kotlin/io/treehouses/remote/ssh/Encryptor.kt
+@@ -4,6 +4,8 @@ import java.security.MessageDigest
+ import java.security.SecureRandom
+ import java.util.*
+ import javax.crypto.Cipher
++import javax.crypto.SecretKeyFactory
++import javax.crypto.spec.PBEKeySpec
+ import javax.crypto.spec.IvParameterSpec
+ import javax.crypto.spec.SecretKeySpec
+ 
+@@ -37,8 +39,8 @@ object Encryptor {
+      * Encrypt the specified cleartext using the given password.
+      * With the correct salt, number of iterations, and password, the decrypt() method reverses
+      * the effect of this method.
+-     * This method generates and uses a random salt, and the user-specified number of iterations
+-     * and password to create a 16-byte secret key and 16-byte initialization vector.
++     * This method generates a random salt and initialization vector, and uses the specified
++     * number of iterations and password to create a 16-byte secret key.
+      * The secret key and initialization vector are then used in the AES-128 cipher to encrypt
+      * the given cleartext.
+      *
+@@ -64,35 +66,25 @@ object Encryptor {
+         /* generate salt randomly */
+         SecureRandom.getInstance(RNG_ALGORITHM).nextBytes(salt)
+ 
+-        /* compute key and initialization vector */
+-        val shaDigest = MessageDigest.getInstance(DIGEST_ALGORITHM)
+-        var pw = password.toByteArray(charset(CHARSET_NAME))
+-        pw = computePw(iterations, pw, salt, shaDigest)
+-
+-        /* extract the 16-byte key and initialization vector from the SHA-256 digest */
+-        val key = ByteArray(16)
++        val key = deriveKey(password, salt, iterations)
+         val iv = ByteArray(16)
+-        System.arraycopy(pw, 0, key, 0, 16)
+-        System.arraycopy(pw, 16, iv, 0, 16)
+-        Arrays.fill(pw, 0x00.toByte())
++        SecureRandom.getInstance(RNG_ALGORITHM).nextBytes(iv)
+ 
+         /* perform AES-128 encryption */
+         val cipher = Cipher.getInstance(CIPHER_ALGORITHM)
+-        cipher.init(
+-                Cipher.ENCRYPT_MODE,
+-                SecretKeySpec(key, KEY_ALGORITHM),
+-                IvParameterSpec(iv))
+-        Arrays.fill(key, 0x00.toByte())
++        cipher.init(Cipher.ENCRYPT_MODE, key, IvParameterSpec(iv))
++        val ciphertext = cipher.doFinal(cleartext)
++        val result = byteArrayOf(1) + iv + ciphertext
+         Arrays.fill(iv, 0x00.toByte())
+-        return cipher.doFinal(cleartext)
++        return result
+     }
+ 
+     /**
+      * Decrypt the specified ciphertext using the given password.
+      * With the correct salt, number of iterations, and password, this method reverses the effect
+      * of the encrypt() method.
+-     * This method uses the user-specified salt, number of iterations, and password
+-     * to recreate the 16-byte secret key and 16-byte initialization vector.
++     * This method uses the specified salt, number of iterations, and password
++     * to recreate the 16-byte secret key. Legacy data also derives the initialization vector.
+      * The secret key and initialization vector are then used in the AES-128 cipher to decrypt
+      * the given ciphertext.
+      *
+@@ -116,6 +108,15 @@ object Encryptor {
+             iterations: Int,
+             password: String,
+             ciphertext: ByteArray?): ByteArray {
++        if (ciphertext != null && ciphertext.size % 16 == 1) {
++            require(ciphertext[0] == 1.toByte())
++            val iv = ciphertext.copyOfRange(1, 17)
++            val cipher = Cipher.getInstance(CIPHER_ALGORITHM)
++            cipher.init(Cipher.DECRYPT_MODE, deriveKey(password, salt, iterations), IvParameterSpec(iv))
++            Arrays.fill(iv, 0x00.toByte())
++            return cipher.doFinal(ciphertext, 17, ciphertext.size - 17)
++        }
++
+         /* compute key and initialization vector */
+         val shaDigest = MessageDigest.getInstance(DIGEST_ALGORITHM)
+         var pw = password.toByteArray(charset(CHARSET_NAME))
+@@ -139,6 +140,20 @@ object Encryptor {
+         return cipher.doFinal(ciphertext)
+     }
+ 
++    private fun deriveKey(password: String, salt: ByteArray, iterations: Int): SecretKeySpec {
++        val spec = PBEKeySpec(password.toCharArray(), salt, iterations, 128)
++        try {
++            val material = SecretKeyFactory.getInstance("PBKDF2withHmacSHA1").generateSecret(spec).encoded
++            try {
++                return SecretKeySpec(material, KEY_ALGORITHM)
++            } finally {
++                Arrays.fill(material, 0x00.toByte())
++            }
++        } finally {
++            spec.clearPassword()
++        }
++    }
++
+     private fun computePw(iterations: Int, pw: ByteArray, salt: ByteArray, shaDigest: MessageDigest) : ByteArray {
+         var newPw = pw
+         for (i in 0 until iterations) {
+diff --git a/app/src/test/kotlin/io/treehouses/remote/ssh/EncryptorTest.kt b/app/src/test/kotlin/io/treehouses/remote/ssh/EncryptorTest.kt
+new file mode 100644
+index 0000000..2f18abb
+--- /dev/null
++++ b/app/src/test/kotlin/io/treehouses/remote/ssh/EncryptorTest.kt
+@@ -0,0 +1,23 @@
++package io.treehouses.remote.ssh
++
++import org.junit.Assert.assertArrayEquals
++import org.junit.Test
++
++class EncryptorTest {
++    @Test
++    fun newCiphertextRoundTripsWithItsSalt() {
++        val salt = ByteArray(8)
++        val cleartext = "private key".toByteArray(Charsets.UTF_8)
++        val ciphertext = Encryptor.encrypt(salt, 1000, "password", cleartext)
++        assertArrayEquals(cleartext, Encryptor.decrypt(salt, 1000, "password", ciphertext))
++    }
++
++    @Test
++    fun decryptsLegacyCiphertext() {
++        val salt = "0001020304050607".chunked(2).map { it.toInt(16).toByte() }.toByteArray()
++        val ciphertext = "d61ded1c8c58fb2cc131544e3553fb7e65a7dd486d502e0ba131b35db65a3398"
++            .chunked(2).map { it.toInt(16).toByte() }.toByteArray()
++        assertArrayEquals("legacy private key".toByteArray(Charsets.UTF_8),
++            Encryptor.decrypt(salt, 1000, "password", ciphertext))
++    }
++}

@@ -1,0 +1,174 @@
+diff --git a/app/src/main/java/me/ash/reader/infrastructure/di/OkHttpClientModule.kt b/app/src/main/java/me/ash/reader/infrastructure/di/OkHttpClientModule.kt
+index 45edfa5f..e84c72a9 100644
+--- a/app/src/main/java/me/ash/reader/infrastructure/di/OkHttpClientModule.kt
++++ b/app/src/main/java/me/ash/reader/infrastructure/di/OkHttpClientModule.kt
+@@ -20,7 +20,6 @@
+ 
+ package me.ash.reader.infrastructure.di
+ 
+-import android.annotation.SuppressLint
+ import android.content.Context
+ import android.security.KeyChain
+ import dagger.Module
+@@ -45,7 +44,6 @@ import java.util.concurrent.TimeUnit
+ import javax.inject.Singleton
+ import javax.net.ssl.SSLContext
+ import javax.net.ssl.X509KeyManager
+-import javax.net.ssl.X509TrustManager
+ 
+ /**
+  * Provides singleton [OkHttpClient] for the application.
+@@ -70,7 +68,6 @@ fun cachingHttpClient(
+     context: Context,
+     cacheDirectory: File? = null,
+     cacheSize: Long = 10L * 1024L * 1024L,
+-    trustAllCerts: Boolean = true,
+     connectTimeoutSecs: Long = 30L,
+     readTimeoutSecs: Long = 30L,
+     clientCertificateAlias: String? = null,
+@@ -86,8 +83,8 @@ fun cachingHttpClient(
+         .readTimeout(readTimeoutSecs, TimeUnit.SECONDS)
+         .followRedirects(true)
+ 
+-    if (!clientCertificateAlias.isNullOrBlank() || trustAllCerts) {
+-        builder.setupSsl(context, clientCertificateAlias, trustAllCerts)
++    if (!clientCertificateAlias.isNullOrBlank()) {
++        builder.setupSsl(context, clientCertificateAlias)
+     }
+ 
+     return builder.build()
+@@ -95,8 +92,7 @@ fun cachingHttpClient(
+ 
+ fun OkHttpClient.Builder.setupSsl(
+     context: Context,
+-    clientCertificateAlias: String?,
+-    trustAllCerts: Boolean
++    clientCertificateAlias: String?
+ ) {
+     try {
+         val clientKeyManager = clientCertificateAlias?.let { clientAlias ->
+@@ -129,26 +125,7 @@ fun OkHttpClient.Builder.setupSsl(
+             }
+         }
+ 
+-        val trustManager = if (trustAllCerts) {
+-            hostnameVerifier { _, _ -> true }
+-
+-            @SuppressLint("CustomX509TrustManager")
+-            object : X509TrustManager {
+-                override fun checkClientTrusted(
+-                    chain: Array<out X509Certificate>?,
+-                    authType: String?
+-                ) = Unit
+-
+-                override fun checkServerTrusted(
+-                    chain: Array<out X509Certificate>?,
+-                    authType: String?
+-                ) = Unit
+-
+-                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+-            }
+-        } else {
+-            Platform.get().platformTrustManager()
+-        }
++        val trustManager = Platform.get().platformTrustManager()
+ 
+         val sslContext = SSLContext.getInstance("TLS")
+         sslContext.init(arrayOf(clientKeyManager), arrayOf(trustManager), null)
+@@ -174,4 +151,4 @@ object UserAgentInterceptor : Interceptor {
+     }
+ }
+ 
+-const val USER_AGENT_STRING = BuildConfig.USER_AGENT_STRING
+\ No newline at end of file
++const val USER_AGENT_STRING = BuildConfig.USER_AGENT_STRING
+diff --git a/app/src/test/java/me/ash/reader/infrastructure/di/OkHttpClientModuleTest.kt b/app/src/test/java/me/ash/reader/infrastructure/di/OkHttpClientModuleTest.kt
+new file mode 100644
+index 00000000..16c81c80
+--- /dev/null
++++ b/app/src/test/java/me/ash/reader/infrastructure/di/OkHttpClientModuleTest.kt
+@@ -0,0 +1,59 @@
++package me.ash.reader.infrastructure.di
++
++import android.content.Context
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertThrows
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.mockito.kotlin.mock
++import org.mockito.kotlin.whenever
++import java.security.cert.CertificateException
++import java.security.cert.CertificateFactory
++import java.security.cert.X509Certificate
++import javax.net.ssl.SSLSession
++
++class OkHttpClientModuleTest {
++
++    private val context = mock<Context>()
++    private val certificate = javaClass.getResourceAsStream("/untrusted-server.pem").use {
++        CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate
++    }
++
++    @Test
++    fun defaultClientRejectsUntrustedCertificates() {
++        val client = cachingHttpClient(context)
++
++        assertThrows(CertificateException::class.java) {
++            requireNotNull(client.x509TrustManager).checkServerTrusted(arrayOf(certificate), "RSA")
++        }
++    }
++
++    @Test
++    fun clientCertificateDoesNotDisableServerCertificateValidation() {
++        val client = cachingHttpClient(context, clientCertificateAlias = "client-certificate")
++
++        assertThrows(CertificateException::class.java) {
++            requireNotNull(client.x509TrustManager).checkServerTrusted(arrayOf(certificate), "RSA")
++        }
++    }
++
++    @Test
++    fun defaultClientRejectsMismatchedHostnames() {
++        val client = cachingHttpClient(context)
++        val session = mock<SSLSession>()
++        whenever(session.peerCertificates).thenReturn(arrayOf(certificate))
++
++        assertTrue(client.hostnameVerifier.verify("feed.example", session))
++        assertFalse(client.hostnameVerifier.verify("other.example", session))
++    }
++
++    @Test
++    fun clientCertificateDoesNotDisableHostnameValidation() {
++        val client = cachingHttpClient(context, clientCertificateAlias = "client-certificate")
++        val session = mock<SSLSession>()
++        whenever(session.peerCertificates).thenReturn(arrayOf(certificate))
++
++        assertTrue(client.hostnameVerifier.verify("feed.example", session))
++        assertFalse(client.hostnameVerifier.verify("other.example", session))
++    }
++}
+diff --git a/app/src/test/resources/untrusted-server.pem b/app/src/test/resources/untrusted-server.pem
+new file mode 100644
+index 00000000..274dcbff
+--- /dev/null
++++ b/app/src/test/resources/untrusted-server.pem
+@@ -0,0 +1,19 @@
++-----BEGIN CERTIFICATE-----
++MIIDKjCCAhKgAwIBAgIURFrA5nyS+S2cPOT5VCLPfEHfJtwwDQYJKoZIhvcNAQEL
++BQAwFzEVMBMGA1UEAwwMZmVlZC5leGFtcGxlMCAXDTI2MTExMzEwMzczOVoYDzIx
++MjYxMDIwMTAzNzM5WjAXMRUwEwYDVQQDDAxmZWVkLmV4YW1wbGUwggEiMA0GCSqG
++SIb3DQEBAQUAA4IBDwAwggEKAoIBAQC4StKZKrRgWwrmSVOtAhXvJ3ibjwARbHX9
++H83BOpXO9vi8iU1hKzkYzigMaWT/cikkbPix2EQNF4EjteicnKDu0aSmxefO4TMI
++Lt7u04BEvCB52aLSw/BmQ+EsOFHghFGtIfusGvx+2Oshj0CoGtpTHnXCtwZR05EP
++zwg57tK9bGeE5LH0YIV3cemcQocex+htuef06RdJlhOy6lr53Vyc8PUbMVP3pd+P
++S/qxfjFqdO6Y9zcxdhSXcl/XOi2kP5v6AzZmHXlrxVlJi34ThWwHGXcSo7MWplHK
++FgcmqJDGyj7ikb1JREasglBH/G3PD0ElOORVoXEMHoP1byqpnm4RAgMBAAGjbDBq
++MB0GA1UdDgQWBBQYRKCSor4CTlvIwg1ql7IIR8ZQGzAfBgNVHSMEGDAWgBQYRKCS
++or4CTlvIwg1ql7IIR8ZQGzAPBgNVHRMBAf8EBTADAQH/MBcGA1UdEQQQMA6CDGZl
++ZWQuZXhhbXBsZTANBgkqhkiG9w0BAQsFAAOCAQEAGYEdzMU+dQNUhjR5IVHethPi
++YzzsaqI4pUPSKKbHiIRTSsH3BcTG3pd3S44h/yKvyWQT9IAJA2+UN1y2VSVNAzev
++awaOqFDpu+iFXguVYz+AeFSThkoNrCyNOREB62sJSDF7Omx+l07HNqVrMzE1jI4y
++aZBULeozMkdZfIG1Us6DWS63tnyZ8QD/0Rx9Wpgb+ffsmaDdIbOJDGZFniwlWZvs
++MG4m0RC1ZUf9X+EhFaDSisID8rPYXfGhMHOoFepwHZ/c8JvCuLpsuig2JkxJ+A11
++Iy4SHPI89Oti/EZAEjxQJYvxc7RynBbfIdOhVrP1xutl71pn4IPgT5dXGOrmog==
++-----END CERTIFICATE-----

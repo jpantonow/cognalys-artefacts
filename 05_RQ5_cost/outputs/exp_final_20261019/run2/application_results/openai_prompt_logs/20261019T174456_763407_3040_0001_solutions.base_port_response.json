@@ -1,0 +1,199 @@
+{
+  "trace_version": 2,
+  "call_id": "20261019T174456_763407_3040_0001_solutions.base_port",
+  "recorded_at": "2026-10-19T17:45:50",
+  "response": {
+    "id": "resp_0d46700057f00f95006ad68149bd7087d2bf9c76617d67c6bc",
+    "object": "response",
+    "created_at": 1792442697,
+    "status": "completed",
+    "access_programs": null,
+    "background": true,
+    "billing": {
+      "payer": "openai"
+    },
+    "completed_at": 1792442749,
+    "error": null,
+    "frequency_penalty": 0.0,
+    "incomplete_details": null,
+    "instructions": "You are a patch-porting stage. The finding was already analysed and the correction already reviewed; carry it onto the newer code with exact, minimal replacements.",
+    "max_output_tokens": 16384,
+    "max_tool_calls": null,
+    "model": "gpt-5.6-terra",
+    "moderation": null,
+    "output": [
+      {
+        "id": "rs_0d46700057f00f95006ad6814b7ae087d2b5c757f0bf3e3c3d",
+        "type": "reasoning",
+        "content": [],
+        "summary": []
+      },
+      {
+        "id": "rs_0d46700057f00f95006ad68151a63c87d2b0ddb585e7122af4",
+        "type": "reasoning",
+        "content": [],
+        "summary": []
+      },
+      {
+        "id": "rs_0d46700057f00f95006ad68157546487d2b82bad7b4b5e6d30",
+        "type": "reasoning",
+        "content": [],
+        "summary": []
+      },
+      {
+        "id": "rs_0d46700057f00f95006ad6815da75887d29f6e3c9c76bb6db7",
+        "type": "reasoning",
+        "content": [],
+        "summary": []
+      },
+      {
+        "id": "rs_0d46700057f00f95006ad681638d9087d29b2d3d82e5140524",
+        "type": "reasoning",
+        "content": [],
+        "summary": []
+      },
+      {
+        "id": "msg_0d46700057f00f95006ad6816514cc87d29c912c0c496f3e56",
+        "type": "message",
+        "status": "completed",
+        "content": [
+          {
+            "type": "output_text",
+            "annotations": [],
+            "logprobs": [],
+            "text": "{\"explanation\":\"The base branch still derives new app-lock credentials with PBKDF2WithHmacSHA1. The reviewed versioned SHA-256 derivation and legacy-verification migration are ported while retaining base-branch timeout and biometric changes.\",\"decision\":\"PORT\",\"edits\":[{\"source_file_path\":\"app/src/main/java/app/michaelwuensch/bitbanana/util/UtilFunctions.java\",\"original_code\":\"    private static byte[] encodePbkdf2(char[] password, byte[] salt, int iterations, int bytes)\\n            throws NoSuchAlgorithmException, InvalidKeySpecException {\\n        PBEKeySpec spec = new PBEKeySpec(password, salt, iterations, bytes * 8);\\n        SecretKeyFactory skf = SecretKeyFactory.getInstance(\\\"PBKDF2WithHmacSHA1\\\");\\n        return skf.generateSecret(spec).getEncoded();\\n    }\",\"edit_kind\":\"method\",\"corrected_code\":\"    private static byte[] encodePbkdf2(char[] password, byte[] salt, int iterations, int bytes)\\n            throws NoSuchAlgorithmException, InvalidKeySpecException {\\n        PBEKeySpec spec = new PBEKeySpec(password, salt, iterations, bytes * 8);\\n        SecretKeyFactory skf = SecretKeyFactory.getInstance(\\\"PBKDF2WithHmacSHA256\\\");\\n        return skf.generateSecret(spec).getEncoded();\\n    }\",\"reason\":\"Use the reviewed current PBKDF2 PRF for newly derived app-lock credentials.\",\"symbol\":\"UtilFunctions.encodePbkdf2\"},{\"source_file_path\":\"app/src/main/java/app/michaelwuensch/bitbanana/util/AppLockUtil.java\",\"original_code\":\"import android.os.SystemClock;\\n\\nimport app.michaelwuensch.bitbanana.R;\",\"edit_kind\":\"declaration\",\"corrected_code\":\"import android.os.SystemClock;\\nimport android.util.Base64;\\n\\nimport app.michaelwuensch.bitbanana.R;\",\"reason\":\"Import Base64 for legacy credential derivation.\",\"symbol\":\"AppLockUtil Base64 import\"},{\"source_file_path\":\"app/src/main/java/app/michaelwuensch/bitbanana/util/AppLockUtil.java\",\"original_code\":\"import app.michaelwuensch.bitbanana.contacts.ContactsManager;\\n\\npublic class AppLockUtil {\",\"edit_kind\":\"declaration\",\"corrected_code\":\"import app.michaelwuensch.bitbanana.contacts.ContactsManager;\\n\\nimport javax.crypto.SecretKeyFactory;\\nimport javax.crypto.spec.PBEKeySpec;\\n\\npublic class AppLockUtil {\",\"reason\":\"Import the JCA primitives used exclusively to verify unversioned legacy credentials.\",\"symbol\":\"AppLockUtil legacy derivation imports\"},{\"source_file_path\":\"app/src/main/java/app/michaelwuensch/bitbanana/util/AppLockUtil.java\",\"original_code\":\"    private static final String LOG_TAG = AppLockUtil.class.getSimpleName();\\n    public static final String FAILED_UNLOCK_ELAPSED_REALTIME = \\\"failedUnlockElapsedRealtime\\\";\\n    public static boolean isLockScreenShown;\",\"edit_kind\":\"constant\",\"corrected_code\":\"    private static final String LOG_TAG = AppLockUtil.class.getSimpleName();\\n    private static final String APP_LOCK_DATA_VERSION_PREFIX = \\\"app-lock-v\\\";\\n    private static final String CURRENT_APP_LOCK_DATA_PREFIX = APP_LOCK_DATA_VERSION_PREFIX + \\\"2:\\\";\\n    private static final int LEGACY_APP_LOCK_PBKDF2_ITERATIONS = 1000;\\n    private static final int APP_LOCK_PBKDF2_KEY_BYTES = 32;\\n    public static final String FAILED_UNLOCK_ELAPSED_REALTIME = \\\"failedUnlockElapsedRealtime\\\";\\n    public static boolean isLockScreenShown;\",\"reason\":\"Define the current credential format marker and explicit legacy derivation parameters without altering the base lock-delay constant.\",\"symbol\":\"AppLockUtil app-lock credential format constants\"},{\"source_file_path\":\"app/src/main/java/app/michaelwuensch/bitbanana/util/AppLockUtil.java\",\"original_code\":\"    public interface OnSecurityCheckPerformedListener {\\n        void onAccessGranted();\\n    }\",\"edit_kind\":\"declaration\",\"corrected_code\":\"    /**\\n     * Creates a credential value in the current, explicitly versioned app-lock format.\\n     */\\n    public static String appLockDataHash(String data) {\\n        return CURRENT_APP_LOCK_DATA_PREFIX + UtilFunctions.appLockDataHash(data);\\n    }\\n\\n    /**\\n     * Verifies a persisted app-lock credential and returns its current-format replacement on\\n     * success. A null result indicates that the supplied data does not verify. Callers may\\n     * persist a non-null result unconditionally: it equals the current value for an already\\n     * current credential and upgrades a successfully verified legacy credential.\\n     */\\n    public static String verifyAndMigrateAppLockDataHash(String data, String persistedDataHash) {\\n        if (data == null || persistedDataHash == null) {\\n            return null;\\n        }\\n\\n        String currentDataHash = appLockDataHash(data);\\n        if (persistedDataHash.startsWith(APP_LOCK_DATA_VERSION_PREFIX)) {\\n            return persistedDataHash.equals(currentDataHash) ? currentDataHash : null;\\n        }\\n\\n        return persistedDataHash.equals(legacyAppLockDataHash(data)) ? currentDataHash : null;\\n    }\\n\\n    private static String legacyAppLockDataHash(String data) {\\n        PBEKeySpec keySpec = new PBEKeySpec(\\n                data.toCharArray(),\\n                UtilFunctions.getAppSalt().getBytes(),\\n                LEGACY_APP_LOCK_PBKDF2_ITERATIONS,\\n                APP_LOCK_PBKDF2_KEY_BYTES * 8);\\n        try {\\n            SecretKeyFactory keyFactory = SecretKeyFactory.getInstance(\\\"PBKDF2WithHmacSHA1\\\");\\n            byte[] encodedKey = keyFactory.generateSecret(keySpec).getEncoded();\\n            return Base64.encodeToString(encodedKey, Base64.DEFAULT);\\n        } catch (Exception e) {\\n            throw new IllegalStateException(\\\"Unable to verify legacy app-lock credential\\\", e);\\n        } finally {\\n            keySpec.clearPassword();\\n        }\\n    }\\n\\n    public interface OnSecurityCheckPerformedListener {\\n        void onAccessGranted();\\n    }\",\"reason\":\"Add the versioned current-format writer and fail-closed verifier that upgrades only successfully verified unversioned credentials.\",\"symbol\":\"AppLockUtil app-lock credential verification and migration helpers\"},{\"source_file_path\":\"app/src/main/java/app/michaelwuensch/bitbanana/appLock/PasswordSetupActivity.java\",\"original_code\":\"import app.michaelwuensch.bitbanana.util.UtilFunctions;\\n\",\"edit_kind\":\"delete\",\"corrected_code\":\"\",\"reason\":\"Password setup now uses the centralized AppLockUtil credential-format policy.\",\"symbol\":\"UtilFunctions import\"},{\"source_file_path\":\"app/src/main/java/app/michaelwuensch/bitbanana/appLock/PasswordSetupActivity.java\",\"original_code\":\"        String hashedValue = UtilFunctions.appLockDataHash(value);\",\"edit_kind\":\"declaration\",\"corrected_code\":\"        String hashedValue = AppLockUtil.appLockDataHash(value);\",\"reason\":\"Store newly created normal and emergency passwords in the current versioned format.\",\"symbol\":\"PasswordSetupActivity.passwordCreated\"},{\"source_file_path\":\"app/src/main/java/app/michaelwuensch/bitbanana/appLock/PinSetupActivity.java\",\"original_code\":\"import java.io.IOException;\\n\",\"edit_kind\":\"delete\",\"corrected_code\":\"\",\"reason\":\"The ported PIN setup methods no longer catch this checked exception.\",\"symbol\":\"IOException import\"},{\"source_file_path\":\"app/src/main/java/app/michaelwuensch/bitbanana/appLock/PinSetupActivity.java\",\"original_code\":\"import java.security.GeneralSecurityException;\\n\",\"edit_kind\":\"delete\",\"corrected_code\":\"\",\"reason\":\"The ported PIN setup methods no longer catch this checked exception.\",\"symbol\":\"GeneralSecurityException import\"},{\"source_file_path\":\"app/src/main/java/app/michaelwuensch/bitbanana/appLock/PinSetupActivity.java\",\"original_code\":\"import app.michaelwuensch.bitbanana.util.UtilFunctions;\\n\",\"edit_kind\":\"delete\",\"corrected_code\":\"\",\"reason\":\"PIN credential derivation is centralized in AppLockUtil.\",\"symbol\":\"UtilFunctions import\"},{\"source_file_path\":\"app/src/main/java/app/michaelwuensch/bitbanana/appLock/PinSetupActivity.java\",\"original_code\":\"    public void pinCreated(String value) {\\n        String hashedValue = UtilFunctions.appLockDataHash(value);\\n        if (mSetupMode == ADD_EMERGENCY_PIN || mSetupMode == CHANGE_EMERGENCY_PIN) {\\n            String pinHash = \\\"\\\";\\n            try {\\n                pinHash = PrefsUtil.getEncryptedPrefs().getString(PrefsUtil.PIN_HASH, \\\"\\\");\\n            } catch (GeneralSecurityException | IOException e) {\\n                throw new RuntimeException(e);\\n            }\\n            if (hashedValue.equals(pinHash)) {\\n                showError(getString(R.string.error_pin_and_emergency_pin_equal), 3000);\\n            } else {\\n                showConfirmPin(value);\\n            }\\n        } else if (mSetupMode == ADD_PIN || mSetupMode == CHANGE_PIN) {\\n            if (PrefsUtil.isEmergencyPinEnabled()) {\\n                String emergencyPinHash = \\\"\\\";\\n                try {\\n                    emergencyPinHash = PrefsUtil.getEncryptedPrefs().getString(PrefsUtil.EMERGENCY_PIN_HASH, \\\"\\\");\\n                } catch (GeneralSecurityException | IOException e) {\\n                    throw new RuntimeException(e);\\n                }\\n                if (hashedValue.equals(emergencyPinHash) && !AppLockUtil.isEmergencyUnlocked) {\\n                    showError(getString(R.string.error_pin_and_emergency_pin_equal), 3000);\\n                } else {\\n                    showConfirmPin(value);\\n                }\\n            } else {\\n                showConfirmPin(value);\\n            }\\n        }\\n    }\\n\",\"edit_kind\":\"method\",\"corrected_code\":\"    public void pinCreated(String value) {\\n        String hashedValue = AppLockUtil.appLockDataHash(value);\\n        if (mSetupMode == ADD_EMERGENCY_PIN || mSetupMode == CHANGE_EMERGENCY_PIN) {\\n            String pinHash = PrefsUtil.getEncryptedPrefs().getString(PrefsUtil.PIN_HASH, \\\"\\\");\\n            if (hashedValue.equals(pinHash)) {\\n                showError(getString(R.string.error_pin_and_emergency_pin_equal), 3000);\\n            } else {\\n                showConfirmPin(value);\\n            }\\n        } else if (mSetupMode == ADD_PIN || mSetupMode == CHANGE_PIN) {\\n            if (PrefsUtil.isEmergencyPinEnabled()) {\\n                String emergencyPinHash = PrefsUtil.getEncryptedPrefs().getString(PrefsUtil.EMERGENCY_PIN_HASH, \\\"\\\");\\n                if (hashedValue.equals(emergencyPinHash) && !AppLockUtil.isEmergencyUnlocked) {\\n                    showError(getString(R.string.error_pin_and_emergency_pin_equal), 3000);\\n                } else {\\n                    showConfirmPin(value);\\n                }\\n            } else {\\n                showConfirmPin(value);\\n            }\\n        }\\n    }\\n\",\"reason\":\"Create PIN comparison candidates using the versioned current-format policy.\",\"symbol\":\"PinSetupActivity.pinCreated\"},{\"source_file_path\":\"app/src/main/java/app/michaelwuensch/bitbanana/appLock/PinSetupActivity.java\",\"original_code\":\"    public void pinConfirmed(String value) {\\n\\n        if (mSetupMode == ADD_PIN || mSetupMode == CHANGE_PIN) {\\n            // save pin hash in encrypted prefs\\n            try {\\n                PrefsUtil.editEncryptedPrefs()\\n                        .putString(PrefsUtil.PIN_HASH, UtilFunctions.appLockDataHash(value))\\n                        .commit();\\n            } catch (GeneralSecurityException | IOException e) {\\n                BBLog.printStackTrace(e);\\n            }\\n\\n            // save pin length in preferences\\n            PrefsUtil.editPrefs()\\n                    .putInt(PrefsUtil.PIN_LENGTH, value.length())\\n                    .commit();\\n\\n            // The user just set the PIN, so biometric unlock can be set up if it is enabled.\\n            BiometricUtil.onAppLockCredentialVerified();\\n\\n            // Make sure to delete all connections but the displayed one when the PIN is changed during an emergency unlock\\n            if (AppLockUtil.isEmergencyUnlocked && PrefsUtil.getEmergencyUnlockMode().equals(\\\"show_selected_only\\\")) {\\n                AppLockUtil.emergencyClearAllButWalletToShow();\\n                // Also remove the emergency unlock afterwards\\n                try {\\n                    PrefsUtil.editEncryptedPrefs()\\n                            .remove(PrefsUtil.EMERGENCY_PIN_HASH)\\n                            .commit();\\n                } catch (GeneralSecurityException | IOException e) {\\n                }\\n                PrefsUtil.editPrefs().remove(\\\"appLockEmergencyModePref\\\").commit();\\n                AppLockUtil.isEmergencyUnlocked = false;\\n            }\\n        } else if (mSetupMode == ADD_EMERGENCY_PIN || mSetupMode == CHANGE_EMERGENCY_PIN) {\\n            if (AppLockUtil.isEmergencyUnlocked) {\\n                // In emergency mode when setting a new emergency PIN, we use the old emergency PIN and set the actual PIN to that. That way it still looks like you gave him the correct PIN.\\n                try {\\n                    PrefsUtil.editEncryptedPrefs()\\n                            .putString(PrefsUtil.PIN_HASH, PrefsUtil.getEncryptedPrefs().getString(PrefsUtil.EMERGENCY_PIN_HASH, \\\"\\\"))\\n                            .commit();\\n                } catch (GeneralSecurityException | IOException e) {\\n                    BBLog.printStackTrace(e);\\n                }\\n                // Finally we also delete the connections\\n                AppLockUtil.emergencyClearAllButWalletToShow();\\n            }\\n            // save emergency pin hash in encrypted prefs\\n            try {\\n                PrefsUtil.editEncryptedPrefs()\\n                        .putString(PrefsUtil.EMERGENCY_PIN_HASH, UtilFunctions.appLockDataHash(value))\\n                        .commit();\\n            } catch (GeneralSecurityException | IOException e) {\\n                BBLog.printStackTrace(e);\\n            }\\n        }\\n\\n        if (mSetupMode == ADD_PIN) {\\n            try {\\n                new KeystoreUtil().addAppLockActiveKey();\\n            } catch (Exception e) {\\n                BBLog.printStackTrace(e);\\n            }\\n            finish();\\n        }\\n        if (mSetupMode == ADD_EMERGENCY_PIN) {\\n            finish();\\n        }\\n        if (mSetupMode == CHANGE_PIN) {\\n            // Show success message\\n            Toast.makeText(PinSetupActivity.this, R.string.pin_changed, Toast.LENGTH_SHORT).show();\\n\\n            // Go to home screen\\n            Intent intent = new Intent(PinSetupActivity.this, HomeActivity.class);\\n            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);\\n            startActivity(intent);\\n        } else if (mSetupMode == CHANGE_EMERGENCY_PIN) {\\n            // Show success message\\n            Toast.makeText(PinSetupActivity.this, R.string.emergency_pin_changed, Toast.LENGTH_SHORT).show();\\n            finish();\\n        }\\n    }\\n\",\"edit_kind\":\"method\",\"corrected_code\":\"    public void pinConfirmed(String value) {\\n\\n        if (mSetupMode == ADD_PIN || mSetupMode == CHANGE_PIN) {\\n            // save pin hash in encrypted prefs\\n            PrefsUtil.editEncryptedPrefs()\\n                    .putString(PrefsUtil.PIN_HASH, AppLockUtil.appLockDataHash(value))\\n                    .commit();\\n\\n            // save pin length in preferences\\n            PrefsUtil.editPrefs()\\n                    .putInt(PrefsUtil.PIN_LENGTH, value.length())\\n                    .commit();\\n\\n            // The user just set the PIN, so biometric unlock can be set up if it is enabled.\\n            BiometricUtil.onAppLockCredentialVerified();\\n\\n            // Make sure to delete all connections but the displayed one when the PIN is changed during an emergency unlock\\n            if (AppLockUtil.isEmergencyUnlocked && PrefsUtil.getEmergencyUnlockMode().equals(\\\"show_selected_only\\\")) {\\n                AppLockUtil.emergencyClearAllButWalletToShow();\\n                // Also remove the emergency unlock afterwards\\n                PrefsUtil.editEncryptedPrefs()\\n                        .remove(PrefsUtil.EMERGENCY_PIN_HASH)\\n                        .commit();\\n                PrefsUtil.editPrefs().remove(\\\"appLockEmergencyModePref\\\").commit();\\n                AppLockUtil.isEmergencyUnlocked = false;\\n            }\\n        } else if (mSetupMode == ADD_EMERGENCY_PIN || mSetupMode == CHANGE_EMERGENCY_PIN) {\\n            if (AppLockUtil.isEmergencyUnlocked) {\\n                // In emergency mode when setting a new emergency PIN, we use the old emergency PIN and set the actual PIN to that. That way it still looks like you gave him the correct PIN.\\n                PrefsUtil.editEncryptedPrefs()\\n                        .putString(PrefsUtil.PIN_HASH, PrefsUtil.getEncryptedPrefs().getString(PrefsUtil.EMERGENCY_PIN_HASH, \\\"\\\"))\\n                        .commit();\\n                // Finally we also delete the connections\\n                AppLockUtil.emergencyClearAllButWalletToShow();\\n            }\\n            // save emergency pin hash in encrypted prefs\\n            PrefsUtil.editEncryptedPrefs()\\n                    .putString(PrefsUtil.EMERGENCY_PIN_HASH, AppLockUtil.appLockDataHash(value))\\n                    .commit();\\n        }\\n\\n        if (mSetupMode == ADD_PIN) {\\n            try {\\n                new KeystoreUtil().addAppLockActiveKey();\\n            } catch (Exception e) {\\n                BBLog.printStackTrace(e);\\n            }\\n            finish();\\n        }\\n        if (mSetupMode == ADD_EMERGENCY_PIN) {\\n            finish();\\n        }\\n        if (mSetupMode == CHANGE_PIN) {\\n            // Show success message\\n            Toast.makeText(PinSetupActivity.this, R.string.pin_changed, Toast.LENGTH_SHORT).show();\\n\\n            // Go to home screen\\n            Intent intent = new Intent(PinSetupActivity.this, HomeActivity.class);\\n            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);\\n            startActivity(intent);\\n        } else if (mSetupMode == CHANGE_EMERGENCY_PIN) {\\n            // Show success message\\n            Toast.makeText(PinSetupActivity.this, R.string.emergency_pin_changed, Toast.LENGTH_SHORT).show();\\n            finish();\\n        }\\n    }\\n\",\"reason\":\"Persist normal and emergency PINs through the versioned writer while preserving base biometric setup and keystore handling.\",\"symbol\":\"PinSetupActivity.pinConfirmed\"},{\"source_file_path\":\"app/src/main/java/app/michaelwuensch/bitbanana/appLock/PasswordEntryActivity.java\",\"original_code\":\"import java.io.IOException;\\n\",\"edit_kind\":\"delete\",\"corrected_code\":\"\",\"reason\":\"Version-aware credential verification has no checked IOException contract.\",\"symbol\":\"IOException import\"},{\"source_file_path\":\"app/src/main/java/app/michaelwuensch/bitbanana/appLock/PasswordEntryActivity.java\",\"original_code\":\"import java.security.GeneralSecurityException;\\n\",\"edit_kind\":\"delete\",\"corrected_code\":\"\",\"reason\":\"Version-aware credential verification has no checked GeneralSecurityException contract.\",\"symbol\":\"GeneralSecurityException import\"},{\"source_file_path\":\"app/src/main/java/app/michaelwuensch/bitbanana/appLock/PasswordEntryActivity.java\",\"original_code\":\"import app.michaelwuensch.bitbanana.util.BBLog;\\n\",\"edit_kind\":\"delete\",\"corrected_code\":\"\",\"reason\":\"BBLog is no longer used after removing direct encrypted-preference exception handling.\",\"symbol\":\"BBLog import\"},{\"source_file_path\":\"app/src/main/java/app/michaelwuensch/bitbanana/appLock/PasswordEntryActivity.java\",\"original_code\":\"import app.michaelwuensch.bitbanana.util.UtilFunctions;\\n\",\"edit_kind\":\"delete\",\"corrected_code\":\"\",\"reason\":\"Credential derivation and legacy compatibility selection are centralized in AppLockUtil.\",\"symbol\":\"UtilFunctions import\"},{\"source_file_path\":\"app/src/main/java/app/michaelwuensch/bitbanana/appLock/PasswordEntryActivity.java\",\"original_code\":\"        // Check if password was correct\\n        String hashedInput = UtilFunctions.appLockDataHash(mPasswordInput.getData());\\n        boolean correct = false;\\n        boolean emergencyUnlock = false;\\n        try {\\n            emergencyUnlock = PrefsUtil.getEncryptedPrefs().getString(PrefsUtil.EMERGENCY_PASSWORD_HASH, \\\"\\\").equals(hashedInput);\\n            correct = PrefsUtil.getEncryptedPrefs().getString(PrefsUtil.PASSWORD_HASH, \\\"\\\").equals(hashedInput) || emergencyUnlock;\\n        } catch (GeneralSecurityException | IOException e) {\\n            BBLog.printStackTrace(e);\\n        }\\n        if (correct) {\\n            TimeOutUtil.getInstance().setUnlocked();\\n            AppLockUtil.isEmergencyUnlocked = emergencyUnlock;\\n\\n            PrefsUtil.editPrefs().putInt(PrefsUtil.APP_NUM_UNLOCK_FAILS, 0)\\n                    .putBoolean(PrefsUtil.BIOMETRICS_PREFERRED, false).apply();\\n\\n            if (!emergencyUnlock)\\n                BiometricUtil.onAppLockCredentialVerified();\",\"edit_kind\":\"declaration\",\"corrected_code\":\"        String enteredCredential = mPasswordInput.getData();\\n        String emergencyCredential = PrefsUtil.getEncryptedPrefs().getString(PrefsUtil.EMERGENCY_PASSWORD_HASH, \\\"\\\");\\n        String migratedEmergencyCredential = AppLockUtil.verifyAndMigrateAppLockDataHash(emergencyCredential, enteredCredential);\\n        boolean emergencyUnlock = migratedEmergencyCredential != null;\\n\\n        String credential = PrefsUtil.getEncryptedPrefs().getString(PrefsUtil.PASSWORD_HASH, \\\"\\\");\\n        String migratedCredential = AppLockUtil.verifyAndMigrateAppLockDataHash(credential, enteredCredential);\\n        boolean correct = migratedCredential != null || emergencyUnlock;\\n\\n        if (migratedEmergencyCredential != null) {\\n            PrefsUtil.getEncryptedPrefs().edit()\\n                    .putString(PrefsUtil.EMERGENCY_PASSWORD_HASH, migratedEmergencyCredential)\\n                    .apply();\\n        }\\n        if (migratedCredential != null) {\\n            PrefsUtil.getEncryptedPrefs().edit()\\n                    .putString(PrefsUtil.PASSWORD_HASH, migratedCredential)\\n                    .apply();\\n        }\\n\\n        if (correct) {\\n            TimeOutUtil.getInstance().setUnlocked();\\n            AppLockUtil.isEmergencyUnlocked = emergencyUnlock;\\n\\n            PrefsUtil.editPrefs().putInt(PrefsUtil.APP_NUM_UNLOCK_FAILS, 0)\\n                    .putBoolean(PrefsUtil.BIOMETRICS_PREFERRED, false).apply();\\n\\n            if (!emergencyUnlock)\\n                BiometricUtil.onAppLockCredentialVerified();\",\"reason\":\"Use the version-aware verifier for normal and emergency credentials, persisting a current-format replacement only after successful verification while retaining the base biometric-success behavior.\",\"symbol\":\"PasswordEntryActivity.onContinueClicked\"}]}"
+          }
+        ],
+        "phase": "final_answer",
+        "role": "assistant"
+      }
+    ],
+    "parallel_tool_calls": true,
+    "presence_penalty": 0.0,
+    "previous_response_id": null,
+    "prompt_cache_key": null,
+    "prompt_cache_retention": "24h",
+    "reasoning": {
+      "context": "all_turns",
+      "effort": "high",
+      "mode": "standard",
+      "summary": null
+    },
+    "safety_identifier": null,
+    "service_tier": "default",
+    "store": true,
+    "temperature": 1.0,
+    "text": {
+      "format": {
+        "type": "json_schema",
+        "description": null,
+        "name": "base_branch_port",
+        "schema": {
+          "required": [
+            "decision",
+            "explanation",
+            "edits"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "explanation": {
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "PORT",
+                "ALREADY_FIXED_UPSTREAM",
+                "ABSTAIN"
+              ],
+              "type": "string"
+            },
+            "edits": {
+              "items": {
+                "required": [
+                  "source_file_path",
+                  "symbol",
+                  "edit_kind",
+                  "original_code",
+                  "corrected_code",
+                  "reason"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "source_file_path": {
+                    "type": "string"
+                  },
+                  "original_code": {
+                    "type": "string"
+                  },
+                  "edit_kind": {
+                    "enum": [
+                      "method",
+                      "declaration",
+                      "constant",
+                      "delete",
+                      "test",
+                      "create"
+                    ],
+                    "type": "string"
+                  },
+                  "corrected_code": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "symbol": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "maxItems": 64,
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "strict": true
+      },
+      "verbosity": "medium"
+    },
+    "tool_choice": "auto",
+    "tool_usage": {
+      "image_gen": {
+        "input_tokens": 0,
+        "input_tokens_details": {
+          "image_tokens": 0,
+          "text_tokens": 0
+        },
+        "output_tokens": 0,
+        "output_tokens_details": {
+          "image_tokens": 0,
+          "text_tokens": 0
+        },
+        "total_tokens": 0
+      },
+      "web_search": {
+        "num_requests": 0
+      }
+    },
+    "tools": [],
+    "top_logprobs": 0,
+    "top_p": 0.98,
+    "truncation": "disabled",
+    "usage": {
+      "input_tokens": 25565,
+      "input_tokens_details": {
+        "cache_write_tokens": 25562,
+        "cached_tokens": 0
+      },
+      "output_tokens": 7106,
+      "output_tokens_details": {
+        "reasoning_tokens": 2183
+      },
+      "total_tokens": 32671
+    },
+    "user": null,
+    "metadata": {}
+  }
+}

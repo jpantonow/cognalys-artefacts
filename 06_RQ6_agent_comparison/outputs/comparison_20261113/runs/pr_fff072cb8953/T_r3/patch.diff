@@ -1,0 +1,103 @@
+diff --git a/app/src/main/java/com/philkes/notallyx/utils/IOExtensions.kt b/app/src/main/java/com/philkes/notallyx/utils/IOExtensions.kt
+index 9ef5697..1c6ff29 100644
+--- a/app/src/main/java/com/philkes/notallyx/utils/IOExtensions.kt
++++ b/app/src/main/java/com/philkes/notallyx/utils/IOExtensions.kt
+@@ -561,16 +561,16 @@ private fun ZipFile.verifyEncryptedArchive() {
+     }
+ }
+ 
+-fun Context.md5Hash(uri: Uri): ByteArray? {
+-    return contentResolver.openInputStream(uri)?.md5Hash()
++fun Context.sha256Hash(uri: Uri): ByteArray? {
++    return contentResolver.openInputStream(uri)?.sha256Hash()
+ }
+ 
+-fun File.md5Hash(): ByteArray {
+-    return inputStream().md5Hash()
++fun File.sha256Hash(): ByteArray {
++    return inputStream().sha256Hash()
+ }
+ 
+-fun InputStream.md5Hash(): ByteArray {
+-    val digest = MessageDigest.getInstance("MD5")
++fun InputStream.sha256Hash(): ByteArray {
++    val digest = MessageDigest.getInstance("SHA-256")
+     use { fis ->
+         val buffer = ByteArray(BUFFER_SIZE / 2)
+         var bytes = fis.read(buffer)
+diff --git a/app/src/main/java/com/philkes/notallyx/utils/backup/ExportExtensions.kt b/app/src/main/java/com/philkes/notallyx/utils/backup/ExportExtensions.kt
+index ba6295e..d6d8ae9 100644
+--- a/app/src/main/java/com/philkes/notallyx/utils/backup/ExportExtensions.kt
++++ b/app/src/main/java/com/philkes/notallyx/utils/backup/ExportExtensions.kt
+@@ -68,10 +68,10 @@ import com.philkes.notallyx.utils.getLogFileUri
+ import com.philkes.notallyx.utils.keepOnlyNewest
+ import com.philkes.notallyx.utils.listZipFiles
+ import com.philkes.notallyx.utils.log
+-import com.philkes.notallyx.utils.md5Hash
+ import com.philkes.notallyx.utils.resolveAttachmentFile
+ import com.philkes.notallyx.utils.security.decryptDatabase
+ import com.philkes.notallyx.utils.security.getInitializedCipherForDecryption
++import com.philkes.notallyx.utils.sha256Hash
+ import com.philkes.notallyx.utils.verify
+ import com.philkes.notallyx.utils.wrapWithChooser
+ import java.io.File
+@@ -484,10 +484,10 @@ suspend fun ContextWrapper.exportAsZip(
+             }
+         }
+         // Guard against null/IO issues when immediately reopening fileUri via SAF
+-        val sourceMd5 = runCatching { zipFile.file.md5Hash() }.getOrNull()
+-        val targetMd5 = runCatching { md5Hash(fileUri) }.getOrNull()
+-        if (sourceMd5 == null || targetMd5 == null || !targetMd5.contentEquals(sourceMd5)) {
+-            log(TAG, stackTrace = "Exported zipFile '$fileUri' has wrong MD5 hash!")
++        val sourceHash = runCatching { zipFile.file.sha256Hash() }.getOrNull()
++        val targetHash = runCatching { sha256Hash(fileUri) }.getOrNull()
++        if (sourceHash == null || targetHash == null || !targetHash.contentEquals(sourceHash)) {
++            log(TAG, stackTrace = "Exported zipFile '$fileUri' has wrong SHA-256 hash!")
+             if (retryOnFail) {
+                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                     try {
+@@ -501,7 +501,7 @@ suspend fun ContextWrapper.exportAsZip(
+                 return exportAsZip(fileUri, compress, password, backupProgress, false)
+             } else {
+                 throw IOException(
+-                    "exportAsZip failed because created '$fileUri' has wrong or unverifiable MD5 hash!"
++                    "exportAsZip failed because created '$fileUri' has wrong or unverifiable SHA-256 hash!"
+                 )
+             }
+         }
+diff --git a/app/src/test/kotlin/com/philkes/notallyx/utils/HashTest.kt b/app/src/test/kotlin/com/philkes/notallyx/utils/HashTest.kt
+new file mode 100644
+index 0000000..2d93b5d
+--- /dev/null
++++ b/app/src/test/kotlin/com/philkes/notallyx/utils/HashTest.kt
+@@ -0,0 +1,30 @@
++package com.philkes.notallyx.utils
++
++import org.junit.Assert.assertArrayEquals
++import org.junit.Assert.assertFalse
++import org.junit.Test
++
++class HashTest {
++    @Test
++    fun sha256MatchesKnownDigest() {
++        val expected =
++            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
++                .chunked(2)
++                .map { it.toInt(16).toByte() }
++                .toByteArray()
++
++        assertArrayEquals(expected, "abc".byteInputStream().sha256Hash())
++    }
++
++    @Test
++    fun sha256DistinguishesChangedCopyAcrossBuffers() {
++        val source = ByteArray(300_000) { (it % 251).toByte() }
++        val copy = source.copyOf()
++        assertArrayEquals(source.inputStream().sha256Hash(), copy.inputStream().sha256Hash())
++
++        copy[copy.lastIndex] = (copy.last() + 1).toByte()
++        assertFalse(
++            source.inputStream().sha256Hash().contentEquals(copy.inputStream().sha256Hash())
++        )
++    }
++}

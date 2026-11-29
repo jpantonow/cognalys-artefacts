@@ -1,0 +1,1 @@
+The base already hashes the cache key with SHA-256 in `Utils.getCacheFile` and `Utils.writeFileCache` (an inlined `MessageDigest.getInstance("SHA-256")`), so the MD5 call this change replaced no longer exists. No source files were edited.

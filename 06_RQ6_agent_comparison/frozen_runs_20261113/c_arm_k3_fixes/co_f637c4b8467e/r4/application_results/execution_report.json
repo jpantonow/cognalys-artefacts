@@ -1,0 +1,244 @@
+{
+  "execution_timestamp": "2026-11-16T07:07:57.844319+00:00",
+  "workflow_status": "SUCCESS",
+  "execution_time_seconds": 0.655699,
+  "config": {
+    "error_solutions_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3_fixes/co_f637c4b8467e/r4/error_solutions",
+    "cloned_projects_dir": "/home/antonow/cognalys_work/c_arm_k3_fixes/co_f637c4b8467e_r4/clones",
+    "output_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3_fixes/co_f637c4b8467e/r4/application_results",
+    "worktrees_dir": "/home/antonow/cognalys_work/c_arm_k3_fixes/co_f637c4b8467e_r4/worktrees",
+    "save_backups": true,
+    "backup_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3_fixes/co_f637c4b8467e/r4/application_results/method_backups",
+    "dry_run": false,
+    "max_solutions": 0,
+    "git_user_name": "jpantonow",
+    "git_user_email": "jpantonow@gmail.com"
+  },
+  "total_solutions": 1,
+  "results": {
+    "successfully_applied": 1,
+    "failed": 0,
+    "dry_run": 0,
+    "review_only_not_applied": 0,
+    "not_applicable_to_base_branch": 0
+  },
+  "per_solution_details": [
+    {
+      "apk_name": "br.eng.thsouza.winterhold.debug_8.apk",
+      "method_name": "derive",
+      "csv_class": "br.eng.thsouza.winterhold.WebAccessUsers$Companion",
+      "source_file": "android/app/src/main/java/br/eng/thsouza/winterhold/WebAccessUsers.kt",
+      "spec": "PBEKeySpecSpec",
+      "error_message": "the second argument was not observed to come from a randomized source",
+      "tool": "rvsec",
+      "detector_context": {
+        "code": "PBEKEYSPEC-NOBS-01",
+        "site_kind": "NOBS: a required origin was not observed (not a positive contradiction)",
+        "label": "not-observed",
+        "label_meaning": "NOT OBSERVED: the runtime monitor tracks the producers a rule requires by object identity within one process, and saw none for this object. No admitted producer was seen (e.g. SecureRandom for an IV, salt or seed; Key.getEncoded() for key bytes). The monitor cannot tell innocent cases -- bytes read back from storage, an IV parsed from the ciphertext, a producer it does not see -- from the defective one: bytes that are constants compiled into the application or derived from constants. Where the bytes come from decides it.",
+        "expected": "a randomized byte[]",
+        "source_location": "WebAccessUsers.kt:121",
+        "codes": "PBEKEYSPEC-NOBS-01 [not-observed] (2)",
+        "tools": "ape:sata, monkey:fast",
+        "runtime_observation": "Reported in 2 run(s) of the app; each run starts from a clean, read-only emulator. Fingerprint of the byte[] material (vfp; the value itself is not logged): 2 distinct value(s) over 2 reporting run(s). One value across runs means constant material on this one emulated device; varying values mean bytes generated or read at run time.",
+        "echoes": "SecretKeyFactorySpec SECRETKEYFACTORY-NOBS-01 (upstream-refused, 2 run(s)): the key spec was already reported when it was constructed",
+        "runtime_coverage_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_br_eng_thsouza_winterhold_20261107/findings_all.coverage.json"
+      },
+      "repository_guidance": [],
+      "branch_policy": {},
+      "compatibility_policy": {},
+      "migration_assessment": {
+        "usage_kind": "unknown",
+        "evidence": [
+          "The runtime monitor reported the salt at the constructor in two runs and measured two distinct fingerprints; it did not log the byte values.",
+          "Neither reporting exploration executed login. Both executed WebAccessUsers initialization, derive and random.",
+          "Within the enumerated direct callers, the observed method coverage is consistent with an initialization call using a newly generated random-derived salt; it does not identify which initialization call produced a reported value.",
+          "The fixed fallback salt is used only when no account matches, and the subsequent null-user condition rejects that login before comparing against a stored hash.",
+          "The monitor's not-observed label alone does not establish that the reported runtime salt was constant or identify its source expression."
+        ],
+        "legacy_compatibility_required": false,
+        "safe_strategy": "Generate a fresh random salt only for the unmatched-login dummy derivation. Continue using each stored account salt unchanged for verification; no stored-format migration is needed.",
+        "policy_authorized": false
+      },
+      "publication_considerations": [],
+      "publication_blocker_record": {
+        "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+        "blockers": [],
+        "discharged_blockers": [],
+        "evidence_gap_promoted": [],
+        "plan_publication_blockers": [],
+        "behavior_review": {
+          "status": "reviewed",
+          "review_contract_version": 23,
+          "regression_count": 0,
+          "patch_has_no_effect": false
+        }
+      },
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "The fixed-salt branch is a source-established violation at the reported constructor, but it was not executed in either reported exploration. Its existence does not establish the cause of those runtime reports. [C2, C4]",
+        "The two reported salt fingerprints differed, and the exact initializer invocation and salt provenance for each report remain unresolved. A securely generated salt transformed through a string may still be reported by the analyzer. [C1, C3, C5]",
+        "The origin of every pre-existing account salt is unknown; the repair must not replace stored salts during verification. [SRC-001, CALL-003]",
+        "Analyzer reconfirmation is a review note, not a publication blocker."
+      ],
+      "review_blockers": [
+        {
+          "code": "RUNTIME_DISCRIMINATOR_BEHAVIOR_NOT_TESTED",
+          "details": [
+            "a concrete test edit must preserve every known variant mapping and the fallback"
+          ]
+        }
+      ],
+      "required_tests": [
+        "Verify existing accounts still authenticate with their stored salts and hashes.",
+        "Verify unmatched login attempts fail and use a fresh 48-byte random salt for derivation."
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": [
+          {
+            "code": "RUNTIME_DISCRIMINATOR_BEHAVIOR_NOT_TESTED",
+            "details": [
+              "a concrete test edit must preserve every known variant mapping and the fallback"
+            ]
+          }
+        ]
+      },
+      "stored_value_contract": {},
+      "fix_scope": "review_only",
+      "applied_for_validation": true,
+      "review_contract_version": 23,
+      "pr_attribution": {},
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "        val derived = derive(password, user?.salt ?: \"0\".repeat(48))",
+      "corrected_method_body": "        val derived = if (user != null) derive(password, user.salt)\n            else derive(password, ByteArray(48).also(SecureRandom()::nextBytes))",
+      "finding_id": "f637c4b8467e",
+      "branch": "fix/derive-pbekeyspecspec-f637c4b8467e-701de7f4d5",
+      "base_branch": "main",
+      "base_commit": "505daf1cea42a56aa2d36a1b21ef9287748338fa",
+      "solution_revision": "701de7f4d5",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/home/antonow/cognalys_work/c_arm_k3_fixes/co_f637c4b8467e_r4/worktrees/br.eng.thsouza.winterhold.debug_8.apk/f637c4b8467e/701de7f4d5",
+      "base_repository_path": "/home/antonow/cognalys_work/c_arm_k3_fixes/co_f637c4b8467e_r4/clones/br.eng.thsouza.winterhold.debug_8.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "android/app/src/main/java/br/eng/thsouza/winterhold/WebAccessUsers.kt",
+          "symbol": "WebAccessUsers.login",
+          "edit_kind": "method",
+          "original_code": "        val derived = derive(password, user?.salt ?: \"0\".repeat(48))",
+          "corrected_code": "        val derived = if (user != null) derive(password, user.salt)\n            else derive(password, ByteArray(48).also(SecureRandom()::nextBytes))",
+          "reason": "Use a freshly generated 48-byte salt for each unmatched login attempt, leaving matched accounts on the existing string-salt path."
+        },
+        {
+          "source_file": "android/app/src/main/java/br/eng/thsouza/winterhold/WebAccessUsers.kt",
+          "symbol": "WebAccessUsers.Companion.derive",
+          "edit_kind": "method",
+          "original_code": "        private fun derive(password: String, salt: String): String {\n            val spec = PBEKeySpec(password.toCharArray(), salt.toByteArray(), 210_000, 256)\n            return try { SecretKeyFactory.getInstance(\"PBKDF2WithHmacSHA256\").generateSecret(spec).encoded\n                .joinToString(\"\") { \"%02x\".format(it) } } finally { spec.clearPassword() }\n        }",
+          "corrected_code": "        private fun derive(password: String, salt: String): String = derive(password, salt.toByteArray())\n\n        private fun derive(password: String, salt: ByteArray): String {\n            val spec = PBEKeySpec(password.toCharArray(), salt, 210_000, 256)\n            return try { SecretKeyFactory.getInstance(\"PBKDF2WithHmacSHA256\").generateSecret(spec).encoded\n                .joinToString(\"\") { \"%02x\".format(it) } } finally { spec.clearPassword() }\n        }",
+          "reason": "Pass dummy salt bytes directly to PBEKeySpec while preserving the existing string conversion, derivation parameters, and password cleanup."
+        }
+      ],
+      "changed_files": [
+        "android/app/src/main/java/br/eng/thsouza/winterhold/WebAccessUsers.kt"
+      ],
+      "quality_score": 90,
+      "explanation": "<!-- pr-title: Generate random salts for unmatched login attempts -->\nIn `WebAccessUsers.derive`, the app derives a value from the login password and a salt. For unmatched logins, it currently converts a fixed string of 48 zeros to salt bytes.\n\nRVSec reported that it could not observe a randomized source for the second argument to `PBEKeySpec` in `WebAccessUsers.derive`; its rule expects a randomized salt. The reported salt origins remain unresolved, and neither report came from the fixed-salt path.\n\nI changed unmatched logins to use a fresh 48-byte random salt. Matched accounts still use their stored salts, with the same derivation and password cleanup.",
+      "applied_timestamp": "2026-11-16T07:07:57.840882+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": "assembleDebug",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3_fixes/co_f637c4b8467e/r4/application_results/build_validation/f637c4b8467e/production/logs/projects/701de7f4d5.log",
+        "finding_id": "f637c4b8467e",
+        "worktree_path": "/home/antonow/cognalys_work/c_arm_k3_fixes/co_f637c4b8467e_r4/worktrees/br.eng.thsouza.winterhold.debug_8.apk/f637c4b8467e/701de7f4d5",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "701de7f4d5",
+            "project_dir": "/home/antonow/cognalys_work/c_arm_k3_fixes/co_f637c4b8467e_r4/worktrees/br.eng.thsouza.winterhold.debug_8.apk/f637c4b8467e/701de7f4d5",
+            "gradle_root": "/home/antonow/cognalys_work/c_arm_k3_fixes/co_f637c4b8467e_r4/worktrees/br.eng.thsouza.winterhold.debug_8.apk/f637c4b8467e/701de7f4d5/android",
+            "task": "assembleDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 67.04,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3_fixes/co_f637c4b8467e/r4/application_results/build_validation/f637c4b8467e/production/apks/701de7f4d5/app-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3_fixes/co_f637c4b8467e/r4/application_results/build_validation/f637c4b8467e/production/logs/projects/701de7f4d5.log",
+            "reason": "",
+            "r8_optimized": false,
+            "git_directory_shim": null
+          }
+        },
+        "detector_replay": {
+          "outcome": "constraint_not_covered",
+          "baseline": {
+            "status": "constraint_not_covered",
+            "violations": [],
+            "rule": "PBEKeySpecSpec",
+            "method": "derive",
+            "constraint_kind": "NOBS",
+            "detail": "no PBEKeySpecSpec rule checks NOBS constraints; the rules check ['CONSTR']"
+          },
+          "patched": {
+            "status": "constraint_not_covered",
+            "violations": [],
+            "rule": "PBEKeySpecSpec",
+            "method": "derive",
+            "constraint_kind": "NOBS",
+            "detail": "no PBEKeySpecSpec rule checks NOBS constraints; the rules check ['CONSTR']"
+          },
+          "detail": "no rule of this specification checks the kind of constraint the finding reported, so the replay says nothing about it",
+          "detector": {
+            "tool": "semgrep",
+            "version": "1.172.0",
+            "rules": "data/detector_rules/semgrep/PBEKeySpecSpec.yml",
+            "rules_sha256": "b9182f369de5c5d72d87f66b96c75704b3a33a07bb9db189bd9879cdb779ceb5"
+          }
+        },
+        "patch_correctness": {
+          "verdict": "unverified",
+          "satisfied": [
+            "builds"
+          ],
+          "missing": [
+            "no_executable_oracle_for_this_constraint"
+          ],
+          "contradicted": []
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "build_validation": {
+    "report_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3_fixes/co_f637c4b8467e/r4/application_results/build_validation/build_report.json",
+    "projects": 1,
+    "solutions_enriched": 1
+  }
+}

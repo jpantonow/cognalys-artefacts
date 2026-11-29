@@ -1,0 +1,33 @@
+diff --git a/app/src/main/java/systems/sieber/droid_scep/CertInstaller.java b/app/src/main/java/systems/sieber/droid_scep/CertInstaller.java
+index 9185891..d49167c 100644
+--- a/app/src/main/java/systems/sieber/droid_scep/CertInstaller.java
++++ b/app/src/main/java/systems/sieber/droid_scep/CertInstaller.java
+@@ -55,7 +55,12 @@ public class CertInstaller extends Worker {
+         String upn = appRestrictions.getString("upn");
+         String enrollmentChallenge = appRestrictions.getString("enrollment-challenge", "");
+         String enrollmentProfile = appRestrictions.getString("enrollment-profile", "");
+-        int rsaKeyLenInt = appRestrictions.getInt("rsa-key-length", Integer.parseInt(c.getString(R.string.default_rsa_len)));
++        int defaultRsaKeyLen = Integer.parseInt(c.getString(R.string.default_rsa_len));
++        int rsaKeyLenInt = appRestrictions.getInt("rsa-key-length", defaultRsaKeyLen);
++        if(!isSupportedRsaKeyLength(c, rsaKeyLenInt)) {
++            Log.w(TAG, "Unsupported rsa-key-length " + rsaKeyLenInt + ", using " + defaultRsaKeyLen);
++            rsaKeyLenInt = defaultRsaKeyLen;
++        }
+ 
+         if(!appRestrictions.getBoolean("auto-enroll", false)
+                 || url == null || url.isEmpty()
+@@ -93,6 +98,14 @@ public class CertInstaller extends Worker {
+         return Result.success();
+     }
+ 
++    // the managed configuration accepts any integer, but only the lengths offered in the UI are valid
++    private static boolean isSupportedRsaKeyLength(Context c, int keyLength) {
++        for(String len : c.getResources().getStringArray(R.array.rsa_lens)) {
++            if(String.valueOf(keyLength).equals(len)) return true;
++        }
++        return false;
++    }
++
+     private void requestScep(String url, String dn, String upn, String challenge, String caFingerprint, String profile, int keyLength, String alias) {
+         try {
+             String pendingCert = sharedPrefTemp.getString("cert", "");

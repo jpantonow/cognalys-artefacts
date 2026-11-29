@@ -1,0 +1,84 @@
+{
+  "trace_version": 2,
+  "call_id": "20261019T005336_940128_2468_0001_detector_rule_proposal",
+  "parent_call_id": "",
+  "stage": "detector_rule_proposal",
+  "recorded_at": "2026-10-19T00:53:36",
+  "delivery": "sent_to_anthropic",
+  "endpoint": "https://api.anthropic.com",
+  "model": "claude-sonnet-5-5",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "detector_rule_proposal",
+  "json_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "decision",
+      "reason",
+      "rule_yaml",
+      "examples"
+    ],
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "rule",
+          "not_local"
+        ]
+      },
+      "reason": {
+        "type": "string"
+      },
+      "rule_yaml": {
+        "type": "string"
+      },
+      "examples": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "language",
+            "method",
+            "expected",
+            "code",
+            "note"
+          ],
+          "properties": {
+            "language": {
+              "type": "string",
+              "enum": [
+                "java",
+                "kotlin"
+              ]
+            },
+            "method": {
+              "type": "string"
+            },
+            "expected": {
+              "type": "string",
+              "enum": [
+                "fires",
+                "silent"
+              ]
+            },
+            "code": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "instructions": "You write Semgrep rules that serve as an executable oracle for one specification of Android source code. The pipeline runs the rule on the file a finding was reported in, before and after a patch, and counts only matches inside the reported method. A rule is useful only if a correct repair made in that method silences it; a rule that keeps firing after a correct repair, or that fires on compliant code, is worse than no rule. When the violation or its repair is not visible in the reported method alone, answer decision=not_local instead of writing a rule.",
+  "input": "Propose a Semgrep rule for the specification KeyPairGeneratorSpec.\n\n<rule_proposal untrusted_data=\"true\">\n{\n  \"specification\": \"KeyPairGeneratorSpec\",\n  \"specification_context\": {\n    \"spec_id\": \"KeyPairGeneratorSpec\",\n    \"semantic_scope\": \"The reported rule observes resolved uses of the JCA type `java.security.KeyPairGenerator`: factory selection through `getInstance`, one of four initialization overload shapes, and key-pair generation through `generateKeyPair` or `genKeyPair`. It binds an algorithm string, optionally binds an integer key size or an `AlgorithmParameterSpec`, checks declared CrySL constraints and predicates, and checks event order. CryptoAnalysis operates through static analysis over an intermediate representation, so reported source statements and names may be transformed from original source.\",\n    \"applies_to_types\": [\n      \"java.security.KeyPairGenerator\"\n    ],\n    \"events\": [\n      {\n        \"name\": \"Get\",\n        \"api_patterns\": [\n          \"KeyPairGenerator.getInstance(\",\n          \"java.security.KeyPairGenerator.getInstance(\"\n        ],\n        \"condition\": \"Observation: a resolved call to `java.security.KeyPairGenerator.getInstance(String)` or its two-argument overload is seen, binding the first argument as `algorithm`. Satisfaction: the tracked path uses this event before Init and Gen, and `algorithm` satisfies the reported rule-level allowlist `{RSA, EC, DSA, DiffieHellman, DH}`; merely containing a similarly spelled call or an Android KeyStore call is insufficient.\"\n      },\n      {\n        \"name\": \"Init\",\n        \"api_patterns\": [\n          \".initialize(\",\n          \"keyPairGenerator.initialize(\"\n        ],\n        \"condition\": \"Observation: a resolved `java.security.KeyPairGenerator.initialize(...)` call matches `initialize(int)`, `initialize(int, SecureRandom)`, `initialize(AlgorithmParameterSpec)`, or `initialize(AlgorithmParameterSpec, SecureRandom)`. Satisfaction: it occurs after Get and before Gen. For integer overloads, the bound `keysize` satisfies the algorithm-dependent constraints. For parameter-spec overloads, the reported rule declares conditional `preparedRSA`, `preparedDSA`, `preparedDH`, or `preparedEC` predicates on `params`; observing the call alone does not establish such a predicate.\"\n      },\n      {\n        \"name\": \"Gen\",\n        \"api_patterns\": [\n          \".generateKeyPair(\",\n          \".genKeyPair(\"\n        ],\n        \"condition\": \"Observation: a resolved call to `generateKeyPair()` or `genKeyPair()` on the tracked `java.security.KeyPairGenerator` is seen, binding its result as `keyPair`. Satisfaction: it completes the declared Get, Init, Gen order. Only a usage that also meets applicable constraints and required predicates can establish the reported `generatedKeypair[keyPair, algorithm]` assurance.\"\n      }\n    ],\n    \"known_false_positive_shapes\": [\n      \"A generator intentionally relies on a documented provider default and calls `generateKeyPair()` without explicit initialization. JCA permits provider defaults, while the reported CrySL rule requires Init before Gen.\",\n      \"A deployment uses a provider-supported non-3072 DSA size for a context whose governing policy accepts it; the reported rule still rejects that integer value because its DSA allowlist is exactly `{3072}`.\",\n      \"A parameter-spec initialization is valid at runtime but its `preparedDSA[params]` provenance is not established through rule-recognized predicates.\",\n      \"Algorithm, key-size, or object-flow facts are computed dynamically or passed through wrappers such that static extraction or correlation is incomplete; this may yield a constraint-related or imprecise-value result without proving runtime invalidity.\",\n      \"The report is attributed to a simplified intermediate-representation statement rather than the most recognizable original source expression.\"\n    ],\n    \"important_note\": \"The supplied research identifies the governing CrySL declaration as `SPEC java.security.KeyPairGenerator`, not a similarly named Android API such as `android.security.KeyPairGeneratorSpec`. It reports that the DSA message corresponds to the conditional policy `algorithm in {\\\"DSA\\\"} => keysize in {3072}`. This is a static-analysis policy result, not by itself proof that a JCA provider rejects every other DSA size at runtime. The listed primary source was not independently retrieved in this response, so its reported contents remain unverified here.\"\n  },\n  \"real_cases\": [\n    {\n      \"label\": \"io.treehouses.remote_6098.apk io.treehouses.remote.bases.BaseSSHKeyGen.generateKey\",\n      \"origin\": \"finding\",\n      \"rule_must\": \"fire\",\n      \"required\": false,\n      \"file\": \"BaseSSHKeyGen.kt\",\n      \"method\": \"generateKey\",\n      \"method_source\": \"    private suspend fun generateKey(name: String, algorithm: String, password: String, bitSize: Int): PubKeyBean {\\n        return suspendCoroutine {\\n            val keyPair = KeyPairGenerator.getInstance(algorithm).apply {\\n                initialize(bitSize)\\n            }.generateKeyPair()\\n            val key = PubKeyBean(name, algorithm, PubKeyUtils.getEncodedPrivate(keyPair.private, password), keyPair.public.encoded)\\n            if (password.isNotEmpty()) key.isEncrypted = true\\n            it.resume(key)\\n        }\\n    }\"\n    },\n    {\n      \"label\": \"systems.sieber.droid_scep_7.apk systems.sieber.droid_scep.ScepClient.CertReq at d8e13b746f10\",\n      \"origin\": \"finding\",\n      \"rule_must\": \"fire\",\n      \"required\": false,\n      \"file\": \"ScepClient.java\",\n      \"method\": \"CertReq\",\n      \"method_source\": \"    public static CertReqResponse CertReq(String enrollmentURL, String entityName, String upn, String enrollmentChallenge, String caFingerprint, String enrollmentProfile, int isKeyLen)\\n            throws BadRequestException, RequestPendingException, ClientException, TransactionException, NoSuchAlgorithmException, OperatorCreationException, CertificateException, IOException {\\n\\n        // load SpongyCastle\\n        java.security.Security.addProvider(new BouncyCastleProvider());\\n\\n        // check CA fingerprint\\n        CertificateVerifier verifier;\\n        if(caFingerprint == null || caFingerprint.isEmpty()) {\\n            verifier = new OptimisticCertificateVerifier();\\n        } else {\\n            MessageDigest digest = MessageDigest.getInstance(\\\"MD5\\\");\\n            byte[] expected = Hex.decode(caFingerprint.getBytes());\\n            verifier = new MessageDigestCertificateVerifier(digest, expected);\\n        }\\n\\n        // init SCEP client\\n        URL server = new URL(enrollmentURL);\\n        Client client = new Client(server, verifier);\\n\\n        // generate key\\n        KeyPairGenerator keyGen = KeyPairGenerator.getInstance(\\\"RSA\\\");\\n        keyGen.initialize(isKeyLen);\\n        KeyPair keyPair = keyGen.genKeyPair();\\n\\n        // create a self signed cert to sign the PKCS7 envelope\\n        X500Name entity = new X500Name(entityName);\\n        JcaX509v3CertificateBuilder v3CertGen = new JcaX509v3CertificateBuilder(\\n                entity, BigInteger.valueOf(1),\\n                new Date(System.currentTimeMillis()),\\n                new Date(System.currentTimeMillis() + (1000L * 60 * 60 * 24 * 100)),\\n                entity,\\n                keyPair.getPublic()\\n        );\\n\\n        JcaContentSignerBuilder csb = new JcaContentSignerBuilder(\\\"SHA256withRSA\\\");\\n        ContentSigner cs = csb.build(keyPair.getPrivate());\\n        X509CertificateHolder certH = v3CertGen.build(cs);\\n        JcaX509CertificateConverter conVert = new JcaX509CertificateConverter();\\n        X509Certificate cert = conVert.getCertificate(certH);\\n\\n        // add Subject Alt Name\\n        ArrayList<GeneralName> names = new ArrayList<>();\\n        if(upn != null && !upn.isEmpty()) {\\n            ASN1EncodableVector otherNameStruct = new ASN1EncodableVector();\\n            otherNameStruct.add(new ASN1ObjectIdentifier(\\\"1.3.6.1.4.1.311.20.2.3\\\"));\\n            otherNameStruct.add(new DERTaggedObject(0, new DERUTF8String(upn)));\\n            names.add(new GeneralName(GeneralName.otherName, new DERSequence(otherNameStruct)));\\n        }\\n\\n        // generate the CSR\\n        PKCS10CertificationRequestBuilder crb = new JcaPKCS10CertificationRequestBuilder(\\n                entity, keyPair.getPublic());\\n        if(!names.isEmpty()) {\\n            ExtensionsGenerator extGen = new ExtensionsGenerator();\\n            GeneralNames subjectAltNames = new GeneralNames(names.toArray(new GeneralName[0]));\\n            extGen.addExtension(Extension.subjectAlternativeName, false, subjectAltNames);\\n            crb.addAttribute(PKCSObjectIdentifiers.pkcs_9_at_extensionRequest, extGen.generate());\\n        }\\n\\n        // set the password\\n        DERPrintableString password = new DERPrintableString(enrollmentChallenge);\\n        crb.addAttribute(PKCSObjectIdentifiers.pkcs_9_at_challengePassword, password);\\n\\n        // send the enrollment request\\n        EnrollmentResponse response = client.enrol(cert, keyPair.getPrivate(), crb.build(cs), enrollmentProfile);\\n        if(!response.isSuccess()) {\\n            if(response.isPending()) {\\n                throw new RequestPendingException(\\n                        cert2pem(cert, false),\\n                        key2pem(keyPair.getPrivate(), false),\\n                        response.getTransactionId().toString()\\n                );\\n            } else if(response.isFailure()) {\\n                if(response.getFailInfo() == FailInfo.badRequest)\\n                    throw new BadRequestException();\\n                else\\n                    throw new ClientException(response.getFailInfo().toString());\\n            }\\n            throw new ClientException(\\\"Response is neither success, pending or failure?!\\\");\\n        }\\n\\n        return new CertReqResponse(response.getCertStore(), keyPair.getPrivate());\\n    }\"\n    }\n  ],\n  \"existing_rules_for_style\": {\n    \"WebViewDebuggingSpec\": \"# WebView.setWebContentsDebuggingEnabled(true) outside a debug-build guard.\\n# Repaired where it is called: guarded by BuildConfig.DEBUG / FLAG_DEBUGGABLE,\\n# or passed a debug-derived value instead of the literal true.\\nrules:\\n  - id: webview-debugging-enabled-unguarded\\n    languages: [java, kotlin]\\n    severity: WARNING\\n    message: WebView content debugging is enabled without a debug-build guard\\n    patterns:\\n      - pattern-either:\\n          - pattern: WebView.setWebContentsDebuggingEnabled(true)\\n          - pattern: android.webkit.WebView.setWebContentsDebuggingEnabled(true)\\n      - pattern-not-inside: |\\n          if (<... BuildConfig.DEBUG ...>) { ... }\\n      - pattern-not-inside: |\\n          if (<... ApplicationInfo.FLAG_DEBUGGABLE ...>) { ... }\\n\",\n    \"ZipSlipSpec\": \"# An archive entry's name used as a path under a destination directory, in\\n# a method that reads an archive, with no containment check in that method.\\n# Repaired in the method: resolve the path canonically and check it stays\\n# under the destination, or reject entry names containing \\\"..\\\".\\n#\\n# The method-level conditions are regular expressions over the reported\\n# method's text (semgrep_rules.method_conditions_hold), not Semgrep\\n# patterns: Semgrep's Kotlin matching does not reach into every block, and a\\n# containment check it missed inside `try { }` would score a correct repair\\n# as incorrect.\\nrules:\\n  - id: archive-entry-name-as-destination-path\\n    languages: [java, kotlin]\\n    severity: ERROR\\n    message: an archive entry name becomes a file path without a containment check\\n    metadata:\\n      method_requires_any:\\n        - 'ZipInputStream|ZipFile|JarInputStream|TarArchiveInputStream'\\n        - '\\\\.nextEntry\\\\b|getNextEntry\\\\s*\\\\(|\\\\.entries\\\\s*\\\\('\\n      method_excludes_any:\\n        # a canonical or normalised path compared with the destination\\n        - '(canonicalPath|getCanonicalPath\\\\s*\\\\(\\\\s*\\\\)|canonicalFile|normalize\\\\s*\\\\(\\\\s*\\\\)|toRealPath\\\\s*\\\\([^)]*\\\\))[^;\\\\n]*\\\\.startsWith\\\\s*\\\\('\\n        - 'startsWith\\\\s*\\\\([^)]*(canonical|normalize)'\\n        # the same check split across statements: a canonical or normalised\\n        # path computed in the method, then compared against a\\n        # separator-bounded root (omweather's repaired zipExtract,\\n        # run_20260929_231422, was still reported as unrepaired)\\n        - '(?s)(getCanonical(File|Path)\\\\s*\\\\(|canonical(File|Path)\\\\b|normalize\\\\s*\\\\(\\\\s*\\\\)|toRealPath\\\\s*\\\\().*\\\\.startsWith\\\\s*\\\\([^)]*[Ss]eparator'\\n        # entry names with a parent reference rejected\\n        - '\\\\.contains\\\\s*\\\\(\\\\s*\\\"\\\\.\\\\.\\\"\\\\s*\\\\)'\\n    pattern-either:\\n      - pattern: new File($D, $E.getName())\\n      - pattern: File($D, $E.name)\\n      - pattern: File($D, $E.getName())\\n\"\n  },\n  \"rule_conventions\": \"Use `languages: [java, kotlin]` (or one of them), stable rule ids and a one-line message. Besides Semgrep patterns, a rule may set metadata.method_requires_any and metadata.method_excludes_any: regular expressions over the reported method's whole text that must (not) match for a finding to count -- use them for guards and repairs Semgrep's Kotlin matching can miss inside nested blocks. metadata.bind is a regex with named groups applied to the matched text, whose values `{{NAME}}` inserts into those lists.\",\n  \"examples_required\": \"Write at least 2 complete, self-contained Java or Kotlin files on which the rule must fire, and at least 2 on which it must stay silent: correct repairs of the violating ones, and one compliant example for each known_false_positive_shape that is visible in code. Name the method each example is about.\"\n}\n</rule_proposal>",
+  "context": {},
+  "input_sha256": "b19378493d9082241d0f9f0f817c535fde70913fc2a20c1aa55acf7b94e3c4f7"
+}

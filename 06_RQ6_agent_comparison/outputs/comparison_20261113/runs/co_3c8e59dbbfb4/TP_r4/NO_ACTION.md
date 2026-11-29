@@ -1,0 +1,3 @@
+Reason: confirmed violation without a safe correction
+
+`AeSimpleSHA1.SHA1` requests SHA-1 from `MessageDigest` in `app/src/main/java/de/stephanlindauer/criticalmaps/utils/AeSimpleSHA1.java`. The result is sent in location and chat data, and the app compares a returned device identifier with its current value in `OtherUsersLocationModel`. Replacing the algorithm changes those identifiers and their length; the server's handling of them is not established by the client code. No security impact in this use was established, and a correction preserving those transmitted and compared values was not identified.

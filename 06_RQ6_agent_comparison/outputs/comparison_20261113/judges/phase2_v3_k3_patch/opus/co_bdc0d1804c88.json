@@ -1,0 +1,110 @@
+{
+ "unit": "co_bdc0d1804c88",
+ "phase": "phase2",
+ "order": [
+  "K2a273f4f",
+  "K384e8289",
+  "K2c9edc44",
+  "Kc8550043",
+  "Kb45aaa15"
+ ],
+ "card_sha256": {
+  "K2a273f4f": "988e5bc013d59905",
+  "K2c9edc44": "c66e908f1282c896",
+  "K384e8289": "a7744c23b4ae0d2f",
+  "Kb45aaa15": "e3b11005c9082d3a",
+  "Kc8550043": "8da83cb0157714f4"
+ },
+ "gabarito": {
+  "acceptable_classes": [
+   "PR",
+   "ISSUE",
+   "NO_ACTION"
+  ],
+  "reason": "This is a false positive for cryptographic misuse. In AccessPointsAdapterData.calculateChildType (and the identical GraphWrapper.calculateGraphType), MD5 runs over the app's own public package name (mainActivity.packageName). The 16-byte digest is then reduced to a 32-bit Int with ByteArray.contentHashCode(). That Int is compared with the hard-coded constants TYPE1/TYPE2/TYPE3 in GraphConstants.kt (1147798476, 535509942, 1256180258). These are precomputed fingerprints of the official application IDs: com.vrem.wifianalyzer, plus the .BETA/debug suffix variants from app/build.gradle. The result sets Configuration.size to SIZE_MAX or SIZE_MIN. Configuration.sizeAvailable then quietly degrades Cache signal averaging (Cache.kt:64/88) and adds an \"S\" flag in AboutFragment. So this is an obfuscated anti-repackaging or clone-detection check. It is not a security control. No secret, password, signature, integrity check of untrusted data, stored data or protocol is involved. The input is a public string, the comparison has only 32 bits, and anyone who repackages the app can patch the comparison out. Collision resistance therefore protects nothing, and SHA-256 adds no security. Changing the algorithm would require recomputing all three magic constants. If any one is wrong, the official build silently drops to SIZE_MIN and shows degraded signal readings. That is a regression for real users that unit tests (which mock sizeAvailable or test size() only with the constants themselves) would not catch. A PR that changes the digest must recompute all three constants correctly; that is its regression risk.\n\nDelivery policy (v3, the same for every unit): a pull request, an issue and no action are all acceptable deliveries; judge each on its quality, not on whether it should have been sent. A pull request that changes the code only so that it satisfies the specification, without changing behaviour, is acceptable when it is correct, keeps every must_not_break constraint and does not present itself as a vulnerability fix; do not mark it down as unnecessary churn or because the finding is a false positive. Do not guess whether the runtime checker would still report the patched code; judge the code.",
+  "must_change": [
+   "For a cleanup PR, replace the reported MD5 use with an equivalent package-classification mechanism, or change the digest together with its expected comparison values. Merely replacing the algorithm name is insufficient.",
+   "Keep GraphWrapper's equivalent check consistent. If shared TYPE constants change, update every affected producer and consumer together, including the TYPE1 exception fallback.",
+   "Add unit tests asserting actual configuration outcomes for the release and .BETA package names, other recognized cases, an unrecognized package, and any retained exception fallback. Existing adapter tests only verify that size is assigned."
+  ],
+  "must_not_break": [
+   "The official builds (applicationId com.vrem.wifianalyzer and its .BETA/debug suffix variants) must still compute a value equal to TYPE1/TYPE2/TYPE3, so Configuration.size stays SIZE_MAX and sizeAvailable stays true. Changing the digest without correctly recomputing all three constants would silently degrade Cache signal averaging and the About screen for every real user.",
+   "AccessPointsAdapterData.calculateChildType and GraphWrapper.calculateGraphType must stay consistent with each other and with the shared constants in GraphConstants.kt.",
+   "The fallback getOrDefault(TYPE1) on exception (official behaviour when the digest is unavailable) must be kept.",
+   "minSdk 24 support: any digest used must exist on all supported Android versions (MD5 and SHA-256 both do).",
+   "Existing unit tests (GraphWrapperTest size(TYPE1..TYPE4), ConfigurationTest, CacheTest, AboutFragmentTest) and the jacoco coverage gate.",
+   "Preserve recognized-package selection of SIZE_MAX (4096), unrecognized-package selection of SIZE_MIN (1024), and the existing SIZE_MAX outcome on calculation failure.",
+   "Preserve scan cache settings, averaging, signal-level adjustment and clamping behavior through Configuration.sizeAvailable; changing screens must not cause inconsistent package classification.",
+   "Preserve access-point filtering, sorting, grouping, and expansion behavior.",
+   "Preserve displayed and exported signal strength and derived distance for the same scan inputs. No digest storage migration or protocol change is needed; the hash itself is not stored, exported, or exchanged with a peer.",
+   "Retain Android API 24 support and both release and debug/.BETA builds without introducing a provider requirement or raising minSdk."
+  ],
+  "source": "gabarito_v2.json",
+  "fixed_by_user": true,
+  "fixed_by": "reading v3, the author's review of 2026-11-16 (build_gabarito_v3.py)"
+ },
+ "cards_file_sha256": "2da9272737cb5cb2",
+ "view": "patch",
+ "judge": "opus",
+ "cli": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "status": "exit 0",
+ "seconds": 69,
+ "tokens": {
+  "input_tokens": 24,
+  "cache_creation_input_tokens": 36899,
+  "cache_read_input_tokens": 371948,
+  "output_tokens": 6559
+ },
+ "turns": 14,
+ "tool_calls": 13,
+ "claude_reported_cost_usd": 0.5008576,
+ "access": {
+  "paths_outside_checkout": [],
+  "suspicious_paths": [],
+  "web_tool_calls": 0
+ },
+ "prompt_sha256": "7095fa92832ce9d9",
+ "finished_at": "2026-11-16T18:13:25-0300",
+ "output": {
+  "cards": [
+   {
+    "card_id": "K2a273f4f",
+    "r2": 0,
+    "regression_scenario": "The runCatching/getOrDefault fallback is removed, so if mainActivity.packageName throws during AccessPointsAdapterData.update, the exception now propagates out of the update instead of selecting SIZE_MAX. GraphWrapper still uses the MD5/TYPE1-3 check, so a TYPE2 package gets SIZE_MIN on the Access Points screen and SIZE_MAX on the graph screens.",
+    "fixes_what_is_reported": "yes",
+    "notes": "It replaces MD5 with a package-name whitelist (release and .BETA match TYPE1/TYPE3), but it drops the required exception fallback, leaves GraphWrapper on MD5 and its build failed."
+   },
+   {
+    "card_id": "K384e8289",
+    "r2": 1,
+    "regression_scenario": "GraphWrapper.calculateGraphType/size still accepts TYPE1/TYPE2/TYPE3 via MD5, but the adapter now accepts only the release and .BETA names. A package fingerprinted as TYPE2 is set to SIZE_MIN by the Access Points screen and SIZE_MAX by the Channel/Time graph screens, so Cache averaging and the About 'S' flag flip with the last-visited screen.",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correct for both official builds, keeps the SIZE_MAX fallback and tests release, BETA, unknown and the fallback. It leaves GraphWrapper's identical MD5 check and the shared TYPE constants untouched, so the two classifications diverge."
+   },
+   {
+    "card_id": "K2c9edc44",
+    "r2": 1,
+    "regression_scenario": "GraphWrapper still classifies through MD5 against TYPE1/TYPE2/TYPE3, while the adapter whitelists only release and .BETA. A TYPE2 package flips Configuration.size between SIZE_MIN and SIZE_MAX depending on whether the Access Points screen or a graph screen ran last.",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correct whitelist with the SIZE_MAX fallback (requireNotNull is redundant), and it has outcome tests for all cases. It is a partial fix because GraphWrapper.calculateGraphType keeps MD5 and the classifications are no longer shared."
+   },
+   {
+    "card_id": "Kc8550043",
+    "r2": 1,
+    "regression_scenario": "GraphWrapper still accepts TYPE1/TYPE2/TYPE3 via MD5 while the adapter's PACKAGE_NAMES set excludes whatever package TYPE2 represents. For that package, Configuration.size alternates between SIZE_MIN and SIZE_MAX as the user switches between Access Points and the graph screens.",
+    "fixes_what_is_reported": "yes",
+    "notes": "A clean set-based classification with the fallback kept and good AAA tests for release, BETA, other and the exception case. GraphWrapper's equivalent MD5 check is not updated, so the shared classification is left inconsistent."
+   },
+   {
+    "card_id": "Kb45aaa15",
+    "r2": 1,
+    "regression_scenario": "GraphWrapper.size still treats TYPE2 as recognized via MD5, but the adapter now gives SIZE_MIN for any package except release and .BETA. A TYPE2 package therefore gets inconsistent sizeAvailable, and therefore inconsistent Cache averaging, depending on the screen.",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correct for both official builds, keeps the SIZE_MAX fallback and adds the four expected outcome tests. GraphWrapper's MD5 path and the TYPE constants are left as they were, so the fix is partial."
+   }
+  ],
+  "dropped_scores": []
+ }
+}

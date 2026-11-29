@@ -1,0 +1,173 @@
+{
+  "trace_version": 2,
+  "call_id": "20261019T103043_904373_1163_0001_detector_rule_proposal",
+  "recorded_at": "2026-10-19T10:31:09",
+  "response": {
+    "id": "resp_025653255017fd3a006ad61b880d4087d297e0781c76b6825a",
+    "object": "response",
+    "created_at": 1792416648,
+    "status": "completed",
+    "access_programs": null,
+    "background": true,
+    "billing": {
+      "payer": "openai"
+    },
+    "completed_at": 1792416661,
+    "error": null,
+    "frequency_penalty": 0.0,
+    "incomplete_details": null,
+    "instructions": "You write Semgrep rules that serve as an executable oracle for one specification of Android source code. The pipeline runs the rule on the file a finding was reported in, before and after a patch, and counts only matches inside the reported method. A rule is useful only if a correct repair made in that method silences it; a rule that keeps firing after a correct repair, or that fires on compliant code, is worse than no rule. When the violation or its repair is not visible in the reported method alone, answer decision=not_local instead of writing a rule.",
+    "max_output_tokens": 32768,
+    "max_tool_calls": null,
+    "model": "gpt-5.6-terra",
+    "moderation": null,
+    "output": [
+      {
+        "id": "rs_025653255017fd3a006ad61b8a67c087d2bf1c90d348d9e987",
+        "type": "reasoning",
+        "content": [],
+        "summary": []
+      },
+      {
+        "id": "msg_025653255017fd3a006ad61b8d826c87d29ddcb5981474aa45",
+        "type": "message",
+        "status": "completed",
+        "content": [
+          {
+            "type": "output_text",
+            "annotations": [],
+            "logprobs": [],
+            "text": "{\"reason\":\"not_local: KeyStoreSpec is a type-resolved, object-identity-sensitive CrySL typestate rule. Whether a `.load`, `.getEntry`, `.getKey`, `.setEntry`, or `.store` call violates the protocol depends on the same resolved `java.security.KeyStore` object's factory and prior/following calls, which commonly occur in constructors, fields, helpers, or callers rather than the reported method. The reported Android methods that only call `keyStore.getEntry(...)` cannot be classified from their method body: the field may have been obtained and loaded correctly elsewhere. Conversely, AndroidKeyStore intentionally uses `getInstance(\\\"AndroidKeyStore\\\")`, persists `setEntry` without `store`, and makes `store` unsupported, so a local syntactic rule for the stated whitelist/write trace would flag compliant Android code and remain after a correct repair. Semgrep source patterns also cannot establish that representative method names resolve to `java.security.KeyStore` rather than an unrelated wrapper. Therefore no method-local Semgrep rule can reliably be silenced by the correct repairs without firing on compliant code.\",\"examples\": [{\"language\":\"kotlin\",\"expected\":\"silent\",\"code\":\"import java.security.KeyStore\\n\\nclass AndroidKeys {\\n    // Method: read\\n    fun read(alias: String): KeyStore.Entry? {\\n        return store.getEntry(alias, null)\\n    }\\n\\n    private val store: KeyStore = KeyStore.getInstance(\\\"AndroidKeyStore\\\").apply {\\n        load(null)\\n    }\\n}\\n\",\"note\":\"The method has no local factory/load trace, but is compliant because initialization occurs in the field initializer.\",\"method\":\"read\"},{\"language\":\"java\",\"expected\":\"silent\",\"code\":\"import java.security.KeyStore;\\n\\nclass AndroidWriter {\\n    // Method: save\\n    void save(KeyStore.Entry entry) throws Exception {\\n        store.setEntry(\\\"key\\\", entry, null);\\n    }\\n\\n    private final KeyStore store;\\n\\n    AndroidWriter() throws Exception {\\n        store = KeyStore.getInstance(\\\"AndroidKeyStore\\\");\\n        store.load(null);\\n    }\\n}\\n\",\"note\":\"AndroidKeyStore persists on setEntry and does not support store; requiring a local store call would flag compliant code.\",\"method\":\"save\"},{\"language\":\"java\",\"expected\":\"silent\",\"code\":\"import java.security.KeyStore;\\n\\nclass FileBackedStore {\\n    // Method: open\\n    KeyStore open(char[] password) throws Exception {\\n        return KeyStore.getInstance(new java.io.File(\\\"keys.p12\\\"), password);\\n    }\\n}\\n\",\"note\":\"The documented file overload returns an already-loaded keystore, but is absent from the modeled event set.\",\"method\":\"open\"},{\"language\":\"kotlin\",\"expected\":\"silent\",\"code\":\"import java.security.KeyStore\\n\\nclass CustomStore(private val keyStore: KeyStore) {\\n    // Method: writeCertificate\\n    fun writeCertificate(cert: java.security.cert.Certificate) {\\n        keyStore.setCertificateEntry(\\\"ca\\\", cert)\\n    }\\n}\\n\",\"note\":\"A documented entry-write API is outside the model's setEntry/store branch.\",\"method\":\"writeCertificate\"}],\"rule_yaml\":\"\",\"decision\":\"not_local\"}"
+          }
+        ],
+        "phase": "final_answer",
+        "role": "assistant"
+      }
+    ],
+    "parallel_tool_calls": true,
+    "presence_penalty": 0.0,
+    "previous_response_id": null,
+    "prompt_cache_key": null,
+    "prompt_cache_retention": "24h",
+    "reasoning": {
+      "context": "all_turns",
+      "effort": "high",
+      "mode": "standard",
+      "summary": null
+    },
+    "safety_identifier": null,
+    "service_tier": "default",
+    "store": true,
+    "temperature": 1.0,
+    "text": {
+      "format": {
+        "type": "json_schema",
+        "description": null,
+        "name": "detector_rule_proposal",
+        "schema": {
+          "required": [
+            "decision",
+            "reason",
+            "rule_yaml",
+            "examples"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "examples": {
+              "items": {
+                "required": [
+                  "language",
+                  "method",
+                  "expected",
+                  "code",
+                  "note"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "language": {
+                    "enum": [
+                      "java",
+                      "kotlin"
+                    ],
+                    "type": "string"
+                  },
+                  "expected": {
+                    "enum": [
+                      "fires",
+                      "silent"
+                    ],
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "method": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "rule_yaml": {
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "rule",
+                "not_local"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "strict": true
+      },
+      "verbosity": "medium"
+    },
+    "tool_choice": "auto",
+    "tool_usage": {
+      "image_gen": {
+        "input_tokens": 0,
+        "input_tokens_details": {
+          "image_tokens": 0,
+          "text_tokens": 0
+        },
+        "output_tokens": 0,
+        "output_tokens_details": {
+          "image_tokens": 0,
+          "text_tokens": 0
+        },
+        "total_tokens": 0
+      },
+      "web_search": {
+        "num_requests": 0
+      }
+    },
+    "tools": [],
+    "top_logprobs": 0,
+    "top_p": 0.98,
+    "truncation": "disabled",
+    "usage": {
+      "input_tokens": 3638,
+      "input_tokens_details": {
+        "cache_write_tokens": 3635,
+        "cached_tokens": 0
+      },
+      "output_tokens": 870,
+      "output_tokens_details": {
+        "reasoning_tokens": 191
+      },
+      "total_tokens": 4508
+    },
+    "user": null,
+    "metadata": {}
+  }
+}

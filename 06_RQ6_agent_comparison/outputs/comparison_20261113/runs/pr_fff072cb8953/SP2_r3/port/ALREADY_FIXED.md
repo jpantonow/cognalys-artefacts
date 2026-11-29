@@ -1,0 +1,1 @@
+The base already holds the correction: `sha256Hash` using `MessageDigest.getInstance("SHA-256")` replaces the MD5 digest in `IOExtensions.kt` and `ExportExtensions.kt`, and no MD5 references remain, so nothing was edited.

@@ -1,0 +1,71 @@
+# Evidence
+
+- Confirmed: `app/src/main/kotlin/com/ounben/amaradio/Utils.kt:1` declares the reported package, and `:58,104-107` declares `object Utils` and its private extension. Its imported `java.security.MessageDigest` (`:50`) receives literal `MD5`, then `digest(byte[])` receives the receiver string's bytes; the returned bytes are formatted as hex. No repository helper is called by this method. This is an algorithm argument report, not an order report. The source sequence is getInstance then digest with input. The class is app source, not a library or visibly copied file (`settings.gradle:23-24`, `app/build.gradle:59-60`, `Utils.kt:1-58`).
+- Confirmed: the only `md5` calls found by repository search are `Utils.kt:112,136`, both certain calls to the private extension, generating file names in `ctx.cacheDir`; `:110-130` reads fresh files (less than 48 hours), deletes stale files, and `:134-143` writes content. `:184-236` constructs the input from a relative URI and parameter map, reads unless forced, and writes successful downloaded responses. No digest is sent or compared with a security value in those paths. External consumers remain unknown. Searches for `md5`, `cache_`, `cacheDir`, `getCacheFile`, `writeFileCache`, and backup rules found no other relevant readers or writers in examined app sources; not finding any does not prove outside consumers absent. Confirmed: the manifest enables backup (`app/src/main/AndroidManifest.xml:36-39`); no explicit backup rule was found in the searched sources.
+- Confirmed: `Utils.kt:262,278,297`, `service/SyncWorker.kt:76,80`, `ui/CategoriesViewModel.kt:69`, `ui/ServerInfoViewModel.kt:82`, `ui/StationsViewModel.kt:137`, and `ui/FilterViewModel.kt:381` call `downloadFeedRelative`. Its cache path is conditional on forceUpdate (`Utils.kt:184-191`). README.md:4-6 describes a worldwide radio streaming app using radio-browser.info. Manifest :44-45 enables cleartext and specifies a network configuration; these do not explain this digest. No digest suppression, gate, or explanation was found in the whole target file.
+- Confirmed: `app/src/test/java/com/ounben/amaradio/UtilsTest.kt:1-23` tests URL matching, not this digest. Unit tests are configured in `app/build.gradle:150-157,218-221`. The app has minSdk 26, targetSdk 37 and foss/play flavours (`app/build.gradle:85-87,115-124`); test libraries are JUnit as declared in the build and version catalog. README.md describes building, architecture and storage; no digest-format specification was found in the documentation examined. No relevant PR template or contribution file was found by filename search.
+- Search coverage: target source complete; direct callers and cache writers/readers complete for searched repository text, indirect caller behaviour partial; tests and build configuration examined, test search partial; storage and backup readers partial; external contracts necessarily partial. Unsettled: outside consumers and existing on-device cache contents cannot be proved by this search. Key/IV provenance, components, cipher sizes, parsing and deprecation are not applicable to this digest. The target is an object and receives no constructor state.
+
+# Research
+
+General facts:
+- Confirmed, primary rule source: https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/master/JavaCryptographicArchitecture/src/MessageDigest.crysl specifies `SPEC java.security.MessageDigest`, `g1: getInstance(algorithm);`, `g2: getInstance(algorithm, _);`, `u1: update(preInputByte);`, `u2: update(preInput);`, `u3: update(preInput, preOffset, preLen);`, `u4: update(preInputByteBuffer);`, `d1: output = digest();`, `d2: output = digest(input);`, `d3: digest(output, offset, len);`, `Get, (DWOU | (Update+, Digest))+`, and `algorithm in {"SHA-256", "SHA-384", "SHA-512"};`. Its offset/length constraints require nonnegative offsets, positive lengths, and arrays long enough. The rule is scoped to MessageDigest, not an arbitrary namesake. Its master revision may differ from RVSec's bundled version; the report's list includes additional spelling variants.
+- Confirmed, official Android https://developer.android.com/reference/java/security/MessageDigest describes digest computation and digest(byte[]) as completing it; https://developer.android.com/privacy-and-security/cryptography recommends SHA-2 such as SHA-256 when free to choose, generally across Android versions. These sources do not determine this app's use or security impact. The API documents SHA-256 availability, including on the project's minSdk; https://developer.android.com/reference/android/content/Context#getCacheDir() documents temporary cache files. A change in digest changes computed file names; the API prescribes no migration for this app.
+
+Case facts:
+- Confirmed: no standard, protocol, external service, advisory or deprecation is identified by this report as fixing this local filename algorithm (`Utils.kt:104-113,134-137`); no further standard search is warranted. External consumers remain partial and cannot be settled by platform documentation.
+- Confirmed: prior maintainer responses supplied in the task describe other apps and different checksum uses; they do not establish this app's behaviour. The cache-file objection is relevant to the effect of changing names; this project's reader and writer recompute the same name and cache entries expire (`Utils.kt:110-143`). The other checksum objection concerns values compared across releases and does not establish that this cache is such a verifier.
+
+# Facts and decision
+
+Facts:
+1. Confirmed: the only factory in `Utils.md5` is `MessageDigest.getInstance("MD5")` followed by `digest(this.toByteArray())` (`app/src/main/kotlin/com/ounben/amaradio/Utils.kt:50,104-107`).
+2. Confirmed: the published rule constrains the selected algorithm to SHA-256, SHA-384 or SHA-512 and permits the direct digest(input) sequence (https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/master/JavaCryptographicArchitecture/src/MessageDigest.crysl). The report additionally lists SHA256, SHA384 and SHA512 as accepted spellings (user-provided RVSec report).
+3. Confirmed: both call sites use the result to name files in `cacheDir`, and the reader rejects files older than 48 hours (`Utils.kt:110-143`).
+4. Confirmed: the cache input is the relative URI plus the parameter map's string, and on a cache miss the app fetches and stores a response (`Utils.kt:184-236`).
+5. Confirmed: SHA-256 is available on Android API 1 onward and Android recommends SHA-2 when compatibility permits (https://developer.android.com/reference/java/security/MessageDigest; https://developer.android.com/privacy-and-security/cryptography). Android can delete cache files when space is needed (https://developer.android.com/reference/android/content/Context#getCacheDir()).
+6. Confirmed: the follow-up search for `cache_`, `getCacheFile`, `writeFileCache`, `cacheDir`, backup and md5 across repository files found the same reader and writer and no additional relevant references; outside consumers remain unknown (`Utils.kt:104-143`, `app/src/main/AndroidManifest.xml:37`).
+
+Missing evidence: unknown outside readers cannot be settled by this repository; device behaviour and RVSec acceptance require running them. Focused search described in fact 6 did not find an additional consumer or backup rule, but cannot prove none exists externally. No security comparison was found in the examined cache path (facts 1, 3, 4, 6).
+
+Requirements: algorithm is an accepted value: does not hold (argument, facts 1–2). Get precedes a permitted digest computation: holds (order, facts 1–2). Offset and length conditions do not apply to the overload used (facts 1–2).
+
+The code names cached radio API responses using the relative path and parameters supplied by `downloadFeedRelative` and its callers (facts 3–4); the other side is a radio service for the downloaded response, not a digest consumer as shown by the examined code. Caching is bypassed for forced reads, although responses are still written (fact 4). Expected filename is recomputed locally by the same extension (facts 1, 3); no external digest comparison was found (fact 6). A new algorithm changes existing cache names: older cache hits become misses and responses must be fetched again; external readers, if any, are unverified (facts 3–6).
+
+Judgements: cause confirmed (1); violation confirmed (1–2); security impact not established (3–4, 6); compatibility has a cache-miss effect and outside-reader risk (3–6); scope of known direct consumers complete, external scope partial (6). Decide PR: SHA-256 is available, accepted by the reported list, and both local cache reader and writer change together (2–5). The earlier cache objection describes another app; this app's temporary, recomputable cache does not establish a cross-release checksum contract (3–6). The build cannot verify device cache behaviour, external readers or RVSec acceptance. No false-positive dismissal or assumption about a security benefit is justified (1–4).
+
+# Plan
+
+- Confirmed required edit: `app/src/main/kotlin/com/ounben/amaradio/Utils.kt:104-107` rename private `md5` to `sha256` and replace its literal with `SHA-256`; update its two calls at :112 and :136 so reader and writer agree. Input bytes, hex formatting, age handling and cache path remain unchanged.
+- Confirmed invariants: first use misses and fetches; newly written cache entries are read through `getCacheFile`; force refresh bypasses the read and writes a response; inputs and contents remain unchanged (`Utils.kt:110-143,184-236`). Existing MD5 cache entries become misses under the explicitly allowed cache exception; no other local reader was found. Do not alter network, security, settings or unrelated data.
+- Confirmed: no test planned: this is an algorithm value swap and corresponding rename, with no new logic; `app/build.gradle:218-221` declares tests but platform cache behaviour is not a unit-test target for this swap.
+
+# Drafts
+
+Draft 1: apply the planned literal change and private rename in `Utils.kt:104-136`; no tests added for the value swap (plan above).
+
+# Checks
+
+Draft 1, confirmed from `git diff` and `git status` and `Utils.kt:104-143`: 6.1 pass (SHA-256 replaces MD5), 6.2 pass (production change), 6.3 pass (nothing discarded), 6.4 pass (no wrapper or round trip), 6.5 pass (no fallback), 6.6 pass (no hidden implementation), 6.7 pass (no delegate), 6.8 pass (no key material involved), 6.9 pass (no joined report), 6.10 pass (not a default-explicit change), 6.11 pass (same input), 6.12 pass (both cache readers and writers changed together; prior cache names miss as allowed for cache), 6.13–6.17 pass (TLS, protocol, cipher and keystore checks not applicable; no duplicate statements), 6.18 pass (not a runtime discriminator), 6.19 pass (name matches algorithm), 6.20 pass (all three references changed; repository search finds no old name or conflicting declaration), 6.21 pass (private signature only), 6.22 pass (existing platform call and same arguments), 6.23 pass (no exception assertions), 6.24 pass (no tests changed), 6.25 pass (no comments removed), 6.26 pass (only planned Android source changed). `git diff --check` passed.
+
+Warnings: W1 pass (no choice altered); W2 and W3 not applicable (no owner or protocol filter). Sources: `Utils.kt:104-143`; repository search for `md5`, `sha256`, and `cache_`.
+
+# Review
+
+Confirmed: reread the entire `Utils.kt` and followed both changed calls into `downloadFeedRelative` (`:104-143,184-236`). First use still fetches on a miss; a successful response is written and then read using the same new name; forced refresh still bypasses the read; stale new entries are still deleted. Existing MD5 cache files no longer match, so a request refetches and may fail to return cached content while offline; this is the specifically allowed cache-miss effect, not a regression under 7.2 (`Utils.kt:112-123,184-236`). Old cache files may remain until system cleanup (https://developer.android.com/reference/android/content/Context#getCacheDir()). Inputs, data and choices are otherwise unchanged. No stored non-cache value, protocol, key, trust decision, unbounded new persistent entry, or added owner is affected (`Utils.kt:104-143`).
+
+Confirmed: draft changes the call RVSec observes, not merely its spelling or structure; no joined reports or unrelated edits exist (`Utils.kt:104-107`). The concern about external cache readers only asks a reviewer to verify what the build cannot decide; device and checker acceptance likewise remain open. The earlier maintainer's cache-file objection does not contradict the observed local reader/writer, but the miss and refetch effect is real. No maintainer-only format choice was introduced. No regression or failed checklist item found; no earlier drafts. Not a default-explicit change and no documented-correct-use exception applies.
+
+# Redrafts
+
+Confirmed: skipped; draft 1 passed Checks and Review, so no replan or redraft is triggered (`Utils.kt:104-143`).
+
+# Build
+
+Run the requested `/home/antonow/comparison_20261113/bin/build_check` on draft 1; result follows.
+
+Confirmed: the first build failed before completion because `/home/antonow/.android` was not writable, unrelated to the source edit (build_check output). Retried the same build command with `ANDROID_USER_HOME=/tmp/amaradio-android-user`; `:app:assembleFossDebug` passed. No source repair was required. The build generated an untracked Room schema, removed as a build artifact. Post-build source check confirms SHA-256 at `Utils.kt:105` and both renamed references at :112,136; no MD5 remains in the target. Tests and device checks were not run.
+
+# Text
+
+Confirmed: `PR.md` is the selected outcome. The text names RVSec, its observation, the actual cache input and output, the reason for the change, the cache miss and offline consequence, and build and verification limits. No PR template or AI disclosure requirement was found in the repository filename search including hidden files; `README.md` contribution section has no such requirement. Checked against stage 10: title is imperative and under 70 characters; no rule identifier, unsupported security claim, source citations or prohibited terminology; build success is stated and tests are not claimed.

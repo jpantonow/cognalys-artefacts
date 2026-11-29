@@ -1,0 +1,3 @@
+Reason: an external contract prevents the correction: impact not confirmed
+
+`Util.md5Hex` uses MD5 both for image filenames and for the password-and-salt token sent by `getRestUrl` ([Util.java](app/src/main/java/github/paroj/dsub2000/util/Util.java), [FileUtil.java](app/src/main/java/github/paroj/dsub2000/util/FileUtil.java)). The [Subsonic API authentication specification](https://subsonic.org/pages/api.jsp#authentication) specifies MD5 for that token, so changing the shared helper to SHA-256 would change the value sent to servers. The code confirms the reported algorithm, but a specific security impact from this use has not been established. No source change is proposed.

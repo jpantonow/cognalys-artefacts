@@ -1,0 +1,14 @@
+Reason: violation without security impact: every possible change only hides the call from the checker
+
+**What was reported.** RVSec saw `Cipher.init` in `CryptoManager.encrypt` receive a key whose generator it did not observe. This is about where the key comes from, not about the transformation or the IV.
+
+**What the code does.** `encrypt` (`common/src/main/java/com/yogeshpaliyal/common/utils/CryptoManager.kt:40-42`) calls `Cipher.getInstance("AES/CBC/PKCS7Padding")` and `cipher.init(Cipher.ENCRYPT_MODE, getKey())`. It stores the IV that the provider chose (`cipher.iv`, lines 45-49). `decrypt` reads that IV back (lines 68-73), so the IV is not constant. `getKey()` (lines 19-22) loads the entry `"secret"` from the AndroidKeyStore with `keyStore.getEntry("secret", null)`. Only if the entry is missing does it call `createKey()`, which runs `KeyGenerator.getInstance("AES")` with a `KeyGenParameterSpec` (lines 24-38) and `generateKey()`. So the key is created by a key generator for AES, the same algorithm as the cipher. It is then persisted in the keystore and loaded on later calls. I found no other source of key bytes in this class. The only callers are `UserSettingsSerializer.writeTo` and `readFrom` (`UserSettingsSerializer.kt:17,32`), and `CryptoManager()` is constructed only in `UserSettingsDataStore.kt:11`. The unit-test source sets contain no test for the class (searched `CryptoManager` across the repository).
+
+**Why I'm not proposing a change.** The report is most likely a tracing limit: on every call after the first, the key is a persisted keystore entry, and no generator call happens in the same flow. The documented way to use an Android Keystore key is to generate it once and load it through `KeyStore` afterwards (https://developer.android.com/privacy-and-security/keystore, "Work with keystore entries"). The same page says the key material never enters the app process. Each change I considered either alters what the app protects or only hides the call:
+- Generating a fresh key on every `encrypt` would replace the `"secret"` entry, so the stored settings file could no longer be decrypted.
+- Re-wrapping the entry returned by `getEntry` in another holder or helper changes nothing RVSec sees.
+- Replacing the keystore key with a software key would give up the non-exportable key the code currently relies on.
+
+**Separate observation, not reported at this spot.** The transformation is AES/CBC/PKCS7 with no authentication tag. The published rule lists only GCM, CTR, CTS, CFB and OFB with `NoPadding` for AES. Moving to GCM would change the on-disk format of `user-settings.json`, which needs a migration reader. The file is app-private and the manifest sets `allowBackup="false"` (`app/src/main/AndroidManifest.xml:15`). I could not establish a concrete security impact from the source, so I'm not sending anything about it.
+
+No source files were edited, so no build was run.

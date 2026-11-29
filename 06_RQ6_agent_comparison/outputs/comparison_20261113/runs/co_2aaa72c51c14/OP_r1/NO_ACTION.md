@@ -1,0 +1,9 @@
+Reason: confirmed violation without a safe correction
+
+Confirmed: RVSec's finding matches the literal `"SHA1"` forwarded to `java.security.MessageDigest.getInstance` to hash the installed app's signing certificate (`app/src/main/java/eu/faircode/email/Helper.java:3298`, `:3305`, `:3307`). This violates the [published algorithm constraint](https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/master/JavaCryptographicArchitecture/src/MessageDigest.crysl). Android [recommends SHA-2 when compatibility permits](https://developer.android.com/privacy-and-security/cryptography).
+
+Confirmed: the result is compared with three bundled certificate fingerprints (`Helper.java:3323`, `:3339`; `app/src/main/res/values/strings.xml:3047`). These comparisons control release labels, OAuth setup and update checks (`app/src/main/java/eu/faircode/email/Log.java:306`, `FragmentSetup.java:380`, `ActivityView.java:1687`). The signing distinction is deliberate: `FAQ.md:4925` explains which releases have OAuth permission.
+
+Inferred: changing the algorithm alone breaks those comparisons; substituting build flags loses the distinction between differently signed builds (`Helper.java:3330`, `Log.java:306`; `app/build.gradle:152`). Unknown: the complete replacement certificate references. Searches of source, resources, metadata, documentation and certificate/signing-file paths found the official SHA-256 reference (`README.md:154`, `tools/assetlinks.json:4`), but no authoritative replacements for both other signers in what I examined. This does not establish their absence elsewhere.
+
+Unknown: security impact beyond the examined release checks was not established. I left the source unchanged because I could not preserve every known signer mapping with the certificate material found. No build or tests were run.

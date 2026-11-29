@@ -1,0 +1,1 @@
+The encryption cipher generates an IV when initialized, and the app prefixes it to the ciphertext. Decryption reads that stored IV back because AES-GCM requires the same IV used for encryption. The IV does not need to be generated again during decryption, so this observation does not warrant a change or a maintainer report.

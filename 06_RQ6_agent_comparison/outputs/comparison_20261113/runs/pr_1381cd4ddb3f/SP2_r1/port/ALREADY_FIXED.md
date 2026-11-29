@@ -1,0 +1,1 @@
+The base already contains the correction: `SecretService.getAndroidSecretKey` reads the key with `androidKeyStore.getKey(androidKey.alias, null) as? SecretKey` and falls back to `initAndroidSecretKey` (upstream commit 0402067). Nothing was edited.

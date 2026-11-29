@@ -1,0 +1,52 @@
+{
+  "trace_version": 2,
+  "call_id": "20261019T033141_484276_1361_0063_evidence_extraction",
+  "recorded_at": "2026-10-19T03:32:05",
+  "response": {
+    "id": "msg_011CgB8KCv3rSUnWh7h31Fcn",
+    "container": null,
+    "content": [
+      {
+        "text": "{\"claims\":[{\"claim_id\":\"C1\",\"statement\":\"General.sha1(plaintext: ByteArray) calls MessageDigest.getInstance(\\\"SHA-1\\\") with a literal algorithm string, then returns toHex(digest.digest(plaintext)). The receiver resolves to java.security.MessageDigest through an explicit import.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"C2\",\"statement\":\"The SHA-1 literal is outside the CrySL allow-list {SHA-256, SHA-384, SHA-512}, so the algorithm-constraint violation reported at General.kt:536 is real. The call is a unique_external binding to java.security.MessageDigest.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\",\"SPEC-001\"]},{\"claim_id\":\"C3\",\"statement\":\"The only caller of General.sha1 is RedditSubredditManager.getDbFilename, which returns General.sha1(user.username.getBytes()) + \\\"_\\\" + type + \\\"_subreddits.db\\\". That string is passed to RawObjectDB as the database filename.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-002\",\"CALL-001\",\"FLOW-001\"]},{\"claim_id\":\"C4\",\"statement\":\"The SHA-1 value is persisted as part of a stored database file name. Static flow analysis classifies the consumer as persistence, with persisted=true, transmitted=false and fixed=false.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"FLOW-001\",\"SRC-002\"]},{\"claim_id\":\"C5\",\"statement\":\"The digest does not satisfy the case policy's internal-discriminator authorization conditions. It is a persisted identifier that names stored data, and the policy forbids changing a digest whose value names stored data. Changing the algorithm would change the database filename and the 40-hex vs 64-hex length, so existing databases from earlier releases would no longer match.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"FLOW-001\",\"SRC-002\",\"SRC-001\"]},{\"claim_id\":\"C6\",\"statement\":\"The digest input is the account username, used to derive a per-account database filename. No evidence shows it protects a secret, authenticates, or verifies integrity, so a security use is not established.\",\"epistemic_status\":\"inferred\",\"evidence_ids\":[\"SRC-002\",\"FLOW-001\"]},{\"claim_id\":\"C7\",\"statement\":\"The same file also contains sha256(String) and an appIds helper that already use SHA-256. They are separate methods and do not make sha1 compute a different digest.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"C8\",\"statement\":\"The rename-safety assessment allows renaming sha1, with one reference in RedditSubredditManager.java. This does not address the persisted filename compatibility.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"RENAME-001\"]},{\"claim_id\":\"C9\",\"statement\":\"No migration path from existing SHA-1-named database files to new names is present in the supplied scope. Whether users hold existing files from earlier releases is not shown, though the persistence use makes it plausible.\",\"epistemic_status\":\"unknown\",\"evidence_ids\":[\"SRC-002\",\"FLOW-001\"]}],\"observed_events\":[\"Get: MessageDigest.getInstance(\\\"SHA-1\\\") at General.kt line 536 in sha1\",\"DigestWithInput: digest.digest(plaintext) in sha1, with no update call\",\"Get: MessageDigest.getInstance(\\\"SHA-256\\\") in sha256 and appIds (separate methods)\",\"Caller: RedditSubredditManager.getDbFilename calls General.sha1(user.username.getBytes()) and appends _<type>_subreddits.db\",\"getDbFilename result is passed to new RawObjectDB(context, filename, RedditSubreddit.class)\"],\"predicate_assessment\":[{\"predicate\":\"The algorithm passed to MessageDigest.getInstance in General.sha1 is one of SHA-256, SHA-384 or SHA-512.\",\"status\":\"violated\",\"unknown_reason\":\"not_applicable\",\"rule_section\":\"constraint\",\"evidence_ids\":[\"SRC-001\",\"SPEC-001\"],\"explanation\":\"The literal argument is \\\"SHA-1\\\", which is not in the allow-list; the call binds uniquely to java.security.MessageDigest.\"},{\"predicate\":\"The MessageDigest call sequence in sha1 follows Get then digest(byte[]).\",\"status\":\"confirmed\",\"unknown_reason\":\"not_applicable\",\"rule_section\":\"order\",\"evidence_ids\":[\"SRC-001\",\"SEQ-001\"],\"explanation\":\"getInstance is followed by digest(plaintext), which is the permitted DigestWithInput branch.\"},{\"predicate\":\"The digest value returned by sha1 stays within the process and is not persisted, transmitted or used to key stored data.\",\"status\":\"violated\",\"unknown_reason\":\"not_applicable\",\"rule_section\":\"other\",\"evidence_ids\":[\"FLOW-001\",\"SRC-002\"],\"explanation\":\"The value becomes part of a database file name, which is persistence and is not confined to the process.\"},{\"predicate\":\"The expected value of the sha1 digest is produced internally by the same code path and not by an earlier release or another program.\",\"status\":\"unknown\",\"unknown_reason\":\"scope_incomplete\",\"rule_section\":\"other\",\"evidence_ids\":[\"FLOW-001\",\"SRC-002\"],\"explanation\":\"The filename is deterministic for a username, so files created by earlier releases would carry the same SHA-1-derived name. Whether such files exist cannot be decided from the supplied scope.\"}],\"confirmed_dataflows\":[\"RedditAccount.username.getBytes() -> General.sha1(plaintext) -> MessageDigest.getInstance(\\\"SHA-1\\\").digest(plaintext) -> toHex -> string returned to getDbFilename\",\"getDbFilename result -> RawObjectDB constructor as database file name (persistence)\"],\"relations\":[{\"kind\":\"caller_of_target\",\"status\":\"confirmed\",\"evidence_ids\":[\"CALL-001\",\"SRC-002\"],\"description\":\"RedditSubredditManager.getDbFilename is the only resolved caller of General.sha1.\"},{\"kind\":\"persistence_consumer\",\"status\":\"confirmed\",\"evidence_ids\":[\"FLOW-001\",\"SRC-002\"],\"description\":\"The sha1 output forms part of a persisted database file name.\"},{\"kind\":\"transmission_or_network_consumer\",\"status\":\"not_found_in_examined_scope\",\"evidence_ids\":[\"FLOW-001\"],\"description\":\"The flow analysis reports transmitted=false; no network or protocol sink was identified.\"},{\"kind\":\"cross_release_value_contract\",\"status\":\"unknown_due_to_incomplete_scope\",\"evidence_ids\":[\"FLOW-001\"],\"description\":\"Existing database files from earlier releases would depend on the SHA-1-derived name; their existence is not shown in the supplied evidence.\"},{\"kind\":\"security_sink\",\"status\":\"not_found_in_examined_scope\",\"evidence_ids\":[\"SRC-002\",\"FLOW-001\"],\"description\":\"No authentication, password, signature or integrity use of the digest was identified.\"}],\"unresolved_questions\":[\"Do users have existing subreddit database files from earlier releases named with the SHA-1-derived value, and is there any migration or rename logic?\",\"Does the RawObjectDB layer or other code depend on the filename format beyond the supplied files?\",\"Which CrySL rule revision did the detector use, given the finding lists hyphenless variants?\"],\"needs_more_evidence\":false,\"requested_evidence\":[],\"family_assessment\":{\"usage_kind\":\"identifier\",\"expected_value_source\":\"unknown\",\"security_relevance\":\"not_established\",\"client_only_change_safe\":\"no\",\"evidence_ids\":[\"FLOW-001\",\"SRC-002\",\"SRC-001\"]}}",
+        "type": "text"
+      }
+    ],
+    "diagnostics": null,
+    "model": "claude-sonnet-5-5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 2905,
+      "inference_geo": "global",
+      "input_tokens": 104453,
+      "iterations": [
+        {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 2905,
+          "input_tokens": 104453,
+          "model": null,
+          "output_tokens": 2660,
+          "type": "message"
+        }
+      ],
+      "output_tokens": 2660,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "speed": "standard"
+    }
+  }
+}

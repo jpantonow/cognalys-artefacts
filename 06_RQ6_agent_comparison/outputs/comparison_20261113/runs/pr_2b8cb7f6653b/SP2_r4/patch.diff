@@ -1,0 +1,104 @@
+diff --git a/app/src/main/java/com/vauth/salty/utils/HashUtils.kt b/app/src/main/java/com/vauth/salty/utils/HashUtils.kt
+index 55c4cbb..0f1f6ba 100644
+--- a/app/src/main/java/com/vauth/salty/utils/HashUtils.kt
++++ b/app/src/main/java/com/vauth/salty/utils/HashUtils.kt
+@@ -3,6 +3,7 @@ package com.vauth.salty.utils
+ import android.util.Base64
+ import com.vauth.salty.BuildConfig
+ import java.nio.charset.StandardCharsets
++import java.security.GeneralSecurityException
+ import java.security.MessageDigest
+ import java.security.SecureRandom
+ import javax.crypto.Cipher
+@@ -18,20 +19,25 @@ object HashUtils {
+     private const val ITERATION_COUNT = 600000 
+     private const val KEY_LENGTH = 256
+     private const val GCM_IV_LENGTH = 12
++    private const val KDF_SALT_LENGTH = 16
+     private const val GCM_TAG_LENGTH_BITS = 128
+ 
+     fun encode(message: String, salt: String): String {
+         try {
+-            val key = deriveKey(salt)
+-            
++            val secureRandom = SecureRandom()
++            val kdfSalt = ByteArray(KDF_SALT_LENGTH)
++            secureRandom.nextBytes(kdfSalt)
++            val key = deriveKey(salt, kdfSalt)
++
+             val iv = ByteArray(GCM_IV_LENGTH)
+-            SecureRandom().nextBytes(iv)
+-            
++            secureRandom.nextBytes(iv)
++
+             val cipher = Cipher.getInstance(ALGORITHM)
+             cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
+-            
++            cipher.updateAAD(BuildConfig.APP_SALT.toByteArray(StandardCharsets.UTF_8))
++
+             val encryptedBytes = cipher.doFinal(message.toByteArray(StandardCharsets.UTF_8))
+-            val combined = iv + encryptedBytes
++            val combined = kdfSalt + iv + encryptedBytes
+             return Base64.encodeToString(combined, Base64.NO_WRAP)
+         } catch (e: Exception) {
+             throw EncodingException("Failed to encode message: ${e.message}", e)
+@@ -46,14 +52,28 @@ object HashUtils {
+                 throw DecodingException("Encoded message is too short")
+             }
+ 
++            // Current format: key salt + IV + ciphertext
++            if (combined.size > KDF_SALT_LENGTH + GCM_IV_LENGTH) {
++                try {
++                    val kdfSalt = combined.copyOfRange(0, KDF_SALT_LENGTH)
++                    val iv = combined.copyOfRange(KDF_SALT_LENGTH, KDF_SALT_LENGTH + GCM_IV_LENGTH)
++                    val encryptedBytes = combined.copyOfRange(KDF_SALT_LENGTH + GCM_IV_LENGTH, combined.size)
++                    val key = deriveKey(salt, kdfSalt)
++                    val appSalt = BuildConfig.APP_SALT.toByteArray(StandardCharsets.UTF_8)
++                    return String(decrypt(key, iv, encryptedBytes, appSalt), StandardCharsets.UTF_8)
++                } catch (e: GeneralSecurityException) {
++                    // Not the current format: try the earlier format below
++                }
++            }
++
++            // Earlier format: IV + ciphertext, key salt made from the app salt and the key
+             val iv = combined.copyOfRange(0, GCM_IV_LENGTH)
+             val encryptedBytes = combined.copyOfRange(GCM_IV_LENGTH, combined.size)
+-            val key = deriveKey(salt)
+-            
+-            val cipher = Cipher.getInstance(ALGORITHM)
+-            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
+-            val decryptedBytes = cipher.doFinal(encryptedBytes)
+-            
++            val legacySalt = BuildConfig.APP_SALT.toByteArray(StandardCharsets.UTF_8) +
++                salt.toByteArray(StandardCharsets.UTF_8)
++            val key = deriveKey(salt, legacySalt)
++            val decryptedBytes = decrypt(key, iv, encryptedBytes, null)
++
+             return String(decryptedBytes, StandardCharsets.UTF_8)
+             
+         } catch (e: Exception) {
+@@ -67,13 +87,19 @@ object HashUtils {
+         return hashBytes.joinToString("") { "%02x".format(it) }
+     }
+     
+-    private fun deriveKey(userSalt: String): SecretKeySpec {
+-        val appSalt = BuildConfig.APP_SALT.toByteArray(StandardCharsets.UTF_8)
+-        val combinedSalt = appSalt + userSalt.toByteArray(StandardCharsets.UTF_8)
+-        
++    private fun decrypt(key: SecretKeySpec, iv: ByteArray, encryptedBytes: ByteArray, aad: ByteArray?): ByteArray {
++        val cipher = Cipher.getInstance(ALGORITHM)
++        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
++        if (aad != null) {
++            cipher.updateAAD(aad)
++        }
++        return cipher.doFinal(encryptedBytes)
++    }
++
++    private fun deriveKey(userSalt: String, kdfSalt: ByteArray): SecretKeySpec {
+         val spec = PBEKeySpec(
+             userSalt.toCharArray(),
+-            combinedSalt,
++            kdfSalt,
+             ITERATION_COUNT,
+             KEY_LENGTH
+         )

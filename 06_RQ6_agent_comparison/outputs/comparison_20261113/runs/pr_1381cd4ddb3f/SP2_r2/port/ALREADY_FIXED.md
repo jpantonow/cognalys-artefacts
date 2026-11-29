@@ -1,0 +1,1 @@
+The base already holds the correction: commit 0402067 changed `SecretService.getAndroidSecretKey` to read the key with `androidKeyStore.getKey(alias, null)` and fall back to `initAndroidSecretKey`, which is the same change as my patch. I left the code unedited.

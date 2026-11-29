@@ -1,0 +1,265 @@
+{
+  "execution_timestamp": "2026-11-14T22:18:23.003770+00:00",
+  "workflow_status": "SUCCESS",
+  "execution_time_seconds": 0.792245,
+  "config": {
+    "error_solutions_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3/pr_2b8cb7f6653b/r1/error_solutions",
+    "cloned_projects_dir": "/home/antonow/cognalys_work/c_arm_k3/pr_2b8cb7f6653b_r1/clones",
+    "output_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3/pr_2b8cb7f6653b/r1/application_results",
+    "worktrees_dir": "/home/antonow/cognalys_work/c_arm_k3/pr_2b8cb7f6653b_r1/worktrees",
+    "save_backups": true,
+    "backup_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3/pr_2b8cb7f6653b/r1/application_results/method_backups",
+    "dry_run": false,
+    "max_solutions": 0,
+    "git_user_name": "jpantonow",
+    "git_user_email": "jpantonow@gmail.com"
+  },
+  "total_solutions": 1,
+  "results": {
+    "successfully_applied": 1,
+    "failed": 0,
+    "dry_run": 0,
+    "review_only_not_applied": 0,
+    "not_applicable_to_base_branch": 0
+  },
+  "per_solution_details": [
+    {
+      "apk_name": "com.vauth.salty.debug_2.apk",
+      "method_name": "encode",
+      "csv_class": "com.vauth.salty.utils.HashUtils",
+      "source_file": "app/src/main/java/com/vauth/salty/utils/HashUtils.kt",
+      "spec": "CipherSpec",
+      "error_message": "the key given to Cipher.init was already reported by the specification that produced it",
+      "tool": "rvsec",
+      "detector_context": {
+        "code": "CIPHER-NOBS-01",
+        "site_kind": "NOBS: a required origin was not observed (not a positive contradiction)",
+        "label": "upstream-refused",
+        "label_meaning": "NOT OBSERVED: the runtime monitor tracks the producers a rule requires by object identity within one process, and saw none for this object. The producer of this object was itself already reported; this is an echo of that report.",
+        "expected": "a key produced by one of the generators the rule names",
+        "source_location": "HashUtils.kt:31",
+        "codes": "CIPHER-NOBS-01 [upstream-refused] (2)",
+        "tools": "ape:sata, monkey:fast",
+        "runtime_observation": "Reported in 2 run(s) of the app; each run starts from a clean, read-only emulator.",
+        "runtime_coverage_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_salty_20261022/findings_all.coverage.json"
+      },
+      "repository_guidance": [],
+      "branch_policy": {},
+      "compatibility_policy": {},
+      "migration_assessment": {
+        "usage_kind": "unknown",
+        "evidence": [
+          "The reported operation uses AES/GCM/NoPadding with an AES key derived using PBKDF2WithHmacSHA256.",
+          "The app presents the encoded result for copying and tells users to share the key with the recipient separately.",
+          "APP_SALT is compiled into BuildConfig from a build environment value or a default; the complete PBE salt also includes user input."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Generate a fresh cryptographic salt for each encryption and include it in a versioned ciphertext. Retain legacy decryption, including handling possible collisions between a version marker and an old ciphertext's IV. Older installations will not be able to read the new format.",
+        "policy_authorized": false
+      },
+      "publication_considerations": [],
+      "publication_blocker_record": {
+        "decision": "FIX_SUPPORTED",
+        "blockers": [
+          {
+            "category": "other",
+            "kind": "build_and_tests",
+            "description": "The patched module must build and its unit tests must pass, including tests for new-format round trips and legacy ciphertext decryption.",
+            "discharged_by_pipeline_validation": true
+          }
+        ],
+        "discharged_blockers": [],
+        "evidence_gap_promoted": [],
+        "plan_publication_blockers": [
+          "Reviewer checklist: decrypt representative legacy ciphertext with its original key and verify the plaintext.",
+          "Reviewer checklist: round-trip the new format and verify separate encryptions carry fresh salts.",
+          "Reviewer checklist: verify tampered ciphertext and an incorrect key fail without returning plaintext.",
+          "Reviewer checklist: decrypt valid legacy ciphertext whose IV starts with the new marker, and verify authentication failures return no plaintext."
+        ],
+        "behavior_review": {
+          "status": "reviewed",
+          "review_contract_version": 23,
+          "regression_count": 0,
+          "patch_has_no_effect": false
+        }
+      },
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "The new encrypted payload layout changes the bytes inside the Base64 value; older readers will not decrypt newly written values. Confirm that this is compatible with the restriction on persisted file-format behavior and with any downgrade or data-sharing requirements.",
+        "Legacy decryption necessarily retains the deterministic PBEKeySpec salt and may still be reported by the runtime monitor.",
+        "The target plan lists no test source in this batch; the required tests have not been run."
+      ],
+      "review_blockers": [],
+      "required_tests": [
+        "Decrypt representative legacy ciphertext and verify its plaintext.",
+        "Round-trip new ciphertext and verify that separate encryptions serialize distinct salts.",
+        "Reject tampered ciphertext and an incorrect key without returning plaintext, asserting the concrete authentication-failure cause.",
+        "Decrypt legacy ciphertext whose IV begins with the marker, covering both a too-short versioned candidate and a candidate that fails versioned authentication.",
+        "Verify validation accepts both layouts, including marker-prefixed legacy values."
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "eligible_after_validation",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "stored_value_contract": {},
+      "fix_scope": "review_only",
+      "applied_for_validation": true,
+      "review_contract_version": 23,
+      "pr_attribution": {},
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "    fun encode(message: String, salt: String): String {\n        try {\n            val key = deriveKey(salt)\n            \n            val iv = ByteArray(GCM_IV_LENGTH)\n            SecureRandom().nextBytes(iv)\n            \n            val cipher = Cipher.getInstance(ALGORITHM)\n            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))\n            \n            val encryptedBytes = cipher.doFinal(message.toByteArray(StandardCharsets.UTF_8))\n            val combined = iv + encryptedBytes\n            return Base64.encodeToString(combined, Base64.NO_WRAP)\n        } catch (e: Exception) {\n            throw EncodingException(\"Failed to encode message: ${e.message}\", e)\n        }\n    }",
+      "corrected_method_body": "    fun encode(message: String, salt: String): String {\n        try {\n            val randomSalt = ByteArray(RANDOM_SALT_LENGTH)\n            SecureRandom().nextBytes(randomSalt)\n            val key = deriveKey(salt, randomSalt)\n            \n            val iv = ByteArray(GCM_IV_LENGTH)\n            SecureRandom().nextBytes(iv)\n            \n            val cipher = Cipher.getInstance(ALGORITHM)\n            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))\n            \n            val encryptedBytes = cipher.doFinal(message.toByteArray(StandardCharsets.UTF_8))\n            val combined = VERSION_MARKER + randomSalt + iv + encryptedBytes\n            return Base64.encodeToString(combined, Base64.NO_WRAP)\n        } catch (e: Exception) {\n            throw EncodingException(\"Failed to encode message: ${e.message}\", e)\n        }\n    }",
+      "finding_id": "2b8cb7f6653b",
+      "branch": "fix/encode-cipherspec-2b8cb7f6653b-51ba2b6f53",
+      "base_branch": "main",
+      "base_commit": "7045ba2e1b0a272ad1f46e4b842642859dc792c9",
+      "solution_revision": "51ba2b6f53",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/home/antonow/cognalys_work/c_arm_k3/pr_2b8cb7f6653b_r1/worktrees/com.vauth.salty.debug_2.apk/2b8cb7f6653b/51ba2b6f53",
+      "base_repository_path": "/home/antonow/cognalys_work/c_arm_k3/pr_2b8cb7f6653b_r1/clones/com.vauth.salty.debug_2.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "app/src/main/java/com/vauth/salty/utils/HashUtils.kt",
+          "symbol": "BadPaddingException",
+          "edit_kind": "declaration",
+          "original_code": "import javax.crypto.Cipher",
+          "corrected_code": "import javax.crypto.BadPaddingException\nimport javax.crypto.Cipher",
+          "reason": "Catch GCM authentication failures when a marker-prefixed legacy value is first interpreted as the new layout."
+        },
+        {
+          "source_file": "app/src/main/java/com/vauth/salty/utils/HashUtils.kt",
+          "symbol": "RANDOM_SALT_LENGTH, VERSION_MARKER",
+          "edit_kind": "constant",
+          "original_code": "    private const val GCM_TAG_LENGTH_BITS = 128",
+          "corrected_code": "    private const val GCM_TAG_LENGTH_BITS = 128\n    private const val RANDOM_SALT_LENGTH = 16\n    private val VERSION_MARKER = byteArrayOf(0x53, 0x41, 0x4c, 0x54, 0x59, 0x01)",
+          "reason": "Define the new layout's fixed version marker and 16-byte random salt length."
+        },
+        {
+          "source_file": "app/src/main/java/com/vauth/salty/utils/HashUtils.kt",
+          "symbol": "encode",
+          "edit_kind": "method",
+          "original_code": "    fun encode(message: String, salt: String): String {\n        try {\n            val key = deriveKey(salt)\n            \n            val iv = ByteArray(GCM_IV_LENGTH)\n            SecureRandom().nextBytes(iv)\n            \n            val cipher = Cipher.getInstance(ALGORITHM)\n            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))\n            \n            val encryptedBytes = cipher.doFinal(message.toByteArray(StandardCharsets.UTF_8))\n            val combined = iv + encryptedBytes\n            return Base64.encodeToString(combined, Base64.NO_WRAP)\n        } catch (e: Exception) {\n            throw EncodingException(\"Failed to encode message: ${e.message}\", e)\n        }\n    }",
+          "corrected_code": "    fun encode(message: String, salt: String): String {\n        try {\n            val randomSalt = ByteArray(RANDOM_SALT_LENGTH)\n            SecureRandom().nextBytes(randomSalt)\n            val key = deriveKey(salt, randomSalt)\n            \n            val iv = ByteArray(GCM_IV_LENGTH)\n            SecureRandom().nextBytes(iv)\n            \n            val cipher = Cipher.getInstance(ALGORITHM)\n            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))\n            \n            val encryptedBytes = cipher.doFinal(message.toByteArray(StandardCharsets.UTF_8))\n            val combined = VERSION_MARKER + randomSalt + iv + encryptedBytes\n            return Base64.encodeToString(combined, Base64.NO_WRAP)\n        } catch (e: Exception) {\n            throw EncodingException(\"Failed to encode message: ${e.message}\", e)\n        }\n    }",
+          "reason": "Generate a fresh PBE salt for each encryption and serialize it with the version marker, IV, and authenticated ciphertext."
+        },
+        {
+          "source_file": "app/src/main/java/com/vauth/salty/utils/HashUtils.kt",
+          "symbol": "decode",
+          "edit_kind": "method",
+          "original_code": "    fun decode(encodedMessage: String, salt: String): String {\n        try {\n            val combined = Base64.decode(encodedMessage, Base64.NO_WRAP)\n            \n            if (combined.size <= GCM_IV_LENGTH) {\n                throw DecodingException(\"Encoded message is too short\")\n            }\n\n            val iv = combined.copyOfRange(0, GCM_IV_LENGTH)\n            val encryptedBytes = combined.copyOfRange(GCM_IV_LENGTH, combined.size)\n            val key = deriveKey(salt)\n            \n            val cipher = Cipher.getInstance(ALGORITHM)\n            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))\n            val decryptedBytes = cipher.doFinal(encryptedBytes)\n            \n            return String(decryptedBytes, StandardCharsets.UTF_8)\n            \n        } catch (e: Exception) {\n            throw DecodingException(\"Failed to decode message: ${e.message}\", e)\n        }\n    }",
+          "corrected_code": "    fun decode(encodedMessage: String, salt: String): String {\n        try {\n            val combined = Base64.decode(encodedMessage, Base64.NO_WRAP)\n            \n            if (combined.size <= GCM_IV_LENGTH) {\n                throw DecodingException(\"Encoded message is too short\")\n            }\n\n            val hasVersionMarker = combined.size >= VERSION_MARKER.size &&\n                VERSION_MARKER.indices.all { combined[it] == VERSION_MARKER[it] }\n            val minimumVersionedLength = VERSION_MARKER.size + RANDOM_SALT_LENGTH +\n                GCM_IV_LENGTH + GCM_TAG_LENGTH_BITS / 8\n            if (hasVersionMarker && combined.size >= minimumVersionedLength) {\n                val saltEnd = VERSION_MARKER.size + RANDOM_SALT_LENGTH\n                val randomSalt = combined.copyOfRange(VERSION_MARKER.size, saltEnd)\n                val versionedIv = combined.copyOfRange(saltEnd, saltEnd + GCM_IV_LENGTH)\n                val versionedCiphertext = combined.copyOfRange(saltEnd + GCM_IV_LENGTH, combined.size)\n                val versionedKey = deriveKey(salt, randomSalt)\n                val versionedCipher = Cipher.getInstance(ALGORITHM)\n                versionedCipher.init(\n                    Cipher.DECRYPT_MODE,\n                    versionedKey,\n                    GCMParameterSpec(GCM_TAG_LENGTH_BITS, versionedIv)\n                )\n                try {\n                    val decryptedBytes = versionedCipher.doFinal(versionedCiphertext)\n                    return String(decryptedBytes, StandardCharsets.UTF_8)\n                } catch (e: BadPaddingException) {\n                    // A legacy IV can begin with the version marker; try the complete legacy value.\n                }\n            }\n\n            val iv = combined.copyOfRange(0, GCM_IV_LENGTH)\n            val encryptedBytes = combined.copyOfRange(GCM_IV_LENGTH, combined.size)\n            val key = deriveKey(salt)\n            \n            val cipher = Cipher.getInstance(ALGORITHM)\n            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))\n            val decryptedBytes = cipher.doFinal(encryptedBytes)\n            \n            return String(decryptedBytes, StandardCharsets.UTF_8)\n            \n        } catch (e: Exception) {\n            throw DecodingException(\"Failed to decode message: ${e.message}\", e)\n        }\n    }",
+          "reason": "Authenticate the new layout using its serialized salt, falling back to the complete legacy bytes for short marker matches or authentication failures."
+        },
+        {
+          "source_file": "app/src/main/java/com/vauth/salty/utils/HashUtils.kt",
+          "symbol": "deriveKey, isValidEncodedMessage",
+          "edit_kind": "method",
+          "original_code": "    fun isValidEncodedMessage(encodedMessage: String): Boolean {\n        return try {\n            val decoded = Base64.decode(encodedMessage, Base64.NO_WRAP)\n            decoded.size > GCM_IV_LENGTH\n        } catch (e: Exception) {\n            false\n        }\n    }",
+          "corrected_code": "    private fun deriveKey(userKey: String, randomSalt: ByteArray): SecretKeySpec {\n        val appSalt = BuildConfig.APP_SALT\n        val password = \"${userKey.length}:$userKey${appSalt.length}:$appSalt\".toCharArray()\n        val spec = PBEKeySpec(password, randomSalt, ITERATION_COUNT, KEY_LENGTH)\n        try {\n            val factory = SecretKeyFactory.getInstance(SECRET_KEY_FACTORY_ALGORITHM)\n            val keyBytes = factory.generateSecret(spec).encoded\n            return SecretKeySpec(keyBytes, KEY_ALGORITHM)\n        } finally {\n            spec.clearPassword()\n            password.fill('\\u0000')\n        }\n    }\n\n    fun isValidEncodedMessage(encodedMessage: String): Boolean {\n        return try {\n            val decoded = Base64.decode(encodedMessage, Base64.NO_WRAP)\n            decoded.size > GCM_IV_LENGTH\n        } catch (e: Exception) {\n            false\n        }\n    }",
+          "reason": "Add the randomized-salt derivation overload with length-delimited user-key and app-salt password material. Leave validation unchanged because its existing length check admits both layouts, including marker-prefixed legacy IVs."
+        }
+      ],
+      "changed_files": [
+        "app/src/main/java/com/vauth/salty/utils/HashUtils.kt"
+      ],
+      "quality_score": 90,
+      "explanation": "<!-- pr-title: Use a random salt for message encryption -->\nIn `HashUtils.encode`, a key derived from the supplied key text encrypts the message. RVSec reports `Cipher.init` because the `PBEKeySpec` used to produce its key was already reported: its salt comes from the build-time app-salt prefix and supplied key text, not a cryptographic random source.\n\nI generate a fresh random salt for each encryption and store it with a version marker, IV and ciphertext. This also resolves the non-random salt report in `deriveKey` for new encryptions. The deterministic `PBEKeySpec` remains in the legacy `deriveKey` overload, which `decode` uses to try the complete input as legacy ciphertext, including after a short marker match or authentication failure; RVSec still reports it whenever that migration runs.",
+      "applied_timestamp": "2026-11-14T22:18:22.984726+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": "assembleDebug",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3/pr_2b8cb7f6653b/r1/application_results/build_validation/2b8cb7f6653b/production/logs/projects/51ba2b6f53.log",
+        "finding_id": "2b8cb7f6653b",
+        "worktree_path": "/home/antonow/cognalys_work/c_arm_k3/pr_2b8cb7f6653b_r1/worktrees/com.vauth.salty.debug_2.apk/2b8cb7f6653b/51ba2b6f53",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "51ba2b6f53",
+            "project_dir": "/home/antonow/cognalys_work/c_arm_k3/pr_2b8cb7f6653b_r1/worktrees/com.vauth.salty.debug_2.apk/2b8cb7f6653b/51ba2b6f53",
+            "gradle_root": "/home/antonow/cognalys_work/c_arm_k3/pr_2b8cb7f6653b_r1/worktrees/com.vauth.salty.debug_2.apk/2b8cb7f6653b/51ba2b6f53",
+            "task": "assembleDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 69.88,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3/pr_2b8cb7f6653b/r1/application_results/build_validation/2b8cb7f6653b/production/apks/51ba2b6f53/app-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3/pr_2b8cb7f6653b/r1/application_results/build_validation/2b8cb7f6653b/production/logs/projects/51ba2b6f53.log",
+            "reason": "",
+            "r8_optimized": false,
+            "git_directory_shim": null
+          }
+        },
+        "detector_replay": {
+          "outcome": "constraint_not_covered",
+          "baseline": {
+            "status": "constraint_not_covered",
+            "violations": [],
+            "rule": "CipherSpec",
+            "method": "encode",
+            "constraint_kind": "NOBS",
+            "detail": "no CipherSpec rule checks NOBS constraints; the rules check ['ALG']"
+          },
+          "patched": {
+            "status": "constraint_not_covered",
+            "violations": [],
+            "rule": "CipherSpec",
+            "method": "encode",
+            "constraint_kind": "NOBS",
+            "detail": "no CipherSpec rule checks NOBS constraints; the rules check ['ALG']"
+          },
+          "detail": "no rule of this specification checks the kind of constraint the finding reported, so the replay says nothing about it",
+          "detector": {
+            "tool": "semgrep",
+            "version": "1.172.0",
+            "rules": "data/detector_rules/semgrep/CipherSpec.yml",
+            "rules_sha256": "d7e7b2b05f0a4d43e970cfe3b52bd22144f393064b5a63a3d5acfff8189d0d10"
+          }
+        },
+        "patch_correctness": {
+          "verdict": "unverified",
+          "satisfied": [
+            "builds"
+          ],
+          "missing": [
+            "no_executable_oracle_for_this_constraint"
+          ],
+          "contradicted": []
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "build_validation": {
+    "report_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3/pr_2b8cb7f6653b/r1/application_results/build_validation/build_report.json",
+    "projects": 1,
+    "solutions_enriched": 1
+  }
+}

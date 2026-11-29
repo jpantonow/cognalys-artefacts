@@ -1,0 +1,7 @@
+# Certificate validation disabled by default in setupSsl
+
+I confirmed RVSec's report: [`setupSsl`](https://github.com/ReadYouApp/ReadYou/blob/091c9207527a10a135b307c9f7747306da36f686/app/src/main/java/me/ash/reader/infrastructure/di/OkHttpClientModule.kt#L69-L157) passes an app-defined trust manager to `SSLContext.init` whose certificate checks do nothing, and also accepts every hostname. The [account client](https://github.com/ReadYouApp/ReadYou/blob/091c9207527a10a135b307c9f7747306da36f686/app/src/main/java/me/ash/reader/infrastructure/rss/provider/ProviderAPI.kt#L10-L18) uses this default for [requests sending passwords](https://github.com/ReadYouApp/ReadYou/blob/091c9207527a10a135b307c9f7747306da36f686/app/src/main/java/me/ash/reader/infrastructure/rss/provider/greader/GoogleReaderAPI.kt#L84-L105). I would expect server authentication using platform validation, as [Android recommends](https://developer.android.com/privacy-and-security/risks/unsafe-trustmanager).
+
+I didn't open a pull request because I infer from the lint suppression and unconditional default that this bypass is deliberate; removing it would change which certificates existing connections accept.
+
+Would you prefer platform validation by default with explicit per-account certificate trust for private servers, or should this issue simply be closed if the current behaviour is intentional? Otherwise I'm happy to prepare that change.

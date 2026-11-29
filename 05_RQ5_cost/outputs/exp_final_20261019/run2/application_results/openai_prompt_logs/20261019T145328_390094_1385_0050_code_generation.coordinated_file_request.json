@@ -1,0 +1,160 @@
+{
+  "trace_version": 2,
+  "call_id": "20261019T145328_390094_1385_0050_code_generation.coordinated_file",
+  "parent_call_id": "",
+  "stage": "code_generation.coordinated_file",
+  "recorded_at": "2026-10-19T14:53:28",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "coordinated_file_draft",
+  "json_schema": {
+    "type": "object",
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW"
+        ]
+      },
+      "source_file_path": {
+        "type": "string"
+      },
+      "explanation": {
+        "type": "string"
+      },
+      "edits": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source_file_path": {
+              "type": "string",
+              "description": "The requested repository-relative path."
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "edit_kind": {
+              "type": "string",
+              "enum": [
+                "method",
+                "declaration",
+                "constant",
+                "test",
+                "create",
+                "delete"
+              ]
+            },
+            "original_code": {
+              "type": "string",
+              "description": "Exact existing source block."
+            },
+            "corrected_code": {
+              "type": "string",
+              "description": "Complete replacement source block; empty only for edit_kind=delete."
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source_file_path",
+            "symbol",
+            "edit_kind",
+            "original_code",
+            "corrected_code",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "no_change_required": {
+        "type": "boolean"
+      },
+      "provided_contracts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "required_contracts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "required_tests": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "manual_review_required": {
+        "type": "boolean"
+      },
+      "review_assumptions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "confidence": {
+        "type": "string",
+        "enum": [
+          "high",
+          "medium",
+          "low"
+        ]
+      }
+    },
+    "required": [
+      "decision",
+      "source_file_path",
+      "explanation",
+      "edits",
+      "no_change_required",
+      "provided_contracts",
+      "required_contracts",
+      "required_tests",
+      "manual_review_required",
+      "review_assumptions",
+      "confidence"
+    ],
+    "additionalProperties": false
+  },
+  "instructions": "Generate edits for exactly one file in an atomic coordinated Java/Kotlin fix. Return JSON only. If this file needs no change because its code already fits the contracts the other files provide (for example a caller whose entry point is kept), return edits [] with no_change_required true and say why in explanation; never change a file only to have an edit to return. When test_classpath is present, this file is a test and may import only the repository's own packages, the listed always_available_prefixes, and the libraries in declared_dependencies: a test runner or helper the module does not declare does not compile, and adding it to the build file is outside this change. Write the test the declared libraries support. The reported target file always needs edits, and no_change_required must be false whenever edits is non-empty.For an existing file, copy every original_code verbatim from the supplied target source. For new_file=true, emit exactly one edit_kind=create with an empty original_code and the complete file in corrected_code. Do not edit another path. When the target file is a build file -- a Gradle script, a version catalog or versions.properties -- change only the declaration lines the plan names, copying each original_code line verbatim, and keep the file's own declaration style (catalog alias, constant or literal). Compatibility uncertainty must be recorded in review_assumptions and must not cause abstention for a review-only decision. Preserve every existing public or protected method signature unless the policy explicitly authorizes an API break. Never keep a function name that states a behaviour the patch removes (an algorithm, an encoding, a version): call an existing correctly named declaration instead, or rename the reported method only when rename_safety.allowed is true, updating every one of rename_safety.references in this batch. When replacing a deprecated API, keep every entry of deprecated_api_invariants (execution order, callback thread, cancellation, exception propagation) unless the plan names the deviation; never let a background task's exception disappear into an unread Future. verified_repository_imports are import lines a passing build of this repository contained: use exactly those for their symbols. previous_attempts_of_this_finding says how earlier runs of this finding ended; do not repeat what stopped them. maintainer_responses_to_this_rule_elsewhere are what other projects' maintainers did with a change for the same rule: shape this change so the objection they raised does not apply (keep a deliberate behaviour behind a setting or a debug-only condition, do not change a value used as a checksum); they say nothing about whether this finding is real. Implement it with recommended_mechanisms; never build a queue, executor or cancellation scheme by hand on top of a mechanism listed under not_recommended. Keep the existing entry-point names so callers need no edit, and do not add a method that only delegates to a renamed one. Keep checked throws/catch contracts compilable across changed callers and callees. Kotlin helpers that are not an intended external API must be declared internal or private; never rely on Kotlin's implicit public visibility for a migration seam. A new declaration's callable scope is fixed by the brace nesting of its original_code anchor, not by how corrected_code is indented. If a new function or property will be called unqualified from another file or from a different class in this same edit batch (including a coordinated test file), the chosen anchor must already sit at file top-level -- outside every class/object/interface body. A helper written with no leading indentation does not become a top-level declaration merely because it looks like one; it inherits the nesting of whatever original_code it replaces. A sibling nested class that is not declared inner has no implicit access to another nested class's or the outer class's instance members. Do not retain a whole owner object merely to replace a retained crypto primitive unless lifecycle evidence and dispose tests require it. Dispose or wipe replaced sensitive wrappers before assignment. Prefer a package-private test seam over reflection. Use edit_kind=delete and corrected_code exactly empty for an intentional deletion such as an obsolete import. Never emit an empty corrected_code for another edit kind. Tamper tests must assert the concrete authentication-failure cause, and lifecycle-changing edits must test dispose behavior. Before adding tests to an existing test source, inspect the entire supplied file for calls to APIs that are absent from the supplied production sources. Never assume a historically stale test container compiles. Prefer another demonstrably compilable test source when the plan permits it; otherwise include only the minimal evidence-backed API migrations required for that edited test source to compile, and describe them explicitly in the edit reasons. When previous_validation_feedback marks verified or preexisting test debt and target_file is one of the diagnosed sources, repair each cited compiler error using only current APIs proven by supplied production declarations. Preserve test intent. Delete a diagnosed test file only if exact source proves it is wholly obsolete or duplicated and it contains no unique valid test behavior; otherwise migrate the failing lines. Do not perform unrelated cleanup. For a runtime discriminator, remove MessageDigest rather than changing its algorithm; preserve every known application-ID to configuration mapping, keep unknown legacy mappings explicit as review assumptions, and add non-reflective tests for known variants and the fallback behavior. Never assert equality between two separately constructed values of a type that does not declare equals(Object): Java compares references, so such an assertion can only fail. Assert on the fields or on the same instance instead.  sibling_files_api_surface lists the declarations of the other files in this batch: their type headers, constructors and member signatures as they exist after the supplied sources. Call only what it shows, with the exact argument count each constructor and method declares. A created test file has no source of its own, so this outline is the only proof of the API it exercises; never assume a constructor, an overload or a nested-class accessor that is absent from it, and never assume a type is an inner class unless its declaration says so. If the API you need is genuinely not there, record that in review_assumptions instead of inventing a signature. Every file in shared_plan is generated separately. Do not claim that another planned file is excluded, omitted, or left as follow-up merely because this call may edit only target_file; use previous_file_contracts and required_contracts to coordinate it. When previous_validation_feedback.semantic_validation_retry is present, this exact target_file was already generated once for this fix and the assembled result failed the listed automated cross-file contract checks; treat every 'code' and its 'details' as a mandatory requirement this new draft must satisfy, not merely a suggestion.",
+  "input": "Generate all edits required for target_file by target_plan. Use previous_file_contracts to keep cross-file APIs consistent. Persisted file-format behavior is outside the authorized change.\n\n{\"decision\":\"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\"target_file\":\"app/src/main/java/systems/sieber/droid_scep/CertInstaller.java\",\"target_plan\":[{\"source_file_path\":\"app/src/main/java/systems/sieber/droid_scep/CertInstaller.java\",\"symbol\":\"CertInstaller application-restrictions key-length retrieval and CertReq invocation path\",\"reason\":\"After policy approval, validate, normalize, or update the application-restrictions RSA key-length handling consistently with the approved CertReq boundary policy, so managed configurations cannot cause an unsupported size to reach RSA initialization.\",\"create_new_file\":false,\"edit_category\":\"Application-restrictions key-size validation or update\",\"supporting_claim_ids\":[\"CLM-002\",\"CLM-003\",\"CLM-006\"]}],\"source\":\"package systems.sieber.droid_scep;\\n\\nimport android.app.admin.DevicePolicyManager;\\nimport android.content.Context;\\nimport android.content.RestrictionsManager;\\nimport android.content.SharedPreferences;\\nimport android.os.Build;\\nimport android.os.Bundle;\\nimport android.security.KeyChain;\\nimport android.security.KeyChainException;\\nimport android.util.Log;\\n\\nimport androidx.work.Worker;\\nimport androidx.work.WorkerParameters;\\n\\nimport java.security.PrivateKey;\\nimport java.security.cert.CertStore;\\nimport java.security.cert.CertStoreException;\\nimport java.security.cert.Certificate;\\nimport java.security.cert.X509Certificate;\\nimport java.util.Collection;\\nimport java.util.Date;\\nimport java.util.Iterator;\\nimport java.util.concurrent.TimeUnit;\\n\\npublic class CertInstaller extends Worker {\\n\\n    static String TAG = \\\"CertInstaller\\\";\\n\\n    DevicePolicyManager mPolicyManager;\\n    SharedPreferences sharedPrefTemp;\\n\\n    public CertInstaller(Context context, WorkerParameters params) {\\n        super(context, params);\\n\\n        Context c = getApplicationContext();\\n        sharedPrefTemp = c.getSharedPreferences(MainActivity.SHARED_PREF_TEMP_STORE, Context.MODE_PRIVATE);\\n    }\\n\\n    @Override\\n    public Result doWork() {\\n        if(Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {\\n            Log.w(TAG, \\\"Auto enrollment is only supported on API level 21 or higher.\\\");\\n            return Result.failure();\\n        }\\n\\n        Context c = getApplicationContext();\\n        RestrictionsManager restrictionsMgr = (RestrictionsManager) c.getSystemService(Context.RESTRICTIONS_SERVICE);\\n        Bundle appRestrictions = restrictionsMgr.getApplicationRestrictions();\\n        int renewDays = appRestrictions.getInt(\\\"renew-days\\\", Integer.parseInt(c.getString(R.string.default_renew_days)));\\n        String url = appRestrictions.getString(\\\"scep-url\\\");\\n        String alias = appRestrictions.getString(\\\"keystore-alias\\\");\\n        String caFingerprint = appRestrictions.getString(\\\"ca-fingerprint\\\");\\n        String subjectDn = appRestrictions.getString(\\\"subject-dn\\\");\\n        String upn = appRestrictions.getString(\\\"upn\\\");\\n        String enrollmentChallenge = appRestrictions.getString(\\\"enrollment-challenge\\\", \\\"\\\");\\n        String enrollmentProfile = appRestrictions.getString(\\\"enrollment-profile\\\", \\\"\\\");\\n        int rsaKeyLenInt = appRestrictions.getInt(\\\"rsa-key-length\\\", Integer.parseInt(c.getString(R.string.default_rsa_len)));\\n\\n        if(!appRestrictions.getBoolean(\\\"auto-enroll\\\", false)\\n                || url == null || url.isEmpty()\\n                || subjectDn == null || subjectDn.isEmpty()\\n                || alias == null || alias.isEmpty()) {\\n            Log.i(TAG, \\\"No auto enroll: disabled or config missing\\\");\\n            return Result.success();\\n        }\\n\\n        Log.d(TAG, \\\"Starting work...\\\");\\n        mPolicyManager = (DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE);\\n        // mPolicyManager.hasKeyPair(alias) requires API level 31...\\n        X509Certificate[] chain = null;\\n        try {\\n            chain = KeyChain.getCertificateChain(c, alias);\\n        } catch(KeyChainException | InterruptedException e) {\\n            Log.d(TAG, e.getMessage());\\n            //return Result.failure();\\n        }\\n        if(chain != null && chain.length > 0 && renewDays > 0) {\\n            // check if existing cert needs renewal\\n            long expiresInDays = TimeUnit.DAYS.convert(chain[0].getNotAfter().getTime() - (new Date()).getTime(), TimeUnit.MILLISECONDS);\\n            if(expiresInDays < renewDays) {\\n                // request or poll new cert\\n                requestScep(url, subjectDn, upn, enrollmentChallenge, caFingerprint, enrollmentProfile, rsaKeyLenInt, alias);\\n            } else {\\n                Log.i(TAG, alias+\\\" expires on \\\"+chain[0].getNotAfter().toString());\\n            }\\n        } else {\\n            // request or poll new cert\\n            requestScep(url, subjectDn, upn, enrollmentChallenge, caFingerprint, enrollmentProfile, rsaKeyLenInt, alias);\\n        }\\n\\n        // indicate whether the work finished successfully with the Result\\n        return Result.success();\\n    }\\n\\n    private void requestScep(String url, String dn, String upn, String challenge, String caFingerprint, String profile, int keyLength, String alias) {\\n        try {\\n            String pendingCert = sharedPrefTemp.getString(\\\"cert\\\", \\\"\\\");\\n            String pendingKey = sharedPrefTemp.getString(\\\"key\\\", \\\"\\\");\\n            String pendingTid = sharedPrefTemp.getString(\\\"tid\\\", \\\"\\\");\\n            if(pendingCert.isEmpty()\\n                    || pendingKey.isEmpty()\\n                    || pendingTid.isEmpty()) {\\n                Log.i(TAG, \\\"Requesting new cert\\\");\\n                ScepClient.CertReqResponse r = ScepClient.CertReq(url, dn, upn, challenge, caFingerprint, profile, keyLength);\\n                installKeyPair(alias, r.mPrivKey, r.mCertStore);\\n            } else {\\n                Log.i(TAG, \\\"Polling pending cert\\\");\\n                ScepClient.CertReqResponse r = ScepClient.CertPoll(url, pendingCert, pendingKey, dn, pendingTid);\\n                installKeyPair(alias, r.mPrivKey, r.mCertStore);\\n            }\\n\\n        } catch(ScepClient.RequestPendingException e) {\\n            Log.w(TAG, \\\"Cert request is (still) pending...\\\");\\n            SharedPreferences.Editor editor = sharedPrefTemp.edit();\\n            editor.putString(\\\"cert\\\", e.getCertPem());\\n            editor.putString(\\\"key\\\", e.getKeyPem());\\n            editor.putString(\\\"tid\\\", e.getTransactionId());\\n            editor.apply();\\n\\n        } catch(Exception e) {\\n            Log.e(TAG, e.getClass() + \\\": \\\" + e.getMessage());\\n        }\\n    }\\n\\n    // this function installs a user cert silently without prompt\\n    // @throws SecurityException if delegated scope CERT_INSTALL is missing\\n    private boolean installKeyPair(String alias, PrivateKey privKey, CertStore certStore) throws SecurityException, RuntimeException, CertStoreException {\\n        Collection<? extends Certificate> certs = certStore.getCertificates(null);\\n\\n        @SuppressWarnings(\\\"unchecked\\\")\\n        Iterator<Certificate> ir = (Iterator<Certificate>) certs.iterator();\\n        Certificate cert = null;\\n        while(ir.hasNext()) {\\n            cert = ir.next();\\n            System.out.println(cert);\\n        }\\n        if(cert == null) throw new RuntimeException(\\\"No certificate found in response!\\\");\\n\\n        if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {\\n            int flags = DevicePolicyManager.INSTALLKEY_REQUEST_CREDENTIALS_ACCESS | DevicePolicyManager.INSTALLKEY_SET_USER_SELECTABLE;\\n            return mPolicyManager.installKeyPair(\\n                    null,\\n                    privKey,\\n                    new Certificate[]{cert},\\n                    alias,\\n                    flags\\n            );\\n        } else if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {\\n            return mPolicyManager.installKeyPair(\\n                    null,\\n                    privKey,\\n                    new Certificate[]{cert},\\n                    alias,\\n                    true\\n            );\\n        } else if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {\\n            /* This effectively prevents the app from using its own certificate, so certificate based\\n             * authentication can only really work on Android 6+. The certificate chooser is currently\\n             * never shown on devices that are enrolled */\\n            return mPolicyManager.installKeyPair(\\n                    null,\\n                    privKey,\\n                    cert,\\n                    alias\\n            );\\n        }\\n\\n        return false;\\n    }\\n\\n}\\n\",\"new_file\":false,\"rename_safety\":{\"allowed\":true,\"symbol\":\"CertReq\",\"declaration\":{\"path\":\"app/src/main/java/systems/sieber/droid_scep/ScepClient.java\",\"line\":103},\"references\":[{\"path\":\"app/src/main/java/systems/sieber/droid_scep/CertInstaller.java\",\"line\":105},{\"path\":\"app/src/main/java/systems/sieber/droid_scep/ScepFragment.java\",\"line\":328}],\"blocked_by\":[],\"bound\":\"Lexical and deliberately conservative: any condition it cannot verify blocks the rename. Build validation still compiles every reference after the patch is applied.\",\"module_build_file\":\"app/build.gradle\"},\"deprecated_api_invariants\":[],\"recommended_mechanisms\":[],\"previous_attempts_of_this_finding\":[{\"run\":\"run_20261010_200449\",\"ended_at\":\"adjudication\",\"failure_signatures\":[\"adjudication:documented_detector_false_positive_shape\"],\"details\":[{\"signature\":\"adjudication:documented_detector_false_positive_shape\",\"detail\":\"The source matches the rule's documented shape in which key-size facts are dynamically supplied through callers/wrappers and static correlation is incomplete. The source establishes RSA Get–Init–Gen usage but not a disallowed integer value; changing the implementation solely to silence this report i\"}]},{\"run\":\"run\",\"ended_at\":\"adjudication\",\"failure_signatures\":[\"adjudication:cause_inferred\",\"adjudication:key_size_value_unresolved\"],\"details\":[{\"signature\":\"adjudication:cause_inferred\",\"detail\":\"CertReq passes the unvalidated int parameter isKeyLen to KeyPairGenerator.initialize(int) for RSA, so nothing in the source limits it to the rule's {4096, 3072}. Callers supply the value at run time, from the managed restriction rsa-key-length or from the key-size spinner. The reported value 8192 co\"},{\"signature\":\"adjudication:key_size_value_unresolved\",\"detail\":\"The values reaching initialize are not in the packet: the spinner entries for spinnerKeySize, the default_rsa_len resource and the rsa-key-length restriction schema. Without them the source does not show that the {4096, 3072} constraint is violated, so there is no cause to repair.\"}]},{\"run\":\"subset_openai\",\"ended_at\":\"generation\",\"failure_signatures\":[\"generation:semantic:rejects_caller_supplied_value\"],\"details\":[{\"signature\":\"generation:semantic:rejects_caller_supplied_value\",\"detail\":\"the patch makes the method reject values its callers may already pass -- a user setting, a stored record or a protocol field -- so existing users stop working: isKeyLen: if (isKeyLen != 3072 && isKeyLen != 4096 && isKeyLen != 8192) -> throw new IllegalArgumentException(                              \"}]}],\"sibling_files_api_surface\":{\"app/src/main/java/systems/sieber/droid_scep/ScepClient.java\":[\"public class ScepClient\",\"public static class BadRequestException extends Exception {}\",\"public static class RequestPendingException extends Exception\",\"RequestPendingException(String cert, String key, String transactionId)\",\"String getCertPem()\",\"String getKeyPem()\",\"String getTransactionId()\",\"public static class CertReqResponse\",\"public CertReqResponse(CertStore certStore, PrivateKey privKey)\",\"public static CertReqResponse CertReq(String enrollmentURL, String entityName, String upn, String enrollmentChallenge, String caFingerprint, String enrollmentProfile, int isKeyLen)\",\"public static CertReqResponse CertPoll(String enrollmentURL, String certPem, String keyPem, String entityName, String transactionId)\",\"public static byte[] certResponse2pkcs12(CertStore store, PrivateKey key, String keystoreAlias, String keystorePassword)\",\"static String csr2pem(PKCS10CertificationRequest csr, boolean withTags) throws IOException\",\"static String cert2pem(X509Certificate cert, boolean withTags) throws CertificateEncodingException, IOException\",\"static String key2pem(PrivateKey key, boolean withTags) throws IOException\",\"static X509Certificate pem2cert(String pem) throws CertificateException, IOException\",\"static PrivateKey pem2key(String pem) throws NoSuchAlgorithmException, InvalidKeySpecException, IOException\",\"private static String stripPem(String pem)\"],\"app/src/main/java/systems/sieber/droid_scep/ScepFragment.java\":[\"public class ScepFragment extends Fragment\",\"public ScepFragment()\",\"public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState)\",\"public void onClick(DialogInterface dialog, int which)\",\"public void onCreate(Bundle savedInstanceState)\",\"public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState)\",\"public void onPause()\",\"private void applyPolicies()\",\"private void setSpinnerDefault(Spinner s, String def)\",\"private void request()\",\"public void run()\",\"private void poll()\",\"private void installCert(byte[] keystore, String alias)\"]},\"shared_plan\":{\"affected_symbols\":[\"CertInstaller application-restrictions key-length retrieval and CertReq invocation path\",\"ScepClient.CertReq\",\"ScepFragment spinnerKeySize selection and CertReq invocation path\"],\"required_edits\":[{\"source_file_path\":\"app/src/main/java/systems/sieber/droid_scep/ScepClient.java\",\"symbol\":\"ScepClient.CertReq\",\"reason\":\"Keep the existing RSA Get–Init–Gen flow and public entry point, but apply the maintainer-approved unsupported-value policy before RSA integer initialization so only 3072 or 4096 can reach KeyPairGenerator.initialize(int). Preserve the generated key pair's existing enrollment, signing, and return flows.\",\"create_new_file\":false,\"edit_category\":\"RSA key-size input policy enforcement at the CertReq initialization boundary\",\"supporting_claim_ids\":[\"CLM-001\",\"CLM-002\",\"CLM-003\",\"CLM-004\",\"CLM-005\"]},{\"source_file_path\":\"app/src/main/java/systems/sieber/droid_scep/CertInstaller.java\",\"symbol\":\"CertInstaller application-restrictions key-length retrieval and CertReq invocation path\",\"reason\":\"After policy approval, validate, normalize, or update the application-restrictions RSA key-length handling consistently with the approved CertReq boundary policy, so managed configurations cannot cause an unsupported size to reach RSA initialization.\",\"create_new_file\":false,\"edit_category\":\"Application-restrictions key-size validation or update\",\"supporting_claim_ids\":[\"CLM-002\",\"CLM-003\",\"CLM-006\"]},{\"source_file_path\":\"app/src/main/java/systems/sieber/droid_scep/ScepFragment.java\",\"symbol\":\"ScepFragment spinnerKeySize selection and CertReq invocation path\",\"reason\":\"After policy approval, constrain or translate UI-selected key sizes consistently with the approved CertReq boundary policy, so the spinner path does not forward unsupported RSA sizes and approved compatibility treatment is applied consistently.\",\"create_new_file\":false,\"edit_category\":\"UI key-size selection validation or update\",\"supporting_claim_ids\":[\"CLM-002\",\"CLM-003\",\"CLM-006\"]}],\"required_tests\":[],\"compatibility_policy_required\":true,\"scope_evidence\":[\"Claim IDs: CLM-001, CLM-002, CLM-003, CLM-004, CLM-005, CLM-006, CLM-007\"]},\"test_classpath\":{},\"case_migration_policy\":{},\"previous_validation_feedback\":{},\"previous_file_contracts\":[{\"source_file_path\":\"app/src/main/java/systems/sieber/droid_scep/ScepClient.java\",\"provided_contracts\":[\"ScepClient.CertReq retains its existing public signature and checked-exception contract.\",\"ScepClient.CertReq normalizes RSA key sizes so KeyPairGenerator.initialize(int) receives only 3072 or 4096.\",\"A supplied key length of 3072 selects 3072; all other values select 4096.\"],\"required_contracts\":[\"CertInstaller must preserve callers while aligning managed application-restriction key-length handling with CertReq normalization.\",\"ScepFragment must preserve callers while aligning spinner-selected key-length handling with CertReq normalization.\"]}],\"digest_contract_assessment\":{\"security_relevance\":\"false\",\"contract_kind\":\"unknown\",\"expected_digest_source\":\"\",\"backend_repository_available\":false,\"backend_change_required\":false,\"client_only_change_safe\":false,\"rollout_strategy\":\"\",\"pull_request_note\":\"\"},\"review_only\":true}\n\nREQUIRED JSON SCHEMA:\n{\"type\":\"object\",\"properties\":{\"decision\":{\"type\":\"string\",\"enum\":[\"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\"]},\"source_file_path\":{\"type\":\"string\"},\"explanation\":{\"type\":\"string\"},\"edits\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"source_file_path\":{\"type\":\"string\",\"description\":\"The requested repository-relative path.\"},\"symbol\":{\"type\":\"string\"},\"edit_kind\":{\"type\":\"string\",\"enum\":[\"method\",\"declaration\",\"constant\",\"test\",\"create\",\"delete\"]},\"original_code\":{\"type\":\"string\",\"description\":\"Exact existing source block.\"},\"corrected_code\":{\"type\":\"string\",\"description\":\"Complete replacement source block; empty only for edit_kind=delete.\"},\"reason\":{\"type\":\"string\"}},\"required\":[\"source_file_path\",\"symbol\",\"edit_kind\",\"original_code\",\"corrected_code\",\"reason\"],\"additionalProperties\":false}},\"no_change_required\":{\"type\":\"boolean\"},\"provided_contracts\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"required_contracts\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"required_tests\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"manual_review_required\":{\"type\":\"boolean\"},\"review_assumptions\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"confidence\":{\"type\":\"string\",\"enum\":[\"high\",\"medium\",\"low\"]}},\"required\":[\"decision\",\"source_file_path\",\"explanation\",\"edits\",\"no_change_required\",\"provided_contracts\",\"required_contracts\",\"required_tests\",\"manual_review_required\",\"review_assumptions\",\"confidence\"],\"additionalProperties\":false}",
+  "context": {
+    "finding_id": "systems.sieber.droid_scep.ScepClient:::CertReq:::KeyPairGeneratorSpec:::InvalidKeySize:::invalid key size for algorithm RSA",
+    "stage": "code_generation.coordinated_file",
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "context_builder_version": "2.13",
+    "semantic_resolver_version": "tree-sitter-semantic-v2",
+    "section_telemetry": {
+      "patch_plan": {
+        "characters": 2150,
+        "approx_tokens": 538,
+        "sha256": "bee572e7d5e51f953d6c54b01c4abaa2e280daca38a95bcfe4c4b3173d6d7b91"
+      },
+      "target_file": {
+        "characters": 62,
+        "approx_tokens": 16,
+        "sha256": "63eef14c6ba9195d332a866af644c7d40fe1a914828c0cd68a87a858fd8fd4fa"
+      },
+      "previous_file_contracts": {
+        "characters": 657,
+        "approx_tokens": 164,
+        "sha256": "ae2a29f5a1c9d9c3f8a9d8e035e5284ae498885c6421ce02a279e05618b69d44"
+      }
+    }
+  },
+  "input_sha256": "d5eb5086a7e9144b05bc894af864408225cca4f0825a392e4698981f11423ca6"
+}

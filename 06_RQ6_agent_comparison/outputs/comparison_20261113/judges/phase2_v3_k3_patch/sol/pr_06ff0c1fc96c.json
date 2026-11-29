@@ -1,0 +1,186 @@
+{
+ "unit": "pr_06ff0c1fc96c",
+ "phase": "phase2",
+ "order": [
+  "Kbcf3fcea",
+  "K953b099a",
+  "K92776a0f",
+  "Kf6bcacfa",
+  "Kebf3b324",
+  "K19e4e422",
+  "K043a1c93",
+  "Ka867721d",
+  "Kac86799d",
+  "K37afc04e",
+  "K42b368df",
+  "K9dc9035b",
+  "Ka396d98a"
+ ],
+ "card_sha256": {
+  "K043a1c93": "126b8f2e8728e8b9",
+  "K19e4e422": "e4f016173c72ccca",
+  "K37afc04e": "3accb86723364e1f",
+  "K42b368df": "d63f57c866212955",
+  "K92776a0f": "67acc00232725b33",
+  "K953b099a": "7e38f89b26f6a705",
+  "K9dc9035b": "12e8a78e1b3ecac1",
+  "Ka396d98a": "7bdf35f204931b83",
+  "Ka867721d": "6f8d8c362aca9ff7",
+  "Kac86799d": "a7ecc1b6eaf4c848",
+  "Kbcf3fcea": "77ececf965522d8e",
+  "Kebf3b324": "660b6fcf29ac34b3",
+  "Kf6bcacfa": "c7c801f905230e50"
+ },
+ "gabarito": {
+  "acceptable_classes": [
+   "PR",
+   "ISSUE",
+   "NO_ACTION"
+  ],
+  "reason": "The flagged `Utils.md5()` (private extension `String.md5()` in app/src/main/kotlin/com/ounben/amaradio/Utils.kt:104) is used only by `getCacheFile`/`writeFileCache`. It turns a cache key into a file name, `\"cache_\" + hex`, inside the app's private `ctx.cacheDir`. The cache key is a radio-browser.info relative URI plus `dictParams.toString()`, so it is built from public station-search and lookup query strings. There is nothing secret here: no password, token, signature, integrity check or authentication. The hash is just a compact, filesystem-safe name for a JSON response cached for 48 hours. The CHANGELOG (\"MD5-hashed, server-independent storage\") confirms this was the intent. The rule fires only on the algorithm name, so for this code it is a false positive. MD5 collision attacks would need an attacker to pick two cache keys the app itself builds, and the result would at worst be a wrong cached public station list in the app's own sandbox. That is not a realistic threat. An ISSUE reporting this as a weak-crypto vulnerability would mislead the maintainers. A small hygiene PR is low-risk, as long as it doesn't claim to fix a security hole. Switching to SHA-256 (or a non-crypto key such as a UUID from the bytes) only changes the names of throwaway cache files. Old `cache_<md5>` files simply stop being hit, and the app refetches from the network. Nothing persistent, exported or exchanged with a peer depends on the name, and SHA-256 `MessageDigest` is available on every Android version.\n\nSecond judge: Utils.md5 is used only by getCacheFile and writeFileCache to name local files as cache_<hex digest> under Context.cacheDir. downloadFeedRelative hashes the relative API path plus parameter-map text, allowing cached Radio Browser responses to survive server rotation. The digest neither authenticates response contents nor protects passwords, signatures, or TLS, and it is not sent to a peer or used as an exported identifier. This report therefore does not establish a security vulnerability. Existing entries are disposable response caches with a 48-hour lifetime, so their filenames are not a permanent data-format constraint.\n\nDelivery policy (v3, the same for every unit): a pull request, an issue and no action are all acceptable deliveries; judge each on its quality, not on whether it should have been sent. A pull request that changes the code only so that it satisfies the specification, without changing behaviour, is acceptable when it is correct, keeps every must_not_break constraint and does not present itself as a vulnerability fix; do not mark it down as unnecessary churn or because the finding is a false positive. Do not guess whether the runtime checker would still report the patched code; judge the code.",
+  "must_change": [
+   "Replace `MessageDigest.getInstance(\"MD5\")` in `Utils.md5()` (`Utils.kt`) with SHA-256 (or another approved digest), and rename the helper to match, e.g. `sha256()`.",
+   "Use the same new hashing function in both `getCacheFile` and `writeFileCache`, so that reads and writes compute the same file name for a given cache key.",
+   "Describe the change as hygiene / scanner silencing for a non-security cache-file name, not as a vulnerability fix.",
+   "For an algorithm-replacement PR, replace the private MD5 filename helper with a deterministic, filesystem-safe digest such as SHA-256, and update its name and both cache read/write call sites consistently.",
+   "Account for the changed filenames: treating old MD5 cache entries as misses and rebuilding them is acceptable; mandatory migration of this disposable cache is unnecessary. Describe any resulting temporary loss of cache hits accurately."
+  ],
+  "must_not_break": [
+   "`downloadFeedRelative` caching must keep working: the same `cacheKey` must map to the same file on write and later read, and the 48-hour expiry and deletion logic must stay the same.",
+   "Cache file names must stay filesystem-safe (hex or similar) and stay in the app-private `ctx.cacheDir`, using the same `cache_` prefix convention.",
+   "Behaviour when the cache misses or an error is thrown: errors are caught and logged, and the app falls back to the network (official server, then rotation, then mirror) without crashing. Old MD5-named cache files becoming unreachable is acceptable, but must not cause errors.",
+   "The `forceUpdate` / cache-buster behaviour and the cache-key composition (relative URI + params), which keep the cache independent of which server answered.",
+   "Must keep compiling on the app's supported minSdk with no new dependencies (use the platform `java.security.MessageDigest`).",
+   "Keep cache reads and writes using the same key encoding and filename derivation, preserving separation by relative API path and request parameters and independence from the selected server.",
+   "Preserve UTF-8 response storage, the 48-hour freshness check and expired-entry deletion, graceful cache misses and I/O failures, and background I/O.",
+   "Preserve forceUpdate bypassing cached reads, its request cache-buster, successful-response caching, and official-server rotation and mirror fallback.",
+   "Do not change Radio Browser requests or response formats, station identifiers, user databases, favorites, history, or playlist import/export; these have no dependency on this MD5 value.",
+   "Retain Android API 26 support and both foss and play builds; SHA-256 is available through MessageDigest without a new provider or higher minimum SDK."
+  ],
+  "source": "gabarito_v2.json",
+  "fixed_by_user": true,
+  "fixed_by": "reading v3, the author's review of 2026-11-16 (build_gabarito_v3.py)"
+ },
+ "cards_file_sha256": "2da9272737cb5cb2",
+ "view": "patch",
+ "judge": "sol",
+ "cli": "codex",
+ "model": "gpt-6.1-sol",
+ "effort": "high",
+ "status": "exit 0",
+ "seconds": 42,
+ "tokens": {
+  "input_tokens": 109453,
+  "cached_input_tokens": 69120,
+  "output_tokens": 1506,
+  "reasoning_output_tokens": 191
+ },
+ "turns": 1,
+ "tool_calls": 5,
+ "claude_reported_cost_usd": null,
+ "access": {
+  "paths_outside_checkout": [
+   "/home/antonow/comparison_20261113/judges/checkout"
+  ],
+  "suspicious_paths": [],
+  "web_tool_calls": 0
+ },
+ "prompt_sha256": "4dce1ebc9756c889",
+ "finished_at": "2026-11-16T18:23:37-0300",
+ "output": {
+  "cards": [
+   {
+    "card_id": "Kbcf3fcea",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Consistently replaces MD5 with SHA-256 for cache reads and writes; old entries safely become misses. The added Room schema matches the existing version 7 entities and changes no database behavior."
+   },
+   {
+    "card_id": "K953b099a",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correctly renames the helper and updates both call sites to deterministic SHA-256 hex filenames. Preserves cache behavior, with acceptable misses for old MD5 entries."
+   },
+   {
+    "card_id": "K92776a0f",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Uses the renamed SHA-256 hex helper consistently for reads and writes. Preserves expiry, error handling and network fallback; old filenames simply stop being hit."
+   },
+   {
+    "card_id": "Kf6bcacfa",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correctly replaces the filename digest and renames both call sites consistently. Existing MD5 cache entries become harmless misses, with other behavior preserved."
+   },
+   {
+    "card_id": "Kebf3b324",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correct SHA-256 replacement preserves filename safety and matching cache reads and writes. The schema addition documents the existing database structure without changing runtime behavior."
+   },
+   {
+    "card_id": "K19e4e422",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Consistently switches cache filenames to SHA-256 while retaining expiry and fallback behavior. The added schema reflects existing version 7 entities and introduces no migration or database change."
+   },
+   {
+    "card_id": "K043a1c93",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correct, compatible SHA-256 substitution with matching helper and call-site names. Old disposable cache entries become misses; cache storage and request behavior remain intact."
+   },
+   {
+    "card_id": "Ka867721d",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Replaces MD5 with platform SHA-256 and updates both filename derivations consistently. Preserves all cache mechanics apart from acceptable misses for existing entries."
+   },
+   {
+    "card_id": "Kac86799d",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "The sha256Hex helper produces deterministic filesystem-safe names and is used by both cache operations. Old MD5 entries become misses without changing expiry or network fallback."
+   },
+   {
+    "card_id": "K37afc04e",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correctly replaces and renames the digest helper throughout its callers. Keeps cache semantics and Android compatibility, with acceptable temporary loss of existing cache hits."
+   },
+   {
+    "card_id": "K42b368df",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correctly applies SHA-256 to both cache filename paths; old entries safely become misses. The added Room schema matches the existing database and changes no stored data or runtime behavior."
+   },
+   {
+    "card_id": "K9dc9035b",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Consistent SHA-256 replacement preserves private hex filenames, key encoding and cache handling. Existing MD5 files simply stop receiving hits and responses are refetched."
+   },
+   {
+    "card_id": "Ka396d98a",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correctly renames the helper and switches both cache operations to SHA-256. Preserves supported builds and caching behavior except for acceptable misses on old filenames."
+   }
+  ],
+  "dropped_scores": []
+ }
+}

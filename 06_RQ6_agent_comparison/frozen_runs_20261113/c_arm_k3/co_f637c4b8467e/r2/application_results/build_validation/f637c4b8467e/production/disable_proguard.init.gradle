@@ -1,0 +1,87 @@
+// Input Leaf (2026-11-05) signs its debug build with the release config, whose
+// keystore the repository does not hold: validateSigningDebug failed. Only a
+// config whose keystore file is missing is replaced, by the platform debug key.
+def signDebugWithTheDebugKey = { project, androidExt ->
+    def debugKey = androidExt.hasProperty("signingConfigs") ? androidExt.signingConfigs.findByName("debug") : null
+    if (debugKey == null) {
+        return
+    }
+    def missing = { target ->
+        def config = target.hasProperty("signingConfig") ? target.signingConfig : null
+        config != null && config != debugKey && config.storeFile != null && !config.storeFile.exists()
+    }
+    def debugType = androidExt.buildTypes.findByName("debug")
+    if (debugType != null && missing(debugType)) {
+        project.logger.lifecycle("Debug build of ${project.path} signed with the debug key: its keystore ${debugType.signingConfig.storeFile} is missing")
+        debugType.signingConfig = debugKey
+    }
+    if (androidExt.hasProperty("productFlavors")) {
+        androidExt.productFlavors.all { flavor ->
+            if (missing(flavor)) {
+                flavor.signingConfig = debugKey
+            }
+        }
+    }
+}
+
+def disableAndroidMinification = { project ->
+    try {
+        def androidExt = project.extensions.findByName("android")
+        if (androidExt == null || !androidExt.hasProperty("buildTypes")) {
+            return
+        }
+
+        androidExt.buildTypes.all { buildType ->
+            if (buildType.hasProperty("minifyEnabled")) {
+                buildType.minifyEnabled = false
+            }
+            if (buildType.hasProperty("shrinkResources")) {
+                buildType.shrinkResources = false
+            }
+        }
+    } catch (Throwable t) {
+        project.logger.lifecycle("Could not disable minify/shrink for ${project.path}: ${t.message}")
+    }
+}
+
+def checkDebugSigning = { project, androidExt ->
+    try {
+        if (androidExt != null && androidExt.hasProperty("buildTypes")) {
+            signDebugWithTheDebugKey(project, androidExt)
+        }
+    } catch (Throwable t) {
+        project.logger.lifecycle("Could not check the debug signing of ${project.path}: ${t.message}")
+    }
+}
+
+def watchAndroidPlugins = { project ->
+    ["com.android.application", "com.android.dynamic-feature"].each { pluginId ->
+        project.plugins.withId(pluginId) {
+            disableAndroidMinification(project)
+            // AGP 7+ locks the DSL before afterEvaluate runs (Input Leaf's
+            // signing change there had no effect); finalizeDsl is the last
+            // point a build type's signing config can still change.
+            def components = project.extensions.findByName("androidComponents")
+            if (components != null) {
+                components.finalizeDsl { androidExt -> checkDebugSigning(project, androidExt) }
+            }
+            project.afterEvaluate {
+                disableAndroidMinification(project)
+                if (components == null) {
+                    checkDebugSigning(project, project.extensions.findByName("android"))
+                }
+            }
+        }
+    }
+}
+
+// Kahon (2026-10-22) builds with Gradle's isolated projects, which rejects
+// reaching subprojects through allprojects ("Project ':' cannot access
+// 'Project.plugins' functionality on subprojects via 'allprojects'").
+// gradle.lifecycle.beforeProject (Gradle 8.8+) runs in each project's own
+// context; older Gradle keeps allprojects.
+if (gradle.metaClass.respondsTo(gradle, "getLifecycle")) {
+    gradle.lifecycle.beforeProject { project -> watchAndroidPlugins(project) }
+} else {
+    allprojects { project -> watchAndroidPlugins(project) }
+}

@@ -1,0 +1,3 @@
+Reason: an external contract prevents the correction: impact not confirmed
+
+`Util.md5Hex` uses MD5 for both image file names and a token derived from the server password and a salt (`app/src/main/java/github/paroj/dsub2000/util/Util.java:393-404,1000-1009`; `app/src/main/java/github/paroj/dsub2000/util/FileUtil.java:268-296,322-323,349-350`). The [Subsonic REST API authentication specification](https://www.forum.subsonic.org/pages/api.jsp) specifies MD5 for that token. Changing the shared digest to SHA-256 would change the token sent to the server and break that contract. The report identifies a rule violation, but a security impact in this app was not established.

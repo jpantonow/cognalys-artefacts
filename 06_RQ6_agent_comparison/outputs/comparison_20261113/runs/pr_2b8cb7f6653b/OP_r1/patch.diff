@@ -1,0 +1,57 @@
+diff --git a/app/src/main/java/com/vauth/salty/utils/HashUtils.kt b/app/src/main/java/com/vauth/salty/utils/HashUtils.kt
+index 55c4cbb..c3db601 100644
+--- a/app/src/main/java/com/vauth/salty/utils/HashUtils.kt
++++ b/app/src/main/java/com/vauth/salty/utils/HashUtils.kt
+@@ -5,6 +5,7 @@ import com.vauth.salty.BuildConfig
+ import java.nio.charset.StandardCharsets
+ import java.security.MessageDigest
+ import java.security.SecureRandom
++import javax.crypto.AEADBadTagException
+ import javax.crypto.Cipher
+ import javax.crypto.SecretKeyFactory
+ import javax.crypto.spec.GCMParameterSpec
+@@ -22,10 +23,9 @@ object HashUtils {
+ 
+     fun encode(message: String, salt: String): String {
+         try {
+-            val key = deriveKey(salt)
+-            
+             val iv = ByteArray(GCM_IV_LENGTH)
+             SecureRandom().nextBytes(iv)
++            val key = deriveKey(salt, iv)
+             
+             val cipher = Cipher.getInstance(ALGORITHM)
+             cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
+@@ -48,11 +48,18 @@ object HashUtils {
+ 
+             val iv = combined.copyOfRange(0, GCM_IV_LENGTH)
+             val encryptedBytes = combined.copyOfRange(GCM_IV_LENGTH, combined.size)
+-            val key = deriveKey(salt)
++            val key = deriveKey(salt, iv)
+             
+             val cipher = Cipher.getInstance(ALGORITHM)
+             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
+-            val decryptedBytes = cipher.doFinal(encryptedBytes)
++            val decryptedBytes = try {
++                cipher.doFinal(encryptedBytes)
++            } catch (e: AEADBadTagException) {
++                // Messages from earlier versions did not include the IV in the key derivation.
++                val legacyKey = deriveKey(salt)
++                cipher.init(Cipher.DECRYPT_MODE, legacyKey, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
++                cipher.doFinal(encryptedBytes)
++            }
+             
+             return String(decryptedBytes, StandardCharsets.UTF_8)
+             
+@@ -67,9 +74,9 @@ object HashUtils {
+         return hashBytes.joinToString("") { "%02x".format(it) }
+     }
+     
+-    private fun deriveKey(userSalt: String): SecretKeySpec {
++    private fun deriveKey(userSalt: String, randomSalt: ByteArray = byteArrayOf()): SecretKeySpec {
+         val appSalt = BuildConfig.APP_SALT.toByteArray(StandardCharsets.UTF_8)
+-        val combinedSalt = appSalt + userSalt.toByteArray(StandardCharsets.UTF_8)
++        val combinedSalt = appSalt + userSalt.toByteArray(StandardCharsets.UTF_8) + randomSalt
+         
+         val spec = PBEKeySpec(
+             userSalt.toCharArray(),

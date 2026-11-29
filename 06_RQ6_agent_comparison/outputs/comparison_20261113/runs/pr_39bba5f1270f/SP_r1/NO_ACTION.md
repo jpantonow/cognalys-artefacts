@@ -1,0 +1,7 @@
+Reason: violation without security impact (provider-generated IV)
+
+RVSec reported that the IV given to `GCMParameterSpec` in the Android `SecretEncryption.decrypt` was not observed to come from a randomized source. In the code, that IV is not chosen by the app. `encrypt` calls `cipher.init(Cipher.ENCRYPT_MODE, getKey())` without an IV, so the AndroidKeyStore provider generates a fresh one, and the code stores `cipher.iv` as the first 12 bytes of the output. `decrypt` only reads those 12 bytes back and passes them to `GCMParameterSpec(128, iv)`. The tag length of 128 bits is a value the rule accepts. No constant, `Random`, or time-based IV exists in the class.
+
+The only way to make the checker see a "randomized" value at that call would be for the app to generate the IV itself and give it to `encrypt`. The key is created through `KeyGenParameterSpec` without turning off randomized encryption, so the keystore refuses an IV supplied by the caller and every encryption would fail. Relaxing that setting does not affect the key that already exists on users' devices. It would also weaken the guarantee that the provider picks every IV. Moving or copying the IV bytes in `decrypt` would not change anything RVSec sees.
+
+I did not change any source file, so nothing was built. I did no web research in this session; the Android behaviour I rely on (default randomized encryption, provider-generated IV returned by `getIV()`) is from the documentation as I know it and was not re-fetched.

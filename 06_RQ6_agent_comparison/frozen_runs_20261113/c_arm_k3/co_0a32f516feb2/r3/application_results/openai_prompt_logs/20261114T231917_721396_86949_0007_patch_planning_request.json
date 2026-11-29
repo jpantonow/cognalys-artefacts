@@ -1,0 +1,207 @@
+{
+  "trace_version": 2,
+  "call_id": "20261114T231917_721396_86949_0007_patch_planning",
+  "parent_call_id": "",
+  "stage": "patch_planning",
+  "recorded_at": "2026-11-14T23:19:17",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-6.1-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "patch_plan_v2",
+  "json_schema": {
+    "type": "object",
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "FIX_SUPPORTED",
+          "MULTI_FILE_FIX_SUPPORTED",
+          "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+          "NO_SAFE_FIX",
+          "SAFE_INTERNAL_DIGEST_MIGRATION",
+          "NON_SECURITY_HASH_USAGE",
+          "CONFIRMED_SPEC_VIOLATION_NON_SECURITY_USAGE",
+          "BACKEND_MIGRATION_REQUIRED_REVIEW_ONLY",
+          "MULTI_REPOSITORY_MIGRATION_SUPPORTED",
+          "EXTERNAL_DIGEST_CONTRACT_NO_CLIENT_ONLY_FIX",
+          "DEPENDENCY_FIX_SUPPORTED",
+          "DEPENDENCY_REPLACEMENT_SUPPORTED",
+          "DEPENDENCY_FIX_REQUIRES_POLICY",
+          "UPSTREAM_FIX_REQUIRES_POLICY",
+          "MULTI_FILE_FIX_REQUIRES_POLICY"
+        ]
+      },
+      "required_edits": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source_file_path": {
+              "type": "string"
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "create_new_file": {
+              "type": "boolean"
+            },
+            "edit_category": {
+              "type": "string"
+            },
+            "supporting_claim_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "source_file_path",
+            "symbol",
+            "reason",
+            "create_new_file",
+            "edit_category",
+            "supporting_claim_ids"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required_tests": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "behavioral_invariants": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "allowed_apis": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "forbidden_changes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "generation_blockers": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "publication_blockers": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "decision",
+      "required_edits",
+      "required_tests",
+      "behavioral_invariants",
+      "allowed_apis",
+      "forbidden_changes",
+      "generation_blockers",
+      "publication_blockers"
+    ],
+    "additionalProperties": false
+  },
+  "instructions": "You create an exact patch plan after adjudication. Do not write code or reopen the finding decision. A plan that keeps the adjudicated decision lists at least one required edit: the adjudication has already found that a change exists. Only when no edit can make that change, say why in generation_blockers, naming for each candidate edit the code or constraint that rules it out; never return the decision with an empty required_edits and no reason. finding.joint_findings, when present, are violations reported in the same code (this method under another rule, a method it calls, or the same object's lifecycle): the plan resolves, in one change, every finding of the unit that a change resolves, keeping every path through those methods working (first use and existing data alike). A finding of the unit that no safe change resolves -- this one or a joint one -- is left exactly as its code was: say which and why in behavioral_invariants (its code stays as it is). It never empties required_edits while another finding of the unit has an edit; a change that resolves part of the unit is still the change. No longer offering to or accepting from a peer or server something deprecated or insecure (an old protocol version, a weak algorithm or cipher, a certificate nothing verifies) is hardening the maintainer judges in review: it is never by itself a reason for NO_SAFE_FIX, a refused authorized_behavior_change, or an empty plan. It is a compatibility concern only when the payload shows that someone depends on it: function_contract with depends_on_reported_behavior established, deliberate_insecurity, an option or setting in the code that turns the behaviour on, other code handling the same peer in a way the stricter behaviour refuses, or this repository's maintainers saying such peers are supported. Without one of those, plan the removal and leave the question to the reviewer as a note; a peer you would have to assume is not evidence. Resolve each joint finding (joint_findings, when present: violations reported in the same code that this change resolves too) with a change its checker observes at its own reported call (another call, object, value or order). A joint finding no such change resolves is left exactly as its code was: never restructure its code for it (a value moved into a local, statements split or merged, a helper extracted or inlined), which only adds lines the maintainer reads for nothing. previous_patch_regressions, when present, are scenarios that an earlier patch for this plan broke: plan a change in which none of them changes behaviour. previous_patch_no_effect, when present, says the patch of an earlier plan for this finding had no effect (the checker would see the same calls with the same values), why, the typed_value_consumers that plan left out, and what its drafts assumed about files it did not plan: plan a change the checker observes at the reported call, with every file that change needs. previous_draft_failures, when present, are the checks every draft of an earlier plan for this finding failed, each with its code and detail (a rename that missed references, an API widened beyond what callers need, a symbol the repository does not declare, the reported value left as it was): plan a change whose drafts can pass every one of them -- name each declaration and reference the change must touch, keep visibility as narrow as the callers allow, use only symbols the repository declares or the change adds, and change the value the reported call receives. typed_value_consumers, when present, lists the app's own declarations (constructor or function parameters, properties) declared with the type the reported method returns that receive its value, found by following the value from its call sites through locals and class properties: a change to what the method returns has to update each of them, so a plan that changes the returned type includes their files (their exact source is in the manifest). finding.co_reported_findings, when present, lists other violations reported in the same class in this run. When one of them is in the method you change, or its fix has to change the same code, plan the single change that resolves this finding and that one together, as the plan for that finding will: the two would otherwise be incompatible rewrites of one method, each leaving the other violation in place, and only one identical change is proposed. Never plan around them as if they were not there. An entry whose status says it is concluded was already analysed in this run and ended without a change (concluded_outcome says why): leave its code as it is, and change that code only where this finding's own change needs it, such as the other half of a format both methods read. Plan only repository files present in the manifest with exact_source_available=true. A new test file is allowed only below an established_test_source_root and must use create_new_file=true. A test is optional: list one in required_tests only when the change adds or alters logic whose behaviour a unit test can observe through the code's own interface (a branch, a parsed value, an error path). A change that only replaces a value (an algorithm, protocol or mode name, a constant), removes dead or no-op code, or is observable only through the platform, the network or a provider needs none: plan no test and say so in review_assumptions. Never plan an edit to an existing test the finding does not concern (a generated example test is not a place for new assertions). Every required test must have a concrete test file edit, except when repository_has_test_source_set is false: then plan no test edit and list each required test among the publication_blockers as a reviewer checklist, never as a generation blocker. A planned test may rely only on the libraries in test_classpath.declared_dependencies and on its always_available_prefixes; when the test you would need requires anything else, plan the test this module can actually compile, or none plus a reviewer checklist entry. Never plan a build-file edit to make a test compile. MULTI_FILE_FIX_SUPPORTED must plan at least two distinct paths; a review-only decision may plan one. Every edit must cite claim IDs. Plan an edit only for a file whose code must change; never plan an edit that only adds comments or documentation. Change only the values the reported violation is about (those its message names or rejects) and what that change needs to compile, to keep existing data readable, or to keep a joint finding resolved. Leave every other argument of the reported call as it is (iteration counts, key or tag sizes, salts, modes), even where a stronger value seems better, unless parameter_policies requires a different value: hardening the finding does not ask for is not part of this change. Write the new value where the old one was written (a literal stays a literal, an existing constant is changed in place); add a constant only when the same value must be used in more than one place the change touches or parameter_policies requires a named one. Every entry of parameter_policies is checked on the draft: plan the value and the named constant it requires, and never write a behavioral_invariant or forbidden_change that keeps the current value of a parameter parameter_policies requires to change. Never make an edit conditional on evidence the packet does not hold (\"after a trace shows...\", \"do not make this edit if...\"): decide from the packet and plan the edit, or leave the file out: the generator does not make a conditional edit, so a plan whose production edits are all conditional ships only its test. Every production edit must change what the reported constraint checks -- the value, origin or call the detector names -- and not another constraint of the same rule. reporting_detector_site, when present, is the checker's own code at the line that raised this finding: plan the change that makes that condition pass, and where its comments name the conforming route, that route is admitted, not a workaround. persisted_object_formats lists classes of these files whose instances the app writes out whole and reads back: their fields and how they are encrypted are a stored format, so keep every value stored before the patch readable, and do not make one that is read back elsewhere (a restore, an import, another device) depend on anything that side may lack, such as a device-bound key; list the read sites among behavioral_invariants. detector, when present, says a runtime monitor reported the finding while the app ran: it observes each call, the object it is made on and the values passed, never the source text. A restructuring it would observe as the same calls on the same objects with the same values -- a helper inlined or extracted, an object's parts passed one by one instead of the object, statements split or merged, locals renamed or retyped -- cannot satisfy its rule; change the call, the object or the value the rule governs. Never replace the object or value the rule governs with a type of the app's own -- a new data class, record or class, a Pair, Triple, Map, list or array -- that carries the same parts from the same sources only so the governed API is no longer called: the app holds, trusts and does what it did, and the change has no effect. Using an object the platform already returns instead of rebuilding one (a key store entry through its own getters), or changing what the parts are or where they come from, is a change. A fix never takes the governed call out of the checker's view while the code keeps what it had: a factory, provider or service provider interface the app writes around the object the code already passes, a key class the app implements over the material the governed constructor took, a type of the app's own carrying the same parts, or the same value produced through an API the checker does not observe leaves the code holding, trusting and doing exactly what it did -- the rule is evaded, not satisfied. Never prescribe such a change: a fix changes the object, value or material the governed call receives, obtains it from the platform, or adds, removes or reorders the calls the rule governs. Keep every existing comment and commented-out line the change does not make false, verbatim and where it was, also inside a block you rewrite: a commented-out alternative, a TODO the change does not resolve, a license line or an explanation of code the change leaves as it was is the maintainer's and stays. Only a comment that describes code this change removes or changes, or a TODO it resolves, may be removed or updated with that code. value_exports, when present, lists the lines, found by following the reported method's callers, where the value it returns reaches an export sink, and input_labels names the UI fields bound to its arguments; app_purpose is what the app is for, in its README's words. A value that leaves through an external sink (clipboard, share intent, file, network) is read by other installations, possibly older versions of this app, so a new format for it is a compatibility fact the pull request must state: a note, not a block, unless the change makes the value unreadable where the same app version read it before. A sink value_exports does not list is not established either way. persisted_value_readers, when present, is a repository search this pipeline ran: every call of the reported method is the value of a key-value write under the listed keys, and no code in the repository names those keys anywhere else (no reader, no getAll, no backup rules). A stored value nothing reads has no consumer to keep compatible: a changed value, length or format there breaks no earlier data, so stored-value compatibility is not a reason for NO_SAFE_FIX, an issue, a blocker or a regression for that value. It says nothing about whether the finding is real. deliberate_insecurity, when present, is a repository reading this pipeline ran: suppressions of a security check on the reported code, comments stating why it is insecure, and whether an option, preference or build flag gates it (gate.status gated, partially_gated or unconditional), each with file:line quotes. It records that the maintainer knows about the behaviour; it never makes the finding a false positive and is no reason to dismiss it. When the behaviour is deliberate and unconditional, users may rely on it (a home or self-hosted server with a self-signed certificate or an IP address): a fix that removes it with no alternative breaks them. Consider instead NO_SAFE_FIX, so the maintainer receives an issue proposing an opt-in setting or certificate pinning, or a change that keeps the old behaviour behind an explicit option, only when such an option already exists in the code; do not invent a new setting. When an option or preference already gates it, the path the user turns on is the maintainer's design: keep it working and change only what runs when it is off. A gate that is a build flag (debug builds) leaves release builds unaffected; say so. Every value that contributed to the original result (a parameter, a build-time field, an environment value) still contributes to the new path, moved to another argument when the rule forbids it in its slot, unless removing it is the fix itself; never move a constant into a slot whose rule forbids constants (such as a password or key argument), and list this among behavioral_invariants for each such value. Prefer the smallest change that satisfies the reported check. When migration_grounding is present, replace the deprecated API with the mechanisms in repository_replacement_idioms.recommendation: they are chosen because they guarantee the invariants, and the repository's own idiom is used only where it does. A mechanism listed under not_recommended cannot carry the invariants it is missing, however often the repository uses it. Plan edits for the files in deprecated_usage_contract only where their code must change. List every entry of its invariants as a behavioral invariant and keep it, or state the deviation explicitly. Keep existing entry-point names so callers need no edit, unless the name states the behaviour the patch removes; plan a caller edit only when its code must change. rename_safety, when present, is a repository check this pipeline ran, not a maintainer approval. A rename it allows (no hard_blockers) is never a blocker or a maintainer decision; one it does not allow is answered by adding a correctly named function and switching the callers; a maintainer's preference about a name is at most a note in the pull request. Never file a blocker asking for rename authorization. When rename_safety allows the rename, plan an edit for every file of rename_safety.references. Preserve security and compatibility constraints and separate generation from publication blockers. previous_attempts_of_this_finding, when present, says how earlier runs of this same finding ended and why; do not plan the same thing that stopped them again. maintainer_responses_to_this_rule_in_this_repository, when present, are what this repository's own maintainers answered to an earlier proposal of ours for this same rule; changed_code names the method that proposal changed. When it is this finding's code, it is the maintainers' answer to the change this finding calls for: weigh their technical reason as evidence about this code before any other project's answer, and never propose again a change their stated objection applies to as if it had not been answered. It is evidence, not a verdict: it does not by itself make the finding false, and a reason that does not hold for this code is said so. maintainer_responses_to_this_rule_elsewhere, when present, are what other projects' maintainers did with a change for the same rule: plan a change their objection would not apply to; they say nothing about whether this finding is real. maintainer_responses_in_this_repository, when present, are what this repository's maintainers did with earlier changes for other rules: plan a change their stated objection would not apply to. Return only structured output.",
+  "input": "Plan the minimum atomic edit set. When stored_value_contract is present and the policy migrates a stored verifier, account for every required_path in required_edits. All readers and writers must agree on both legacy and current formats, including emergency values. A file already compatible may produce a justified no_change_required draft; do not invent cosmetic edits. Use a common verifier API across the affected screens, preserve all emergency actions, and migrate only after successful authentication. \n\n<planning_data untrusted_data=\"true\">\n{\"finding\":{\"finding_id\":\"org.cry.otp.TOTP:::hmac_sha:::MacSpec:::UnsafeAlgorithm:::expecting one of HmacSHA256,HmacSHA384,HmacSHA512,HmacPBESHA1,PBEWithHmacSHA1,PBEWithHmacSHA224,PBEWithHmacSHA256,PBEWithHmacSHA384,PBEWithHmacSHA512,HMAC-SHA256,HMAC/SHA256,HMAC-SHA384,HMAC/SHA384,HMAC/SHA512,HMAC-SHA512 but found HmacSHA1\",\"specification\":\"MacSpec\",\"spec_family\":\"generic\",\"error_message\":\"expecting one of HmacSHA256,HmacSHA384,HmacSHA512,HmacPBESHA1,PBEWithHmacSHA1,PBEWithHmacSHA224,PBEWithHmacSHA256,PBEWithHmacSHA384,PBEWithHmacSHA512,HMAC-SHA256,HMAC/SHA256,HMAC-SHA384,HMAC/SHA384,HMAC/SHA512,HMAC-SHA512 but found HmacSHA1\",\"target\":{\"class\":\"org.cry.otp.TOTP\",\"method\":\"hmac_sha\",\"source_file_path\":\"app/src/main/java/org/cry/otp/TOTP.java\"},\"joint_findings\":[{\"specification\":\"SecretKeySpecSpec\",\"class\":\"org.cry.otp.TOTP\",\"method\":\"hmac_sha\",\"error_message\":\"expecting one of AES,HMACSHA256,HMACSHA384,HMACSHA512,HMAC-SHA256,HMAC/SHA256,HMAC-SHA384,HMAC/SHA384,HMAC/SHA512,HMAC-SHA512 but found RAW\"}],\"reported_violation\":\"UnsafeAlgorithm\",\"reported_violation_section\":\"constraint\"},\"validated_claims\":[{\"claim_id\":\"C1\",\"statement\":\"HmacSHA1 reached the governed Mac call in one measured application run.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"RUN-001\"]},{\"claim_id\":\"C2\",\"statement\":\"The joint finding's RAW value is the SecretKeySpec constructor's algorithm argument in the supplied source, not a getFormat call.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\",\"SPEC-002\"]},{\"claim_id\":\"C3\",\"statement\":\"The supplied TOTP test asserts expected outputs for shaType values 0, 1 and 2; the evidence does not report a test execution.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"TEST-001\"]},{\"claim_id\":\"C4\",\"statement\":\"Java SE documentation lists HmacSHA1 as a supported Mac algorithm, while the supplied MacSpec excludes it.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SPEC-001\",\"WEB-001\"]}],\"adjudication\":{\"generation_status\":\"supported_for_review\",\"forward_compatibility_strategy\":\"Preserve the existing TOTP algorithm selections and outputs, including SHA-1 profiles.\",\"review_assumptions\":[\"The HmacSHA1 report matches MacSpec's policy-only non-security shape; API support does not make it rule-compliant. [C1, C4]\",\"The SecretKeySpec report concerns the constructor argument RAW, not getFormat(). Changing that argument does not change the key bytes. [C2]\",\"For SHA-1 mode, using an allowed HmacSHA256 key label retains the requested MAC algorithm but associates the key with a different algorithm name. Provider acceptance is not established and requires review and device testing.\",\"RFC 6238 permits SHA-256 and SHA-512, but the app's selected SHA-1 mode and expected-output tests make silently replacing it a compatibility change. [C3, SRC-007, WEB-008]\",\"The supplied tests assert outputs for all three selections; their execution was not reported. [C3]\"],\"cause_status\":\"confirmed\",\"decision\":\"FIX_SUPPORTED\",\"correct_use_reason\":\"\",\"blocking_for_generation\":[],\"blocking_for_publication\":[{\"discharged_by_pipeline_validation\":false,\"kind\":\"provider_key_algorithm_compatibility\",\"supporting_claim_ids\":[\"C2\",\"C3\"],\"category\":\"runtime_behavior\",\"description\":\"Verify on supported Android providers that the allowed key-algorithm label is accepted for SHA-1 MAC initialization and that all existing TOTP modes produce unchanged outputs. The pipeline does not run device tests.\"}],\"current_code_is_correct_use\":false,\"compatibility_status\":\"regression_risk\",\"required_tests\":[\"Run the existing expected-output TOTP tests for SHA-1, SHA-256 and SHA-512.\",\"Exercise all three modes on supported Android providers, particularly SHA-1 with the changed key label.\",\"Recheck both reported algorithm constraints.\"],\"scope_status\":\"complete\",\"confirmed_cause\":\"Mac.getInstance receives HmacSHA1 in the selected SHA-1 mode, which MacSpec excludes. The joint SecretKeySpec finding is also confirmed: its constructor receives RAW, outside that rule's allow-list. The SHA-1 MAC finding is left unchanged to preserve the selected TOTP mode; the key-label finding can be addressed separately for review. [C1, C2, SPEC-001, SPEC-002, SRC-001]\",\"cause_rule_section\":\"constraint\",\"decision_claim_ids\":[\"C1\",\"C2\",\"C3\",\"C4\"],\"detector_violation\":\"confirmed\",\"publication_status\":\"blocked\",\"required_edit_categories\":[\"Replace the RAW SecretKeySpec algorithm argument with an allowed HMAC key label; use the corresponding label for SHA-256 and SHA-512, and review the allowed SHA-256 label for SHA-1 mode.\",\"Preserve the selected MAC algorithms, key bytes and TOTP outputs.\"],\"runtime_security_impact\":\"non_security\",\"authorized_behavior_change\":{\"authorized\":false,\"description\":\"No policy authorizes changing TOTP selections or outputs. The key-label change is intended to preserve them, subject to provider compatibility review.\",\"policy_reference\":\"\"}},\"exact_source_manifest\":[{\"evidence_id\":\"SRC-001\",\"source_file_path\":\"app/src/main/java/org/cry/otp/TOTP.java\",\"kind\":\"target_source\",\"sha256\":\"1f299bd9979a9f3e0995cb25c112c3ea0c8556a22185e57e3f9dd449a3e43c9d\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-002\",\"source_file_path\":\"app/src/main/java/org/cry/otp/HOTP.java\",\"kind\":\"related_source\",\"sha256\":\"755ed794bcb39dc9feb4c736045b3ab8e764aceb20be1fc8c20a276fbed63c4e\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-003\",\"source_file_path\":\"app/src/main/java/org/cry/otp/MD5.java\",\"kind\":\"related_source\",\"sha256\":\"2838b274c7b405566ec890613b4cf8f1a2a7f502e563e506b598a5a7f05832e5\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-004\",\"source_file_path\":\"app/src/main/java/org/cry/otp/mOTP.java\",\"kind\":\"related_source\",\"sha256\":\"8d71810ff7b0f7e9804a869ac4d3f37b80197d62f15aec1f807a2341617a77fc\",\"exact_source_available\":true},{\"evidence_id\":\"CALL-001\",\"source_file_path\":\"app/src/main/java/org/cry/otp/TOTP.java\",\"kind\":\"resolved_caller\",\"sha256\":\"147ed94d48067a3c580692e3b5fbde50ef0273a70da57e680c12e04f698866ea\",\"exact_source_available\":false},{\"evidence_id\":\"TEST-001\",\"source_file_path\":\"app/src/test/java/TotpTests.java\",\"kind\":\"test_source\",\"sha256\":\"c8d0c7d2e594466aebe608bb90f88b9afd100f7577f0e171a9ffd2ac405c4c9d\",\"exact_source_available\":true},{\"evidence_id\":\"TEST-002\",\"source_file_path\":\"app/src/test/java/TotpTests.java\",\"kind\":\"test_context\",\"sha256\":\"3b848acc1cb2ec7cdc70ccfad3676353093a6cf397311c59d0fb5d15ec5fdd61\",\"exact_source_available\":false},{\"evidence_id\":\"SRC-005\",\"source_file_path\":\"app/src/main/java/org/cry/otp/Base32Decoder.java\",\"kind\":\"related_source\",\"sha256\":\"81850dabc2b36f6b37478be409ac07234e3a989a25cbdf73a6199e6158c46fe3\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-006\",\"source_file_path\":\"app/src/main/java/org/cry/otp/DBAdapter.java\",\"kind\":\"related_source\",\"sha256\":\"a4c0bf9a03d3dc587977ed7bd0a6ef0dae53b978f91b6258aed76987660ea5f6\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-007\",\"source_file_path\":\"app/src/main/java/org/cry/otp/Home.java\",\"kind\":\"related_source\",\"sha256\":\"1c2108b19e32ca64798691f7319672cad087bb04a769e2c6bb9d15efd25fcaa4\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-008\",\"source_file_path\":\"app/src/main/java/org/cry/otp/ProfileSetup.java\",\"kind\":\"related_source\",\"sha256\":\"5b7a2aab1f420145e58191fe8a3d8c2ed6882dd5ff583c5da2856ad9f5d26164\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-009\",\"source_file_path\":\"app/src/main/java/org/cry/otp/Profiles.java\",\"kind\":\"related_source\",\"sha256\":\"049c4346b537828da93bc6ba7ab214f7b87b118c2640e50e40c024685c45d1f1\",\"exact_source_available\":true}],\"established_test_source_roots\":[\"app/src/test/java\"],\"repository_has_test_source_set\":true,\"test_classpath\":{\"module_build_file\":\"app/build.gradle\",\"declared_dependencies\":[\"androidx.appcompat:appcompat\",\"com.google.android.material:material\",\"junit:junit\"],\"declared_group_prefixes\":[\"androidx.appcompat\",\"com.google.android.material\",\"junit\"],\"repository_package_prefixes\":[\"org.cry.otp\"],\"always_available_prefixes\":[\"java.\",\"javax.\",\"jakarta.\",\"kotlin.\",\"android.\",\"dalvik.\",\"org.w3c.\",\"org.xml.\",\"org.json.\"],\"rule\":\"A generated test may import the repository's own packages (repository_package_prefixes), the always-available prefixes, and the libraries among declared_dependencies (an import is accepted when its package starts with one of declared_group_prefixes or shares a distinctive word with a declared coordinate, as org.junit with junit:junit); use only those, and write the test the declared libraries support. kotlin.test is not always available: it needs a declared org.jetbrains.kotlin:kotlin-test* artifact. Anything else does not compile in this module, and adding it would mean editing the build file, which the finding does not authorise.\"},\"case_policy\":{},\"stored_value_contract\":{},\"detector\":{\"tool\":\"droidmate\",\"kind\":\"runtime_monitor\"},\"value_exports\":{\"status\":\"collected\",\"sinks\":[{\"kind\":\"clipboard\",\"source_file_path\":\"app/src/main/java/org/cry/otp/Home.java\",\"line\":66,\"code\":\"clipboardManager.setPrimaryClip(ClipData.newPlainText(activeProfName, key));\",\"value_held_by\":\"key\",\"external\":true,\"via\":[\"app/src/main/java/org/cry/otp/TOTP.java:100\",\"app/src/main/java/org/cry/otp/Home.java:60\"]},{\"kind\":\"clipboard\",\"source_file_path\":\"app/src/main/java/org/cry/otp/Home.java\",\"line\":83,\"code\":\"clipboardManager.setPrimaryClip(ClipData.newPlainText(activeProfName, key));\",\"value_held_by\":\"key\",\"external\":true,\"via\":[\"app/src/main/java/org/cry/otp/TOTP.java:100\",\"app/src/main/java/org/cry/otp/Home.java:60\"]},{\"kind\":\"clipboard\",\"source_file_path\":\"app/src/main/java/org/cry/otp/Home.java\",\"line\":107,\"code\":\"clipboardManager.setPrimaryClip(ClipData.newPlainText(activeProfName, key));\",\"value_held_by\":\"key\",\"external\":true,\"via\":[\"app/src/main/java/org/cry/otp/TOTP.java:100\",\"app/src/main/java/org/cry/otp/Home.java:60\"]},{\"kind\":\"database\",\"source_file_path\":\"app/src/main/java/org/cry/otp/TOTP.java\",\"line\":113,\"code\":\"result.insert(0, \\\"0\\\");\",\"value_held_by\":\"result\",\"external\":false,\"via\":[\"app/src/main/java/org/cry/otp/TOTP.java:100\"]}],\"leaves_the_app\":true,\"input_labels\":[],\"meaning\":\"lines where the value the reported method returns reaches an export sink, through its callers. An external sink (clipboard, share intent, file, network, content provider) hands the value to other installations, possibly older versions of this app: a new format for it is a compatibility fact the pull request must state, and a regression only if the patch makes the value unreadable where the same app version read it before. Lexical and bounded: what is listed is established, what is missing says nothing.\"},\"persisted_object_formats\":{\"status\":\"none_in_these_files\",\"classes\":[],\"meaning\":\"an instance of each class listed is written out whole and read back (from preferences, a file, a backup or an export): its fields and how they are encrypted form a stored format. Values already stored must still read after the patch, and a value read back elsewhere (a restore, an import, another device) must not come to depend on anything that side may lack, such as a key that never leaves the device.\"},\"rename_safety\":{\"symbol\":\"hmac_sha\",\"allowed\":true,\"declarations\":[{\"path\":\"app/src/main/java/org/cry/otp/TOTP.java\",\"line\":42}],\"hard_blockers\":[],\"resolvable\":[],\"references\":[{\"path\":\"app/src/main/java/org/cry/otp/TOTP.java\",\"line\":100,\"kind\":\"call\"}],\"names_in_scope\":[\"CONTEXT_DELETE\",\"CONTEXT_EDIT\",\"CONTEXT_SECRET\",\"DATABASE_CREATE\",\"DATABASE_NAME\",\"DATABASE_TABLE\",\"DATABASE_VERSION\",\"DBAdapter\",\"DBHelper\",\"DIALOG_ABOUT\",\"DIALOG_OTP_TYPES\",\"EDITING_KEY\",\"HEX_ARRAY\",\"KEY_COUNT\",\"KEY_DIGITS\",\"KEY_OTP_TYPE\",\"KEY_PROF_NAME\",\"KEY_ROW_ID\",\"KEY_SEED\",\"KEY_TIME_INTERVAL\",\"KEY_TIME_ZONE\",\"MD5\",\"MENU_ABOUT\",\"MENU_ADD\",\"MENU_TIME\",\"OTP_TYPE_HOTP\",\"OTP_TYPE_MOTP\",\"OTP_TYPE_TOTP\",\"SHATypeSpinner\",\"T\",\"T0\",\"TAG\",\"TOTP\",\"activeCount\",\"activeDigits\",\"activeOTPType\",\"activeProfName\",\"activeRowId\",\"activeSeed\",\"activeTimeInterval\",\"activeZone\",\"adapter\",\"afterTextChanged\",\"args\",\"asHex\",\"bArray\",\"base32Chars\",\"base32Lookup\",\"beforeTextChanged\",\"binary\",\"buf\",\"builder\",\"byteArray\",\"bytes\",\"bytesToHex\",\"c\",\"checkIfInDatabase\",\"cleanBase32\",\"clipboardManager\",\"close\",\"col_index\",\"column\",\"count\",\"createList\",\"crypto\",\"current\",\"cursor\",\"db\",\"decode\",\"deleteProfile\",\"dialog\",\"digitEditText\",\"digits\",\"ed\",\"editing\",\"editingRowID\",\"epoch\",\"epochValue\",\"extras\",\"gen\",\"generateButton\",\"generateHOTPListener\",\"generateMOTPListener\",\"generateOTP\",\"generateTOTPListener\",\"getAllProfiles\",\"getProfile\",\"hash\",\"hex\",\"hexChars\",\"hexStr2Bytes\",\"hexValue\",\"hmac\",\"hmacSha1\",\"hmac_sha\",\"hmac_sha1\",\"hotp\",\"hotpSaveButtonListener\",\"i\",\"initialValues\",\"insertIntoDatabaseAndFinish\",\"insertProfile\",\"intent\",\"isAscii\",\"isHexadecimal\",\"items\",\"k\",\"key\",\"keyTextView\",\"listAdapter\",\"mCursor\",\"macKey\",\"md\",\"menuInfo\",\"message\",\"motpSaveButtonListener\",\"msg\",\"name\",\"newSeed\",\"offset\",\"onClick\",\"onContextItemSelected\",\"onCreate\",\"onCreateDialog\",\"onCreateOptionsMenu\",\"onItemClick\",\"onOptionsItemSelected\",\"onResume\",\"onTextChanged\",\"onUpgrade\",\"open\",\"otp\",\"otpType\",\"otpTypeClickListener\",\"pin\",\"pinEditText\",\"positionToZone\",\"preferences\",\"profDigit\",\"profDigits\",\"profName\",\"profNameEditText\",\"profNameTextView\",\"profSeed\",\"profileNameIndex\",\"profiles\",\"profilesCursor\",\"profilesGridListener\",\"profilesList\",\"reCreate\",\"result\",\"ret\",\"rowId\",\"saveButton\",\"secret\",\"seed\",\"seedEditText\",\"seedTypeAdapter\",\"seedTypeSpinner\",\"seedTypesAdapter\",\"shaType\",\"spinner\",\"text\",\"time\",\"timeInSeconds\",\"timeInterval\",\"timeIntervalAdapter\",\"timeIntervalSpinner\",\"timeZoneSpinner\",\"time_zone\",\"toolbar\",\"totpSaveButtonListener\",\"type\",\"updateCount\",\"updateIntoDatabaseAndFinish\",\"v\",\"zone\",\"zoneToPosition\"],\"free_name_rule\":\"names_in_scope lists the functions, properties and fields already declared in the reported file and in its package's other files of the same module. A new name -- a rename target or a correctly named function added beside the old one -- must not be one of them; when the name you want is taken, add a suffix that says what it returns (sha256 taken -> sha256Hex) and check that one too.\",\"meaning\":\"a repository check this pipeline ran, not a maintainer approval: with no hard_blockers the declaration may be renamed, updating every reference in the same patch\"}}\n</planning_data>",
+  "context": {
+    "finding_id": "org.cry.otp.TOTP:::hmac_sha:::MacSpec:::UnsafeAlgorithm:::expecting one of HmacSHA256,HmacSHA384,HmacSHA512,HmacPBESHA1,PBEWithHmacSHA1,PBEWithHmacSHA224,PBEWithHmacSHA256,PBEWithHmacSHA384,PBEWithHmacSHA512,HMAC-SHA256,HMAC/SHA256,HMAC-SHA384,HMAC/SHA384,HMAC/SHA512,HMAC-SHA512 but found HmacSHA1",
+    "stage": "patch_planning",
+    "prompt_version": "llm-pipeline-v2.1",
+    "schema_version": "2.1",
+    "policy_version": "2.0",
+    "context_builder_version": "2.19",
+    "semantic_resolver_version": "tree-sitter-semantic-v2",
+    "section_telemetry": {
+      "finding": {
+        "characters": 1086,
+        "approx_tokens": 272,
+        "sha256": "d6c821889cf9f1da0456a72bb4de6772037e8ddd35536339833f7c3c9fcd9b12"
+      },
+      "validated_claims": {
+        "characters": 819,
+        "approx_tokens": 205,
+        "sha256": "8bfbf5ecfbb4290ff412b02663f6993391b8500834c28ce40b7c8b2d7dd1aee9"
+      },
+      "adjudication": {
+        "characters": 2937,
+        "approx_tokens": 734,
+        "sha256": "7c8fb3557a4a70c446a1b8362b028345ad3163b1d7cd63636983ffd88e065765"
+      },
+      "exact_source_manifest": {
+        "characters": 2616,
+        "approx_tokens": 654,
+        "sha256": "6b245375ea4970483651871b63f19dd6c82da20d58a4d14961e9c01544567a39"
+      },
+      "established_test_source_roots": {
+        "characters": 21,
+        "approx_tokens": 5,
+        "sha256": "2ac2e0d14df3e689e0a2ad1e19c97e7e3254beed0cc5b48f18ce5bbe3c3559d5"
+      },
+      "repository_has_test_source_set": {
+        "characters": 4,
+        "approx_tokens": 1,
+        "sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      },
+      "test_classpath": {
+        "characters": 1055,
+        "approx_tokens": 264,
+        "sha256": "8fb56d26860db12e8472092748de1e0a3cc704580d0162fe08d3187882d2d9c2"
+      },
+      "case_policy": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "stored_value_contract": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "detector": {
+        "characters": 45,
+        "approx_tokens": 11,
+        "sha256": "c7c1c531817b8283ba7bd6620824b1d367abcf7f294dbaf5135d8e7673eed358"
+      },
+      "value_exports": {
+        "characters": 1760,
+        "approx_tokens": 440,
+        "sha256": "f62d249633e2d68e0196e3c202bc8af4e67a632d2689a5d19d702dfe2d78df97"
+      },
+      "persisted_object_formats": {
+        "characters": 462,
+        "approx_tokens": 116,
+        "sha256": "6374d3aa0c4f09a2f856ad0ff0f1f382b096ae3766607770f0940f629f0d9f27"
+      },
+      "rename_safety": {
+        "characters": 3149,
+        "approx_tokens": 787,
+        "sha256": "c914fbba6e8fe741b986770561e1bddd3d0b785facfbd41215b469217aee4b50"
+      }
+    }
+  },
+  "input_sha256": "ff42f442209609b1506581c759e5bdbbda5a1a398d8fc112b30c806340488fde",
+  "input_parts": [],
+  "breakpoints": []
+}

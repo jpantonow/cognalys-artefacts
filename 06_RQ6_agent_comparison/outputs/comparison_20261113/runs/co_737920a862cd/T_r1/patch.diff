@@ -1,0 +1,32 @@
+diff --git a/shared/core/src/androidHostTest/kotlin/dev/hermeskotlin/core/gateway/MtlsKeyManagerTest.kt b/shared/core/src/androidHostTest/kotlin/dev/hermeskotlin/core/gateway/MtlsKeyManagerTest.kt
+index c45c2e6..e09de27 100644
+--- a/shared/core/src/androidHostTest/kotlin/dev/hermeskotlin/core/gateway/MtlsKeyManagerTest.kt
++++ b/shared/core/src/androidHostTest/kotlin/dev/hermeskotlin/core/gateway/MtlsKeyManagerTest.kt
+@@ -78,7 +78,7 @@ class MtlsKeyManagerTest {
+     @Test fun aPresentButUnmatchedSniHostnameNeverFallsThrough() {
+         // A known SNI host is authoritative: the picked certificate belongs to another host, never this one.
+         val pending = ClientCertAliases()
+-        pending.set("other.example.net", "other-cert")
++        pending.set("127.0.0.1", "other-cert")
+         connectedSocket().use {
+             assertNull(
+                 manager(pending, sniHost = "hermes.example.ts.net")
+diff --git a/shared/core/src/androidMain/kotlin/dev/hermeskotlin/core/gateway/ClientCerts.android.kt b/shared/core/src/androidMain/kotlin/dev/hermeskotlin/core/gateway/ClientCerts.android.kt
+index 369a9a1..053d30e 100644
+--- a/shared/core/src/androidMain/kotlin/dev/hermeskotlin/core/gateway/ClientCerts.android.kt
++++ b/shared/core/src/androidMain/kotlin/dev/hermeskotlin/core/gateway/ClientCerts.android.kt
+@@ -77,11 +77,10 @@ internal class MtlsKeyManager(
+ 
+     override fun chooseClientAlias(keyTypes: Array<String>, issuers: Array<Principal>?, socket: Socket?): String? {
+         // The socket address is usually numeric: OkHttp connects by IP, so the stored hostname never
+-        // matches it. The SNI host captured from the socket factory is authoritative; the socket host
+-        // stays as a second try (IP-literal gateways pick under the IP string, which matches it).
+-        // Nothing else is guessed: a handshake whose host matches no pick presents no certificate.
++        // matches it. The host captured from the socket factory is authoritative, including for
++        // IP-literal gateways. Use the socket address only when no host was captured.
+         val socketHost = (socket?.remoteSocketAddress as? InetSocketAddress)?.hostString
+-        return listOfNotNull(sniHost(), socketHost).distinct().firstNotNullOfOrNull { resolveAlias(it) }
++        return (sniHost() ?: socketHost)?.let(resolveAlias)
+     }
+ 
+     /** OkHttp handshakes on sockets, never engines, so there is no host to pick an alias for. */

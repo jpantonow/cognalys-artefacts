@@ -1,0 +1,195 @@
+diff --git a/app/src/main/kotlin/io/treehouses/remote/ssh/Encryptor.kt b/app/src/main/kotlin/io/treehouses/remote/ssh/Encryptor.kt
+index d80fa4a..61005a5 100644
+--- a/app/src/main/kotlin/io/treehouses/remote/ssh/Encryptor.kt
++++ b/app/src/main/kotlin/io/treehouses/remote/ssh/Encryptor.kt
+@@ -4,7 +4,9 @@ import java.security.MessageDigest
+ import java.security.SecureRandom
+ import java.util.*
+ import javax.crypto.Cipher
++import javax.crypto.SecretKeyFactory
+ import javax.crypto.spec.IvParameterSpec
++import javax.crypto.spec.PBEKeySpec
+ import javax.crypto.spec.SecretKeySpec
+ 
+ /*
+@@ -33,12 +35,16 @@ object Encryptor {
+     /** cipher algorithm (must be compatible with KEY_ALGORITHM)  */
+     private const val CIPHER_ALGORITHM = "AES/CBC/PKCS5Padding"
+ 
++    private const val FORMAT_VERSION: Byte = 1
++    private const val IV_SIZE = 16
++
+     /**
+      * Encrypt the specified cleartext using the given password.
+      * With the correct salt, number of iterations, and password, the decrypt() method reverses
+      * the effect of this method.
+      * This method generates and uses a random salt, and the user-specified number of iterations
+-     * and password to create a 16-byte secret key and 16-byte initialization vector.
++     * and password to derive a 16-byte secret key with PBKDF2. The cipher generates
++     * a random 16-byte initialization vector, stored after a version byte before the ciphertext.
+      * The secret key and initialization vector are then used in the AES-128 cipher to encrypt
+      * the given cleartext.
+      *
+@@ -64,27 +70,17 @@ object Encryptor {
+         /* generate salt randomly */
+         SecureRandom.getInstance(RNG_ALGORITHM).nextBytes(salt)
+ 
+-        /* compute key and initialization vector */
+-        val shaDigest = MessageDigest.getInstance(DIGEST_ALGORITHM)
+-        var pw = password.toByteArray(charset(CHARSET_NAME))
+-        pw = computePw(iterations, pw, salt, shaDigest)
+-
+-        /* extract the 16-byte key and initialization vector from the SHA-256 digest */
+-        val key = ByteArray(16)
+-        val iv = ByteArray(16)
+-        System.arraycopy(pw, 0, key, 0, 16)
+-        System.arraycopy(pw, 16, iv, 0, 16)
+-        Arrays.fill(pw, 0x00.toByte())
++        /* derive the 16-byte key from the password and salt */
++        val key = deriveKey(salt, iterations, password)
+ 
+         /* perform AES-128 encryption */
+         val cipher = Cipher.getInstance(CIPHER_ALGORITHM)
+-        cipher.init(
+-                Cipher.ENCRYPT_MODE,
+-                SecretKeySpec(key, KEY_ALGORITHM),
+-                IvParameterSpec(iv))
+-        Arrays.fill(key, 0x00.toByte())
+-        Arrays.fill(iv, 0x00.toByte())
+-        return cipher.doFinal(cleartext)
++        try {
++            cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, KEY_ALGORITHM))
++        } finally {
++            Arrays.fill(key, 0x00.toByte())
++        }
++        return byteArrayOf(FORMAT_VERSION) + cipher.iv + cipher.doFinal(cleartext)
+     }
+ 
+     /**
+@@ -92,7 +88,8 @@ object Encryptor {
+      * With the correct salt, number of iterations, and password, this method reverses the effect
+      * of the encrypt() method.
+      * This method uses the user-specified salt, number of iterations, and password
+-     * to recreate the 16-byte secret key and 16-byte initialization vector.
++     * to recreate the 16-byte secret key and reads the stored initialization vector.
++     * For older ciphertext without a version byte, it recreates both with SHA-256.
+      * The secret key and initialization vector are then used in the AES-128 cipher to decrypt
+      * the given ciphertext.
+      *
+@@ -116,6 +113,22 @@ object Encryptor {
+             iterations: Int,
+             password: String,
+             ciphertext: ByteArray?): ByteArray {
++        // Legacy CBC ciphertext has a length divisible by 16; the new header adds 17 bytes.
++        if (ciphertext != null && ciphertext.size % IV_SIZE == 1) {
++            require(ciphertext.size >= 1 + IV_SIZE * 2 && ciphertext[0] == FORMAT_VERSION) {
++                "Invalid encrypted key format"
++            }
++            val key = deriveKey(salt, iterations, password)
++            val cipher = Cipher.getInstance(CIPHER_ALGORITHM)
++            try {
++                cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, KEY_ALGORITHM),
++                        IvParameterSpec(ciphertext, 1, IV_SIZE))
++            } finally {
++                Arrays.fill(key, 0x00.toByte())
++            }
++            return cipher.doFinal(ciphertext, 1 + IV_SIZE, ciphertext.size - 1 - IV_SIZE)
++        }
++
+         /* compute key and initialization vector */
+         val shaDigest = MessageDigest.getInstance(DIGEST_ALGORITHM)
+         var pw = password.toByteArray(charset(CHARSET_NAME))
+@@ -139,6 +152,20 @@ object Encryptor {
+         return cipher.doFinal(ciphertext)
+     }
+ 
++    private fun deriveKey(salt: ByteArray, iterations: Int, password: String): ByteArray {
++        val chars = password.toCharArray()
++        val spec = try {
++            PBEKeySpec(chars, salt, iterations, 128)
++        } finally {
++            Arrays.fill(chars, '\u0000')
++        }
++        return try {
++            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec).encoded
++        } finally {
++            spec.clearPassword()
++        }
++    }
++
+     private fun computePw(iterations: Int, pw: ByteArray, salt: ByteArray, shaDigest: MessageDigest) : ByteArray {
+         var newPw = pw
+         for (i in 0 until iterations) {
+@@ -154,4 +181,4 @@ object Encryptor {
+         }
+         return newPw
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/app/src/test/kotlin/io/treehouses/remote/ssh/EncryptorTest.kt b/app/src/test/kotlin/io/treehouses/remote/ssh/EncryptorTest.kt
+new file mode 100644
+index 0000000..3d8ff4f
+--- /dev/null
++++ b/app/src/test/kotlin/io/treehouses/remote/ssh/EncryptorTest.kt
+@@ -0,0 +1,60 @@
++package io.treehouses.remote.ssh
++
++import org.junit.Assert.assertArrayEquals
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertThrows
++import org.junit.Test
++
++class EncryptorTest {
++    @Test
++    fun roundTripAcrossBlockBoundaries() {
++        for (size in listOf(0, 1, 15, 16, 17, 1024)) {
++            val cleartext = ByteArray(size) { it.toByte() }
++            val salt = ByteArray(8)
++            val ciphertext = Encryptor.encrypt(salt, 1000, "pässword 🔑", cleartext)
++
++            assertArrayEquals(cleartext, Encryptor.decrypt(salt, 1000, "pässword 🔑", ciphertext))
++        }
++    }
++
++    @Test
++    fun decryptLegacyRecordStartingWithVersionByte() {
++        // Fixture from the original SHA-256 derivation and AES-CBC format.
++        val ciphertext = hexBytes("013e52537ee268cf15ccb98a017f02fc73b7f32ffe5e62f0d75f04dd46dba4a6")
++
++        assertArrayEquals("108 saved SSH private key".toByteArray(),
++                Encryptor.decrypt(hexBytes("0011223344556677"), 1000, "pässword 🔑", ciphertext))
++    }
++
++    @Test
++    fun decryptPbkdf2Record() {
++        // PBKDF2-HMAC-SHA1 (128 bits, 1733 iterations) and AES-CBC, calculated independently.
++        val ciphertext = hexBytes("0100112233445566778899aabbccddeeff" +
++                "463e55c01845f63a26a48dd6dd09b3ec380cb51ee1f5f0d9c515b9a987ec8358")
++
++        assertArrayEquals("saved SSH private key".toByteArray(),
++                Encryptor.decrypt(hexBytes("0011223344556677"), 1733, "pässword 🔑", ciphertext))
++    }
++
++    @Test
++    fun rejectUnsupportedVersion() {
++        val ciphertext = Encryptor.encrypt(ByteArray(8), 1000, "password", byteArrayOf(1))
++        ciphertext[0] = 2
++
++        val error = assertThrows(IllegalArgumentException::class.java) {
++            Encryptor.decrypt(ByteArray(8), 1000, "password", ciphertext)
++        }
++        assertEquals("Invalid encrypted key format", error.message)
++    }
++
++    @Test
++    fun rejectHeaderWithoutCiphertext() {
++        val error = assertThrows(IllegalArgumentException::class.java) {
++            Encryptor.decrypt(ByteArray(8), 1000, "password", ByteArray(17) { 1 })
++        }
++        assertEquals("Invalid encrypted key format", error.message)
++    }
++
++    private fun hexBytes(value: String): ByteArray =
++            value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
++}

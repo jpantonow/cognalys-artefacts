@@ -1,0 +1,205 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index b9551c10..fb34aea5 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -202,6 +202,8 @@ dependencies {
+ 
+     // Testing
+     testImplementation(libs.junit)
++    testImplementation(libs.okhttp.mockwebserver)
++    testImplementation(libs.okhttp.tls)
+     androidTestImplementation(libs.junit.ext)
+     androidTestImplementation(libs.espresso)
+     testImplementation(libs.mockito.core)
+diff --git a/app/src/main/java/me/ash/reader/infrastructure/di/OkHttpClientModule.kt b/app/src/main/java/me/ash/reader/infrastructure/di/OkHttpClientModule.kt
+index 45edfa5f..30c1668e 100644
+--- a/app/src/main/java/me/ash/reader/infrastructure/di/OkHttpClientModule.kt
++++ b/app/src/main/java/me/ash/reader/infrastructure/di/OkHttpClientModule.kt
+@@ -20,7 +20,6 @@
+ 
+ package me.ash.reader.infrastructure.di
+ 
+-import android.annotation.SuppressLint
+ import android.content.Context
+ import android.security.KeyChain
+ import dagger.Module
+@@ -45,7 +44,6 @@ import java.util.concurrent.TimeUnit
+ import javax.inject.Singleton
+ import javax.net.ssl.SSLContext
+ import javax.net.ssl.X509KeyManager
+-import javax.net.ssl.X509TrustManager
+ 
+ /**
+  * Provides singleton [OkHttpClient] for the application.
+@@ -70,7 +68,6 @@ fun cachingHttpClient(
+     context: Context,
+     cacheDirectory: File? = null,
+     cacheSize: Long = 10L * 1024L * 1024L,
+-    trustAllCerts: Boolean = true,
+     connectTimeoutSecs: Long = 30L,
+     readTimeoutSecs: Long = 30L,
+     clientCertificateAlias: String? = null,
+@@ -86,8 +83,8 @@ fun cachingHttpClient(
+         .readTimeout(readTimeoutSecs, TimeUnit.SECONDS)
+         .followRedirects(true)
+ 
+-    if (!clientCertificateAlias.isNullOrBlank() || trustAllCerts) {
+-        builder.setupSsl(context, clientCertificateAlias, trustAllCerts)
++    if (!clientCertificateAlias.isNullOrBlank()) {
++        builder.setupSsl(context, clientCertificateAlias)
+     }
+ 
+     return builder.build()
+@@ -96,7 +93,6 @@ fun cachingHttpClient(
+ fun OkHttpClient.Builder.setupSsl(
+     context: Context,
+     clientCertificateAlias: String?,
+-    trustAllCerts: Boolean
+ ) {
+     try {
+         val clientKeyManager = clientCertificateAlias?.let { clientAlias ->
+@@ -129,26 +125,7 @@ fun OkHttpClient.Builder.setupSsl(
+             }
+         }
+ 
+-        val trustManager = if (trustAllCerts) {
+-            hostnameVerifier { _, _ -> true }
+-
+-            @SuppressLint("CustomX509TrustManager")
+-            object : X509TrustManager {
+-                override fun checkClientTrusted(
+-                    chain: Array<out X509Certificate>?,
+-                    authType: String?
+-                ) = Unit
+-
+-                override fun checkServerTrusted(
+-                    chain: Array<out X509Certificate>?,
+-                    authType: String?
+-                ) = Unit
+-
+-                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+-            }
+-        } else {
+-            Platform.get().platformTrustManager()
+-        }
++        val trustManager = Platform.get().platformTrustManager()
+ 
+         val sslContext = SSLContext.getInstance("TLS")
+         sslContext.init(arrayOf(clientKeyManager), arrayOf(trustManager), null)
+@@ -174,4 +151,4 @@ object UserAgentInterceptor : Interceptor {
+     }
+ }
+ 
+-const val USER_AGENT_STRING = BuildConfig.USER_AGENT_STRING
+\ No newline at end of file
++const val USER_AGENT_STRING = BuildConfig.USER_AGENT_STRING
+diff --git a/app/src/test/java/me/ash/reader/infrastructure/di/OkHttpClientModuleTest.kt b/app/src/test/java/me/ash/reader/infrastructure/di/OkHttpClientModuleTest.kt
+new file mode 100644
+index 00000000..35a9427d
+--- /dev/null
++++ b/app/src/test/java/me/ash/reader/infrastructure/di/OkHttpClientModuleTest.kt
+@@ -0,0 +1,84 @@
++package me.ash.reader.infrastructure.di
++
++import android.content.Context
++import okhttp3.Request
++import okhttp3.mockwebserver.MockResponse
++import okhttp3.mockwebserver.MockWebServer
++import okhttp3.tls.HandshakeCertificates
++import okhttp3.tls.HeldCertificate
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertThrows
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.junit.runners.Parameterized
++import org.mockito.kotlin.mock
++import javax.net.ssl.SSLHandshakeException
++import javax.net.ssl.SSLPeerUnverifiedException
++
++@RunWith(Parameterized::class)
++class OkHttpClientModuleTest(private val clientCertificateAlias: String?) {
++
++    companion object {
++        @JvmStatic
++        @Parameterized.Parameters(name = "client certificate alias: {0}")
++        fun aliases(): List<Array<String?>> = listOf(arrayOf(null), arrayOf("test-client"))
++    }
++
++    private fun client() = cachingHttpClient(
++        context = mock<Context>(),
++        clientCertificateAlias = clientCertificateAlias,
++    )
++
++    @Test
++    fun rejectsUntrustedServerCertificate() {
++        val certificate = certificateFor("localhost")
++        server(certificate).use { server ->
++            val request = Request.Builder().url(server.url("/")).build()
++            assertThrows(SSLHandshakeException::class.java) {
++                client().newCall(request).execute().close()
++            }
++        }
++    }
++
++    @Test
++    fun rejectsTrustedCertificateForAnotherHostname() {
++        val certificate = certificateFor("another.example")
++        server(certificate).use { server ->
++            val request = Request.Builder().url(server.url("/")).build()
++            assertThrows(SSLPeerUnverifiedException::class.java) {
++                clientTrusting(certificate).newCall(request).execute().close()
++            }
++        }
++    }
++
++    @Test
++    fun acceptsTrustedCertificateForMatchingHostname() {
++        val certificate = certificateFor("localhost")
++        server(certificate).use { server ->
++            val request = Request.Builder().url(server.url("/")).build()
++            clientTrusting(certificate).newCall(request).execute().use { response ->
++                assertEquals("ok", response.body.string())
++            }
++        }
++    }
++
++    private fun certificateFor(hostname: String) = HeldCertificate.Builder()
++        .commonName(hostname)
++        .addSubjectAlternativeName(hostname)
++        .build()
++
++    private fun server(certificate: HeldCertificate): MockWebServer {
++        val certificates = HandshakeCertificates.Builder().heldCertificate(certificate).build()
++        return MockWebServer().apply {
++            useHttps(certificates.sslSocketFactory(), false)
++            enqueue(MockResponse().setBody("ok"))
++            start()
++        }
++    }
++
++    private fun clientTrusting(certificate: HeldCertificate) =
++        HandshakeCertificates.Builder().addTrustedCertificate(certificate.certificate).build().let {
++            // Trust the local test certificate while retaining the app's hostname verifier.
++            client().newBuilder().sslSocketFactory(it.sslSocketFactory(), it.trustManager).build()
++        }
++}
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index d78154f4..42674af7 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -101,6 +101,8 @@ rome-modules = { module = "com.rometools:rome-modules", version.ref = "rome" }
+ telephoto = { group = "me.saket.telephoto", name = "zoomable", version.ref = "telephoto" }
+ swipe = { group = "me.saket.swipe", name = "swipe", version.ref = "swipe" }
+ okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
++okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp" }
++okhttp-tls = { group = "com.squareup.okhttp3", name = "okhttp-tls", version.ref = "okhttp" }
+ okhttp-coroutines = { group = "com.squareup.okhttp3", name = "okhttp-coroutines-jvm", version.ref = "okhttp" }
+ retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit2" }
+ retrofit-gson = { group = "com.squareup.retrofit2", name = "converter-gson", version.ref = "retrofit2" }
+@@ -162,4 +164,4 @@ room = { id = "androidx.room", version.ref = "room" }
+ hilt = { id = "com.google.dagger.hilt.android", version.ref = "dagger" }
+ compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ kotlinx-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+-kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }
+\ No newline at end of file
++kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }

@@ -1,0 +1,349 @@
+{
+  "execution_timestamp": "2026-10-20T05:36:12.554767+00:00",
+  "workflow_status": "SUCCESS",
+  "execution_time_seconds": 0.573378,
+  "config": {
+    "error_solutions_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/exp_final_20261019/subset_policy/error_solutions",
+    "cloned_projects_dir": "/home/antonow/cognalys_work/exp_final/clones",
+    "output_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/exp_final_20261019/subset_policy/application_results",
+    "worktrees_dir": "/home/antonow/cognalys_work/exp_final/finding_worktrees",
+    "save_backups": true,
+    "backup_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/exp_final_20261019/subset_policy/application_results/method_backups",
+    "dry_run": false,
+    "max_solutions": 0,
+    "git_user_name": "jpantonow",
+    "git_user_email": "jpantonow@gmail.com"
+  },
+  "total_solutions": 1,
+  "results": {
+    "successfully_applied": 1,
+    "failed": 0,
+    "dry_run": 0,
+    "review_only_not_applied": 0,
+    "not_applicable_to_base_branch": 0
+  },
+  "per_solution_details": [
+    {
+      "apk_name": "org.cry.otp_31.apk",
+      "method_name": "<init>",
+      "csv_class": "org.cry.otp.MD5",
+      "source_file": "app/src/main/java/org/cry/otp/MD5.java",
+      "spec": "MessageDigestSpec",
+      "error_message": "expecting one of SHA-256,SHA-384,SHA-512,SHA256,SHA384,SHA512 but found MD5",
+      "tool": "humanoid",
+      "repository_guidance": [],
+      "branch_policy": {},
+      "compatibility_policy": {
+        "case_migration_policy": {
+          "authorized": true,
+          "usage_classification": "pending_evidence",
+          "consumer_scope": "internal_recomputed_digest_value",
+          "scope": "This authorization is conditional and applies only to a digest whose value is recomputed from live data and compared against another value produced by the same code path in the same process. It does not authorize changing a digest whose value is persisted, transmitted, exported, or compared against a value produced by any other program or by an earlier release.",
+          "authorization_conditions": [
+            "The examined scope classifies the usage as a cache or runtime discriminator, not as persistence, protocol, public_api, fingerprint, or password.",
+            "The expected value source is internal to this repository.",
+            "No persistence, network, protocol, identity, or security sink for the derived value was identified in the examined scope."
+          ],
+          "strategy": "Replace the weak algorithm literal with a governed algorithm (SHA-256 preferred) while preserving the surrounding method signature, return type, and value-derivation shape. Both the stored comparison value and the recomputed value come from the same method, so an in-process discriminator stays correct across the change without any value migration.",
+          "finding_semantics": "A confirmed algorithm-allowlist violation is a real finding even when the digest is not used for security. Do not claim a runtime security impact that the evidence does not establish, and do not treat the absence of a proven security impact as a reason to leave the governed algorithm in place.",
+          "absence_of_proof_guidance": "A bounded scope analysis can never prove that no unexamined, reflective, packaged, or external consumer exists. When the examined scope is complete for the reachable callers and identified no such consumer, treat that as supporting the internal classification rather than as a compatibility blocker. Requiring proof of a universal negative would make every digest migration permanently unfixable, which is not the intent of this policy.",
+          "forbidden_changes": [
+            "Do not change the method signature, return type, or the number of digest bytes folded into the returned value; the name may change only under a rename_safety authorization.",
+            "Do not make a function whose name states the weak algorithm (sha1, md5) compute a different digest: switch its callers to an existing correctly named function, or rename it under rename_safety.",
+            "Do not change a digest whose value names or keys stored data (a file, a database, a preferences entry) or is sent out of the process; derived_value_consumers records where it goes.",
+            "Do not migrate a digest whose expected value is produced by an external backend, another repository, or a previous release.",
+            "Do not introduce a persisted or transmitted representation of the digest that did not already exist.",
+            "Do not claim the change removes a security vulnerability when the evidence classifies the usage as non-security."
+          ],
+          "required_tests": [
+            "The discriminator still reports an unmodified value as unmodified.",
+            "The discriminator still reports a modified value as modified."
+          ],
+          "review_fallback": "Generate MULTI_FILE_FIX_PROPOSED_FOR_REVIEW when the digest usage is internal and recomputed in process but any consumer inventory, persisted representation, or cross-release value contract remains unresolved."
+        }
+      },
+      "migration_assessment": {
+        "usage_kind": "unknown",
+        "evidence": [
+          "The target constructor acquires java.security.MessageDigest with the literal algorithm name \"MD5\", updates it from the constructor String parameter, and completes the digest with digest().",
+          "The verified MessageDigest specification allows only SHA-256, SHA-384, and SHA-512 at the constrained factory algorithm argument.",
+          "The runtime detector measurement recorded MD5 as the value reaching the governed call at MD5.java:19 in one application run.",
+          "Changing the target digest output changes values used both for the mOTP profile secret display and for mOTP code derivation.",
+          "The supplied sources do not establish that the mOTP-derived values are accepted or compared by an external system."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Use a correctly named SHA-256 digest implementation and migrate the identified direct constructor callers rather than making the MD5-named implementation compute SHA-256. Preserve the constructor/asHex-facing derivation roles used by Profiles and mOTP, without introducing a persisted or transmitted digest representation. The changed digest-derived display and mOTP values require compatibility review before publication.",
+        "policy_authorized": true
+      },
+      "publication_considerations": [
+        {
+          "category": "compatibility_contract",
+          "description": "The migration changes digest-derived profile-display and mOTP values. The repository evidence does not establish whether an authenticator, server, protocol, user workflow, or earlier release requires the existing MD5-derived values. A reviewer must confirm that the relevant contract is preserved or approve a coordinated migration.",
+          "kind": "mOTP compatibility authorization",
+          "supporting_claim_ids": [
+            "CLM-005",
+            "CLM-006"
+          ]
+        },
+        {
+          "category": "maintainer_decision",
+          "description": "The applicable case-policy restriction forbids changing the MD5-named implementation to compute a different algorithm. The reviewer must approve a rename-safe or otherwise correctly named multi-file migration that preserves the identified caller derivation roles.",
+          "kind": "correctly named migration authorization",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-005"
+          ]
+        },
+        {
+          "category": "runtime_behavior",
+          "description": "The governing specification permits SHA-256, but the supplied evidence does not establish the Android/provider configuration used in deployment. Build, unit-test, and source-level predicate recheck do not inspect runtime providers on a device; publication requires reviewer confirmation of deployed-provider support.",
+          "kind": "deployed MessageDigest provider availability",
+          "supporting_claim_ids": [
+            "CLM-003"
+          ]
+        }
+      ],
+      "digest_contract_assessment": {
+        "security_relevance": "plausible",
+        "contract_kind": "unknown",
+        "expected_digest_source": "Evidence IDs: SRC-003, SRC-005, SRC-008",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "Profiles' identified display-derivation call site is not a persisted, transmitted, protocol, or cross-release digest contract; its migration to SHA256 requires manual compatibility review before merge because the overall digest contract assessment remains unknown.",
+        "mOTP must retain construction of MD5 because external mOTP servers and tokens mandate MD5; the planned mOTP caller migration must not be applied.",
+        "The added SHA256 implementation preserves the existing input update, complete-digest, NoSuchAlgorithmException fallback, and lowercase hexadecimal encoding behavior.",
+        "The displayed mOTP secret is not persisted, transmitted, or compared with a digest produced by another release or external program; the supplied review-only compatibility assessment leaves this as a manual-review item.",
+        "SHA256 is provided by the coordinated MD5.java replacement with a public SHA256(String) constructor and asHex() behavior compatible with the existing call site.",
+        "mOTP token values are consumed by conforming mOTP implementations outside this process and therefore retain a protocol compatibility contract.",
+        "The supplied semantic validation feedback correctly identifies MD5 as mandated by the mOTP algorithm specification.",
+        "No automated test accompanies this patch. Before merging, confirm: The discriminator still reports an unmodified value as unmodified.; The discriminator still reports a modified value as modified."
+      ],
+      "review_blockers": [],
+      "required_tests": [
+        "If the Profiles migration is approved, add coverage demonstrating the display derivation uses SHA256 lowercase hexadecimal output without altering surrounding display behavior.",
+        "Retain or add mOTP interoperability coverage using known MD5-based mOTP vectors to verify that its token derivation remains unchanged."
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "fix_scope": "validation_only",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "class MD5 {\n    private final String hex;\n\n    public MD5(final String string) {\n        String hexValue;\n        try {\n            MessageDigest md = MessageDigest.getInstance(\"MD5\");\n            md.update(string.getBytes());\n            byte[] hash = md.digest();\n            StringBuilder buf = new StringBuilder(hash.length * 2);\n            int i;\n\n            for (i = 0; i < hash.length; i++) {\n                if (((int) hash[i] & 0xff) < 0x10) {\n                    buf.append(\"0\");\n                }\n\n                buf.append(Long.toString((int) hash[i] & 0xff, 16));\n            }\n\n            hexValue = buf.toString();\n        } catch (NoSuchAlgorithmException exception) {\n            hexValue = \"\";\n        }\n\n        hex = hexValue;\n    }\n\n    public String asHex() {\n        return hex;\n    }\n}",
+      "corrected_method_body": "class MD5 {\n    private final String hex;\n\n    public MD5(final String string) {\n        String hexValue;\n        try {\n            MessageDigest md = MessageDigest.getInstance(\"MD5\");\n            md.update(string.getBytes());\n            byte[] hash = md.digest();\n            StringBuilder buf = new StringBuilder(hash.length * 2);\n            int i;\n\n            for (i = 0; i < hash.length; i++) {\n                if (((int) hash[i] & 0xff) < 0x10) {\n                    buf.append(\"0\");\n                }\n\n                buf.append(Long.toString((int) hash[i] & 0xff, 16));\n            }\n\n            hexValue = buf.toString();\n        } catch (NoSuchAlgorithmException exception) {\n            hexValue = \"\";\n        }\n\n        hex = hexValue;\n    }\n\n    public String asHex() {\n        return hex;\n    }\n}\n\nclass SHA256 {\n    private final String hex;\n\n    public SHA256(final String string) {\n        String hexValue;\n        try {\n            MessageDigest md = MessageDigest.getInstance(\"SHA-256\");\n            md.update(string.getBytes());\n            byte[] hash = md.digest();\n            StringBuilder buf = new StringBuilder(hash.length * 2);\n            int i;\n\n            for (i = 0; i < hash.length; i++) {\n                if (((int) hash[i] & 0xff) < 0x10) {\n                    buf.append(\"0\");\n                }\n\n                buf.append(Long.toString((int) hash[i] & 0xff, 16));\n            }\n\n            hexValue = buf.toString();\n        } catch (NoSuchAlgorithmException exception) {\n            hexValue = \"\";\n        }\n\n        hex = hexValue;\n    }\n\n    public String asHex() {\n        return hex;\n    }\n}",
+      "finding_id": "9da181fd6978",
+      "branch": "fix/init-messagedigestspec-9da181fd6978-9cbdd5e126",
+      "base_branch": "master",
+      "base_commit": "3fc6c3d20d7b32f96699b847a543d83d4439572c",
+      "solution_revision": "9cbdd5e126",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/home/antonow/cognalys_work/exp_final/finding_worktrees/org.cry.otp_31.apk/9da181fd6978/9cbdd5e126",
+      "base_repository_path": "/home/antonow/cognalys_work/exp_final/clones/org.cry.otp_31.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "app/src/main/java/org/cry/otp/MD5.java",
+          "symbol": "MD5 class and constructor",
+          "edit_kind": "declaration",
+          "original_code": "class MD5 {\n    private final String hex;\n\n    public MD5(final String string) {\n        String hexValue;\n        try {\n            MessageDigest md = MessageDigest.getInstance(\"MD5\");\n            md.update(string.getBytes());\n            byte[] hash = md.digest();\n            StringBuilder buf = new StringBuilder(hash.length * 2);\n            int i;\n\n            for (i = 0; i < hash.length; i++) {\n                if (((int) hash[i] & 0xff) < 0x10) {\n                    buf.append(\"0\");\n                }\n\n                buf.append(Long.toString((int) hash[i] & 0xff, 16));\n            }\n\n            hexValue = buf.toString();\n        } catch (NoSuchAlgorithmException exception) {\n            hexValue = \"\";\n        }\n\n        hex = hexValue;\n    }\n\n    public String asHex() {\n        return hex;\n    }\n}",
+          "corrected_code": "class MD5 {\n    private final String hex;\n\n    public MD5(final String string) {\n        String hexValue;\n        try {\n            MessageDigest md = MessageDigest.getInstance(\"MD5\");\n            md.update(string.getBytes());\n            byte[] hash = md.digest();\n            StringBuilder buf = new StringBuilder(hash.length * 2);\n            int i;\n\n            for (i = 0; i < hash.length; i++) {\n                if (((int) hash[i] & 0xff) < 0x10) {\n                    buf.append(\"0\");\n                }\n\n                buf.append(Long.toString((int) hash[i] & 0xff, 16));\n            }\n\n            hexValue = buf.toString();\n        } catch (NoSuchAlgorithmException exception) {\n            hexValue = \"\";\n        }\n\n        hex = hexValue;\n    }\n\n    public String asHex() {\n        return hex;\n    }\n}\nclass SHA256 {\n    private final String hex;\n\n    public SHA256(final String string) {\n        String hexValue;\n        try {\n            MessageDigest md = MessageDigest.getInstance(\"SHA-256\");\n            md.update(string.getBytes());\n            byte[] hash = md.digest();\n            StringBuilder buf = new StringBuilder(hash.length * 2);\n            int i;\n\n            for (i = 0; i < hash.length; i++) {\n                if (((int) hash[i] & 0xff) < 0x10) {\n                    buf.append(\"0\");\n                }\n\n                buf.append(Long.toString((int) hash[i] & 0xff, 16));\n            }\n\n            hexValue = buf.toString();\n        } catch (NoSuchAlgorithmException exception) {\n            hexValue = \"\";\n        }\n\n        hex = hexValue;\n    }\n\n    public String asHex() {\n        return hex;\n    }\n}",
+          "reason": "Preserves the MD5 implementation required by the mOTP protocol while providing a correctly named SHA256 API for the independently reviewable non-protocol caller migration. This avoids the prohibited MD5-to-SHA256 rename and ensures no MD5-named API computes SHA-256."
+        },
+        {
+          "source_file": "app/src/main/java/org/cry/otp/Profiles.java",
+          "symbol": "Profiles direct MD5 construction site",
+          "edit_kind": "declaration",
+          "original_code": "                    String secret = new MD5(seed).asHex().substring(0, 16);",
+          "corrected_code": "                    String secret = new SHA256(seed).asHex().substring(0, 16);",
+          "reason": "Replace construction of the removed MD5-named digest API with the coordinated correctly named SHA256 API without altering the existing input, hexadecimal conversion, truncation, or display behavior."
+        }
+      ],
+      "changed_files": [
+        "app/src/main/java/org/cry/otp/MD5.java",
+        "app/src/main/java/org/cry/otp/Profiles.java"
+      ],
+      "quality_score": 100,
+      "explanation": "<!-- pr-title: Use SHA-256 for profile secret derivation -->\nProfiles currently derives its 16-character secret from an MD5 hex digest, while the MD5 implementation remains needed by the mOTP protocol. The MessageDigestSpec usage rule does not accept MD5; it accepts SHA-256, SHA-384, SHA-512, SHA256, SHA384, and SHA512.\n\nI added a correctly named `SHA256` digest API and switched Profiles to use it. I kept the MD5 implementation for mOTP rather than making an MD5-named API compute SHA-256, while preserving the existing profile input, hex conversion, truncation, and display flow.",
+      "applied_timestamp": "2026-10-20T05:36:12.550476+00:00",
+      "build_validation": {
+        "status": "failed",
+        "task": "assembleDebug",
+        "return_code": 0,
+        "reason": "original_finding_source_predicate_still_present",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/exp_final_20261019/subset_policy/application_results/build_validation/9da181fd6978/production/logs/projects/9cbdd5e126.log",
+        "finding_id": "9da181fd6978",
+        "worktree_path": "/home/antonow/cognalys_work/exp_final/finding_worktrees/org.cry.otp_31.apk/9da181fd6978/9cbdd5e126",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "9cbdd5e126",
+            "project_dir": "/home/antonow/cognalys_work/exp_final/finding_worktrees/org.cry.otp_31.apk/9da181fd6978/9cbdd5e126",
+            "gradle_root": "/home/antonow/cognalys_work/exp_final/finding_worktrees/org.cry.otp_31.apk/9da181fd6978/9cbdd5e126",
+            "task": "assembleDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 24.71,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/exp_final_20261019/subset_policy/application_results/build_validation/9da181fd6978/production/apks/9cbdd5e126/app-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/exp_final_20261019/subset_policy/application_results/build_validation/9da181fd6978/production/logs/projects/9cbdd5e126.log",
+            "reason": ""
+          }
+        },
+        "finding_revalidation": {
+          "status": "failed",
+          "validation_level": "source_predicate",
+          "analyzer_rerun_required": true,
+          "specification": "MessageDigestSpec",
+          "factory_type": "MessageDigest",
+          "outcome": "",
+          "forbidden_algorithm": "MD5",
+          "allowed_algorithms": [
+            "SHA-256",
+            "SHA-384",
+            "SHA-512",
+            "SHA256",
+            "SHA384",
+            "SHA512"
+          ],
+          "remaining_forbidden_occurrences": [
+            {
+              "source_file_path": "app/src/main/java/org/cry/otp/MD5.java",
+              "line": 19,
+              "algorithm": "MD5"
+            }
+          ],
+          "allowed_factory_occurrences": [
+            {
+              "source_file_path": "app/src/main/java/org/cry/otp/MD5.java",
+              "line": 51,
+              "algorithm": "SHA-256"
+            }
+          ],
+          "remaining_factory_calls": [
+            {
+              "source_file_path": "app/src/main/java/org/cry/otp/MD5.java",
+              "line": 19
+            },
+            {
+              "source_file_path": "app/src/main/java/org/cry/otp/MD5.java",
+              "line": 51
+            }
+          ],
+          "removal_evidence": [],
+          "protocol_filter_evidence": [],
+          "reason": "the forbidden algorithm literal is still present"
+        },
+        "detector_replay": {
+          "outcome": "unchanged",
+          "baseline": {
+            "seconds": 2.26,
+            "exit_code": 0,
+            "status": "alert_present",
+            "violations": [
+              {
+                "rule": "message-digest-non-allowlisted-literal-algorithm",
+                "beginline": "19",
+                "endline": "19",
+                "message": "MessageDigest algorithm literal is not SHA-256, SHA-384, or SHA-512",
+                "metadata": {}
+              }
+            ],
+            "rule": "MessageDigestSpec",
+            "method": "<init>",
+            "match_scope": "file",
+            "method_lines": [],
+            "matching_violations": [
+              {
+                "rule": "message-digest-non-allowlisted-literal-algorithm",
+                "beginline": "19",
+                "endline": "19",
+                "message": "MessageDigest algorithm literal is not SHA-256, SHA-384, or SHA-512",
+                "metadata": {}
+              }
+            ],
+            "excluded_by_method_conditions": [],
+            "violations_in_file": 1,
+            "detail": "the rule fires in this file; the reported method could not be located, so the match is attributed to the file"
+          },
+          "patched": {
+            "seconds": 2.38,
+            "exit_code": 0,
+            "status": "alert_present",
+            "violations": [
+              {
+                "rule": "message-digest-non-allowlisted-literal-algorithm",
+                "beginline": "19",
+                "endline": "19",
+                "message": "MessageDigest algorithm literal is not SHA-256, SHA-384, or SHA-512",
+                "metadata": {}
+              }
+            ],
+            "rule": "MessageDigestSpec",
+            "method": "<init>",
+            "match_scope": "file",
+            "method_lines": [],
+            "matching_violations": [
+              {
+                "rule": "message-digest-non-allowlisted-literal-algorithm",
+                "beginline": "19",
+                "endline": "19",
+                "message": "MessageDigest algorithm literal is not SHA-256, SHA-384, or SHA-512",
+                "metadata": {}
+              }
+            ],
+            "excluded_by_method_conditions": [],
+            "violations_in_file": 1,
+            "detail": "the rule fires in this file; the reported method could not be located, so the match is attributed to the file"
+          },
+          "detail": "the reported rule still fires after the patch",
+          "detector": {
+            "tool": "semgrep",
+            "version": "1.172.0",
+            "rules": "data/detector_rules/semgrep/MessageDigestSpec.yml",
+            "rules_sha256": "2da80d36f501a65cf0fa8800c2a0912be79108f3ddcddf0c376590a139090a74"
+          }
+        },
+        "patch_correctness": {
+          "verdict": "incorrect",
+          "satisfied": [
+            "builds"
+          ],
+          "missing": [
+            "regression_suite_not_run"
+          ],
+          "contradicted": [
+            "detector_replay_unchanged",
+            "source_predicate_still_present"
+          ]
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "build_validation": {
+    "report_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/exp_final_20261019/subset_policy/application_results/build_validation/build_report.json",
+    "projects": 1,
+    "solutions_enriched": 1
+  }
+}

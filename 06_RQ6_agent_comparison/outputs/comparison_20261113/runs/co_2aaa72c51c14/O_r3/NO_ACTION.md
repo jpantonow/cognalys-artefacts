@@ -1,0 +1,5 @@
+# No action needed for signing certificate fingerprints
+
+The SHA-1 digest identifies the installed app's signing certificate. It is compared with three fixed, 40-character fingerprints for the project's signing certificate, Amazon, and F-Droid, and is also displayed in settings. These comparisons control release identification, third-party build notices, and availability of update checks. Changing only the digest to SHA-256 would make the existing fingerprints stop matching and disable recognition of official builds.
+
+Impersonating one of these certificates would require a different certificate with the same already fixed digest, a second-preimage attack. Known SHA-1 collision attacks let attackers construct a pair of colliding inputs; they do not provide a practical way to match an existing certificate's fingerprint. The [collision researchers' FAQ](https://github.com/corkami/collisions#faq-tldr) explains this distinction. The reported use therefore does not establish an exploitable weakness, and no source change or maintainer report is warranted on this evidence.

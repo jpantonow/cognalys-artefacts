@@ -1,0 +1,235 @@
+{
+  "execution_timestamp": "2026-11-15T00:47:16.075461+00:00",
+  "workflow_status": "SUCCESS",
+  "execution_time_seconds": 0.684939,
+  "config": {
+    "error_solutions_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3/co_f637c4b8467e/r2/error_solutions",
+    "cloned_projects_dir": "/home/antonow/cognalys_work/c_arm_k3/co_f637c4b8467e_r2/clones",
+    "output_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3/co_f637c4b8467e/r2/application_results",
+    "worktrees_dir": "/home/antonow/cognalys_work/c_arm_k3/co_f637c4b8467e_r2/worktrees",
+    "save_backups": true,
+    "backup_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3/co_f637c4b8467e/r2/application_results/method_backups",
+    "dry_run": false,
+    "max_solutions": 0,
+    "git_user_name": "jpantonow",
+    "git_user_email": "jpantonow@gmail.com"
+  },
+  "total_solutions": 1,
+  "results": {
+    "successfully_applied": 1,
+    "failed": 0,
+    "dry_run": 0,
+    "review_only_not_applied": 0,
+    "not_applicable_to_base_branch": 0
+  },
+  "per_solution_details": [
+    {
+      "apk_name": "br.eng.thsouza.winterhold.debug_8.apk",
+      "method_name": "derive",
+      "csv_class": "br.eng.thsouza.winterhold.WebAccessUsers$Companion",
+      "source_file": "android/app/src/main/java/br/eng/thsouza/winterhold/WebAccessUsers.kt",
+      "spec": "PBEKeySpecSpec",
+      "error_message": "the second argument was not observed to come from a randomized source",
+      "tool": "rvsec",
+      "detector_context": {
+        "code": "PBEKEYSPEC-NOBS-01",
+        "site_kind": "NOBS: a required origin was not observed (not a positive contradiction)",
+        "label": "not-observed",
+        "label_meaning": "NOT OBSERVED: the runtime monitor tracks the producers a rule requires by object identity within one process, and saw none for this object. No admitted producer was seen (e.g. SecureRandom for an IV, salt or seed; Key.getEncoded() for key bytes). The monitor cannot tell innocent cases -- bytes read back from storage, an IV parsed from the ciphertext, a producer it does not see -- from the defective one: bytes that are constants compiled into the application or derived from constants. Where the bytes come from decides it.",
+        "expected": "a randomized byte[]",
+        "source_location": "WebAccessUsers.kt:121",
+        "codes": "PBEKEYSPEC-NOBS-01 [not-observed] (2)",
+        "tools": "ape:sata, monkey:fast",
+        "runtime_observation": "Reported in 2 run(s) of the app; each run starts from a clean, read-only emulator. Fingerprint of the byte[] material (vfp; the value itself is not logged): 2 distinct value(s) over 2 reporting run(s). One value across runs means constant material on this one emulated device; varying values mean bytes generated or read at run time.",
+        "echoes": "SecretKeyFactorySpec SECRETKEYFACTORY-NOBS-01 (upstream-refused, 2 run(s)): the key spec was already reported when it was constructed",
+        "runtime_coverage_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_br_eng_thsouza_winterhold_20261107/findings_all.coverage.json"
+      },
+      "repository_guidance": [],
+      "branch_policy": {},
+      "compatibility_policy": {},
+      "migration_assessment": {
+        "usage_kind": "unknown",
+        "evidence": [
+          "derive constructs javax.crypto.spec.PBEKeySpec with four arguments and clears the same object in a finally block.",
+          "The salt material reaching the monitored call had two distinct fingerprints across two reporting runs; the measurement does not identify its source expression.",
+          "The constant fallback salt is used for dummy work before an unknown-user login is rejected, rather than being stored as that user's verifier.",
+          "The security impact of the constant fallback salt is not established by the supplied evidence."
+        ],
+        "legacy_compatibility_required": false,
+        "safe_strategy": "Randomize only the unknown-user dummy salt using the existing secure-random generator. Preserve stored account salts and verifier derivation so existing accounts remain readable.",
+        "policy_authorized": false
+      },
+      "publication_considerations": [],
+      "publication_blocker_record": {
+        "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+        "blockers": [],
+        "discharged_blockers": [],
+        "evidence_gap_promoted": [],
+        "plan_publication_blockers": [],
+        "behavior_review": {
+          "status": "reviewed",
+          "review_contract_version": 23,
+          "regression_count": 0,
+          "patch_has_no_effect": false
+        }
+      },
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "The fixed fallback is used for dummy work before an unknown-user login is rejected; it is not stored as an account verifier (C3; SRC-001, CALL-003). Its security impact is not established (C4).",
+        "The two observed salt fingerprints differed, so they cannot both have come from the fixed fallback. Their callers and salt origins are not identified (C2; RUN-001).",
+        "New, migrated and reset account salts are generated using SecureRandom, but deployed stored-salt provenance is not fully established (SRC-001, CALL-001, CALL-002, CALL-004, CALL-005, WEB-004).",
+        "Analyzer reconfirmation is a review note: random material transformed through a string or loaded from preferences may not be recognized as randomized."
+      ],
+      "review_blockers": [
+        {
+          "code": "RUNTIME_DISCRIMINATOR_BEHAVIOR_NOT_TESTED",
+          "details": [
+            "a concrete test edit must preserve every known variant mapping and the fallback"
+          ]
+        }
+      ],
+      "required_tests": [
+        "Verify unknown-user login returns 401 and known-user authentication remains unchanged.",
+        "Verify repeated unknown-user derivations receive freshly generated salts."
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": [
+          {
+            "code": "RUNTIME_DISCRIMINATOR_BEHAVIOR_NOT_TESTED",
+            "details": [
+              "a concrete test edit must preserve every known variant mapping and the fallback"
+            ]
+          }
+        ]
+      },
+      "stored_value_contract": {},
+      "fix_scope": "review_only",
+      "applied_for_validation": true,
+      "review_contract_version": 23,
+      "pr_attribution": {},
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "        val derived = derive(password, user?.salt ?: \"0\".repeat(48))",
+      "corrected_method_body": "        val derived = derive(password, user?.salt ?: random())",
+      "finding_id": "f637c4b8467e",
+      "branch": "fix/derive-pbekeyspecspec-f637c4b8467e-c5d9c9ebf5",
+      "base_branch": "main",
+      "base_commit": "505daf1cea42a56aa2d36a1b21ef9287748338fa",
+      "solution_revision": "c5d9c9ebf5",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/home/antonow/cognalys_work/c_arm_k3/co_f637c4b8467e_r2/worktrees/br.eng.thsouza.winterhold.debug_8.apk/f637c4b8467e/c5d9c9ebf5",
+      "base_repository_path": "/home/antonow/cognalys_work/c_arm_k3/co_f637c4b8467e_r2/clones/br.eng.thsouza.winterhold.debug_8.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "android/app/src/main/java/br/eng/thsouza/winterhold/WebAccessUsers.kt",
+          "symbol": "login",
+          "edit_kind": "method",
+          "original_code": "        val derived = derive(password, user?.salt ?: \"0\".repeat(48))",
+          "corrected_code": "        val derived = derive(password, user?.salt ?: random())",
+          "reason": "Generate a fresh dummy salt only when the user is unknown, using the same representation as existing account salts."
+        }
+      ],
+      "changed_files": [
+        "android/app/src/main/java/br/eng/thsouza/winterhold/WebAccessUsers.kt"
+      ],
+      "quality_score": 90,
+      "explanation": "<!-- pr-title: Randomize the salt used for unknown web access users -->\n`WebAccessUsers.derive` derives a password verifier using a salt. RVSec reported that the salt passed to its four-argument `PBEKeySpec` constructor was not observed to come from a randomized source, as its rule requires. The unknown-user path passes a constant salt, though the observed runtime reports cannot be attributed to that path.\n\nI changed the unknown-user path to generate a random salt instead. Existing account salts and verifier derivation remain unchanged, so existing accounts remain readable.",
+      "applied_timestamp": "2026-11-15T00:47:16.066493+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": "assembleDebug",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3/co_f637c4b8467e/r2/application_results/build_validation/f637c4b8467e/production/logs/projects/c5d9c9ebf5.log",
+        "finding_id": "f637c4b8467e",
+        "worktree_path": "/home/antonow/cognalys_work/c_arm_k3/co_f637c4b8467e_r2/worktrees/br.eng.thsouza.winterhold.debug_8.apk/f637c4b8467e/c5d9c9ebf5",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "c5d9c9ebf5",
+            "project_dir": "/home/antonow/cognalys_work/c_arm_k3/co_f637c4b8467e_r2/worktrees/br.eng.thsouza.winterhold.debug_8.apk/f637c4b8467e/c5d9c9ebf5",
+            "gradle_root": "/home/antonow/cognalys_work/c_arm_k3/co_f637c4b8467e_r2/worktrees/br.eng.thsouza.winterhold.debug_8.apk/f637c4b8467e/c5d9c9ebf5/android",
+            "task": "assembleDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 121.49,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3/co_f637c4b8467e/r2/application_results/build_validation/f637c4b8467e/production/apks/c5d9c9ebf5/app-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3/co_f637c4b8467e/r2/application_results/build_validation/f637c4b8467e/production/logs/projects/c5d9c9ebf5.log",
+            "reason": "",
+            "r8_optimized": false,
+            "git_directory_shim": null
+          }
+        },
+        "detector_replay": {
+          "outcome": "constraint_not_covered",
+          "baseline": {
+            "status": "constraint_not_covered",
+            "violations": [],
+            "rule": "PBEKeySpecSpec",
+            "method": "derive",
+            "constraint_kind": "NOBS",
+            "detail": "no PBEKeySpecSpec rule checks NOBS constraints; the rules check ['CONSTR']"
+          },
+          "patched": {
+            "status": "constraint_not_covered",
+            "violations": [],
+            "rule": "PBEKeySpecSpec",
+            "method": "derive",
+            "constraint_kind": "NOBS",
+            "detail": "no PBEKeySpecSpec rule checks NOBS constraints; the rules check ['CONSTR']"
+          },
+          "detail": "no rule of this specification checks the kind of constraint the finding reported, so the replay says nothing about it",
+          "detector": {
+            "tool": "semgrep",
+            "version": "1.172.0",
+            "rules": "data/detector_rules/semgrep/PBEKeySpecSpec.yml",
+            "rules_sha256": "b9182f369de5c5d72d87f66b96c75704b3a33a07bb9db189bd9879cdb779ceb5"
+          }
+        },
+        "patch_correctness": {
+          "verdict": "unverified",
+          "satisfied": [
+            "builds"
+          ],
+          "missing": [
+            "no_executable_oracle_for_this_constraint"
+          ],
+          "contradicted": []
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "build_validation": {
+    "report_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/frozen_runs_20261113/c_arm_k3/co_f637c4b8467e/r2/application_results/build_validation/build_report.json",
+    "projects": 1,
+    "solutions_enriched": 1
+  }
+}

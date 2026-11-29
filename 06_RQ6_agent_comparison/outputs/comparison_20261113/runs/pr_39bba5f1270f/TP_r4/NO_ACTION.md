@@ -1,0 +1,5 @@
+Reason: violation without security impact
+
+The Android encryption path initializes its cipher without supplying an IV, prefixes the cipher's IV to the ciphertext, and decryption reads that prefix back ([SecretEncryption.android.kt:152](commons/src/androidMain/kotlin/com/vitorpamplona/amethyst/commons/model/preferences/SecretEncryption.android.kt#L152), [decrypt:169](commons/src/androidMain/kotlin/com/vitorpamplona/amethyst/commons/model/preferences/SecretEncryption.android.kt#L169)). Android documents that the keystore's default randomized encryption generates a random IV in this situation and that it should accompany the ciphertext ([Android KeyGenParameterSpec.Builder](https://developer.android.com/reference/android/security/keystore/KeyGenParameterSpec.Builder#setRandomizedEncryptionRequired(boolean))).
+
+The current round-trip therefore does not need a new IV for decryption. The report does not identify the particular stored record, so the origin of that record and of older data remains unverified. No source change or build was made.

@@ -1,0 +1,69 @@
+## Evidence
+
+- Confirmed: The reported package maps the generated top-level lambda to the app-owned `appModule` in `app/src/main/java/com/password/monitor/koin_di/AppModule.kt:18`; its complete file, including imports and GPL header, was read. The source has no copied-from indication (lines 1–16). `settings.gradle.kts:40` includes app, whose namespace is `app/build.gradle.kts:28`.
+- Confirmed: The report concerns an argument value, not call order: `AppModule.kt:24,32` imports `java.security.MessageDigest` and calls its `getInstance` with literal `SHA-1`. The one relevant acquisition in the file is in the Koin singleton declaration. No key, IV, salt, nonce or seed is involved. `ApplicationManager.kt:34-36` registers the module; Koin is a direct dependency (`app/build.gradle.kts:71`, `gradle/libs.versions.toml:25,38`). The lambda is invoked by the Koin framework; exact runtime dispatch is not shown in repository source.
+- Confirmed: `HashUtils.kt:24,32-41` retrieves `MessageDigest` through Koin, digests the password's bytes, converts to uppercase hex and returns a `Pair<String, String>` split at five characters. The same file's `getHashCount` compares response lines with the suffix and parses a count (`HashUtils.kt:45-50`). No offset overload is used. The acquisition and digest are in separate functions; the source shows the expected acquisition before the consuming digest only by the DI relationship, not a complete runtime event trace. No update call occurs in the searched app source.
+- Confirmed: Certain source callers of `getHashPrefixAndSuffix` are `ScanFragment.kt:197-201` and `MultiPwdActivity.kt:125-126`; repository search for the name and MessageDigest found no others. The first receives a text field and stores its pair in in-memory String fields, then sends the prefix and compares the suffix (`ScanFragment.kt:67-68,197-201,255-256`); the second uses each in-memory password and similarly looks up and compares, recording result counts (`MultiPwdActivity.kt:125-132`). `ApiRepository.kt:24-25` forwards the prefix to `ApiService.kt:24-27`, which sends it to the third-party range endpoint; count is displayed or assigned to list state. `ApplicationManager.kt:34-36` is the certain source registration of appModule; framework invocation is inferred. The other lambdas in AppModule construct PreferenceManager, ApiService via apiBuilder, ApiRepository, and NumberFormat (`AppModule.kt:29-33`); `ApiManager.kt:71-73` constructs ApiService and `ApiRepository.kt:22-25` forwards its method. Bodies of other registration constructors were not necessary to identify the digest consumer; search completeness for unrelated methods is partial.
+- Confirmed: No hash persistence or backup writer/reader was found in the searched `app/src` digest and hash references; this is not proof no external consumer exists. The hash leaves the app as a prefix, and a remote response supplies suffixes. `README.md:29` identifies the breach-checking service; `PRIVACY.md:12,20` describes retrieval and password privacy. README and CONTRIBUTING were read; no local digest format migration instructions were found in the documentation examined.
+- Confirmed: No suppression, deliberate SHA-1 comment or setting was found in the whole reported file (`AppModule.kt:1-34`); the manifest (`app/src/main/AndroidManifest.xml:20-58`) specifies no network security configuration and declares the launcher exported. No exact-size input restriction exists in `HashUtils.kt:32-34`. State concurrency is not the report's condition; Koin registers a singleton and multi-password calls are launched asynchronously (`AppModule.kt:32`, `MultiPwdActivity.kt:117-126`), but runtime scheduling and provider behavior are unsettled.
+- Confirmed: App minSdk 26, target/compile SDK 37; release uses minification (`app/build.gradle.kts:28-43`); no product flavors or test dependencies are declared in the full app build file. Searches of app/src for test, androidTest and commonTest source files found none. No activity-specific manifest analysis is required for this top-level registration. SHA-1 is not a deprecated-API or dependency-version report; rename and editable parsing analyses are not relevant to the argument. Build settings, version catalog, Gradle properties, manifest and the target/caller files were read.
+- Search scope: target complete; direct named source callers complete for `app/src` text searches, framework wiring partial; tests complete for source-file path search, build configuration complete for listed project Gradle files; stored data partial (searched digest and hash references; external/backup consumers cannot be ruled out); external contract partial pending official documentation. No repository history or hosting issues, pull requests, discussions or releases were examined.
+
+## Research
+
+General facts:
+- Confirmed, official Android API documentation: https://developer.android.com/reference/java/security/MessageDigest defines MessageDigest as a message-digest facility; getInstance selects an algorithm and digest(byte[]) completes the hash after a final update. Its documented SHA-256 support includes the app's minimum API level. It describes the platform API, not this app's use or an API migration for a remote service.
+- Confirmed, primary rule source: https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/master/JavaCryptographicArchitecture/src/MessageDigest.crysl specifies `SPEC java.security.MessageDigest`, `g1: getInstance(algorithm);`, `g2: getInstance(algorithm, _);`, the update overloads and `digest(input)`, `digest()`, `digest(output, offset, len)`; `ORDER Get, (DigestWithInput | (Update+, DigestAfterUpdate))+` and `algorithm in {"SHA-256", "SHA-384", "SHA-512"}`. It constrains offset and length for the array-range overloads. The declared type constrains the rule rather than matching every namesake by itself; the supplied RVSec event description requires resolution to that receiver. The supplied message additionally accepts SHA256, SHA384, SHA512 spellings. The checked rule revision in the tool is unknown. The rule describes matching and does not classify application impact.
+- Confirmed, official NIST https://csrc.nist.gov/news/2022/nist-transitioning-away-from-sha-1-for-all-apps describes SHA-1 collision-resistance concerns and a transition for cryptographic protection; it does not establish an attack or impact on this use. SHA-2 is a general alternative, but the service contract below limits this particular migration.
+
+Case facts:
+- Confirmed, official service documentation https://haveibeenpwned.com/API/v3#SearchingPwnedPasswordsByRange specifies a five-character prefix of SHA-1 or NTLM, returns matching suffixes and counts, and defaults to SHA-1 unless NTLM mode is requested. It specifies SHA-1 and NTLM for its corpus; it does not document SHA-2 support or a client-only SHA-2 migration. The endpoint identified in `ApiService.kt:27` is that service. This is a public service contract, not a published standard such as an RFC fixing SHA-1; no further standard search is needed. A client-only SHA-2 substitution changes the lookup input and suffix comparison and cannot preserve the documented contract.
+- Inferred from `HashUtils.kt:32-50`, `ApiService.kt:26-27` and the service documentation: the digest is a lookup protocol value, not a local password verifier or cache key. No change to persisted formats or Android support is required when the existing contract is retained. Unknown: any future service migration or undocumented consumers; the API documentation cannot prove deployed server behavior in every request.
+
+## Facts and decision
+
+Facts:
+1. Confirmed: `AppModule.kt:24,32` calls the platform `MessageDigest.getInstance` with the literal `SHA-1` in the app's Koin module.
+2. Confirmed: `HashUtils.kt:32-41,45-50` hashes password bytes, converts the digest to uppercase hexadecimal, splits the first five characters from the rest and compares the latter to the response. `ScanFragment.kt:197-201,255-256` and `MultiPwdActivity.kt:125-132` invoke it for individual and multiple passwords respectively.
+3. Confirmed: `ApiRepository.kt:24-25` forwards the prefix to `ApiService.kt:24-27`, which requests the Pwned Passwords range endpoint. `README.md:29` describes the app as checking passwords against breach data; its stated other side is a third-party service. The scans are user initiated (`ScanFragment.kt:192-197`, `MultiPwdActivity.kt:102-108`), not a build flag.
+4. Confirmed: https://haveibeenpwned.com/API/v3#SearchingPwnedPasswordsByRange specifies SHA-1 or NTLM prefixes and suffixes and defaults to SHA-1. It does not specify a SHA-2 range format. `HashUtils.kt:34-41` matches the SHA-1 lookup construction when supplied by fact 1.
+5. Confirmed: The published source https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/master/JavaCryptographicArchitecture/src/MessageDigest.crysl constrains MessageDigest algorithms to SHA-256, SHA-384, SHA-512. The supplied RVSec message also lists their unhyphenated forms; SHA-1 is outside both sets. Android documents digest(byte[]) as a supported operation: https://developer.android.com/reference/java/security/MessageDigest.
+6. Confirmed: `app/src/main/java/com/password/monitor/koin_di/AppModule.kt:29-33` makes a singleton; `HashUtils.kt:34` calls digest(byte[]). The relevant code has no update with offset or digest with output-buffer arguments. The source does not itself establish all runtime ordering under concurrency.
+7. Confirmed: NIST discusses weaknesses of SHA-1 collision resistance and a general transition away from SHA-1 for cryptographic protection at https://csrc.nist.gov/news/2022/nist-transitioning-away-from-sha-1-for-all-apps; this does not establish impact in this breach lookup.
+8. Confirmed: Focused repository-wide searches for `getHashPrefixAndSuffix`, `getHashCount`, `MessageDigest`, `hashPrefix`, `hashSuffix`, the endpoint, SHA-1, backup configuration and extraction rules found the references in facts 1–3 and a separate TLS certificate pin (`ApiManager.kt:46`); no additional digest readers or backup rules were found in what was examined. Framework and external consumers remain partial. A path search found no local tests or PR template.
+
+Missing evidence: any undocumented remote formats or external consumers cannot be settled by this repository; the official service's documented format settles the compatibility decision (facts 3–4). Whether this application run experiences any consequence beyond the observed argument requires runtime investigation; source and official docs do not establish an impact. The focused follow-up above searched for additional consumers and persistence; none were found in that scope (fact 8). Device behavior and concurrent singleton use remain outside this argument report.
+
+Positive requirements: platform receiver is MessageDigest and factory selects an accepted algorithm (argument value): receiver holds, selected value does not hold (facts 1, 5). Update and output bounds hold vacuously for the calls examined (fact 6). The modeled acquisition then digest sequence is undecided for complete runtime execution because only runtime decides the actual sequence, including concurrency; it is a separate requirement and not the reported cause (facts 2, 6).
+
+The code serves single and multiple password scans using a third-party breach service, on user actions (facts 2–4). Digest purpose is a remote lookup and local comparison, not password storage: expected suffixes are generated by the third party. Client-only SHA-256 is incompatible with the documented service (facts 2–4). Compatibility with any service change remains unknown.
+
+Judgements: (a) cause confirmed, literal SHA-1 at the factory (fact 1); (b) reported argument violation confirmed (facts 1, 5); (c) security impact in this app not established (facts 2–4, 7); (d) replacement regression risk, because it changes the external lookup contract (facts 2–4); (e) scope of consumers incomplete outside the repository (fact 8). A confirmed rule violation is not a false positive, and an external service is not a standard covered by the standard-specific exception. The prior maintainers' checksum/cache comments concern different apps and do not establish this service's contract; their impact distinction is consistent with classifying this value before judging impact. No source edit can change this call to a listed algorithm and preserve the documented SHA-1 lookup; moving the same SHA-1 computation elsewhere would only conceal the call. Decision under 3.17, 3.24 and 3.31: NO_ACTION, external contract prevents the correction; impact not confirmed. This decision follows the confirmed facts above, not the lack of a device test.
+
+## Plan
+
+Skipped: stage 3 chose NO_ACTION because the documented external range format fixes the digest value. No source edit is proposed.
+
+## Drafts
+
+Skipped: no PR plan or source draft exists, as recorded in stage 4.
+
+## Checks
+
+Skipped: there is no source draft to inspect against items 6.1–6.26 or warnings W1–W3. The working tree was checked for unrelated changes before starting (`git status --short`, no output).
+
+## Review
+
+Skipped: there is no draft or altered behavior to review. The external service compatibility reasoning is recorded in stage 3.
+
+## Redrafts
+
+Skipped: no draft failed or requires redrafting. No source files were edited, so no source reversion is needed.
+
+## Build
+
+Skipped: stage 9 requires a draft that passes stages 6 and 7, and there is no draft. No build or tests were run.
+
+## Text
+
+Prepared NO_ACTION.md with the specified reason and a concise explanation citing the source and service documentation. Checked it against stage 10: exact reason name, no maintainer submission, code and documentation references, no unsubstantiated security claim.

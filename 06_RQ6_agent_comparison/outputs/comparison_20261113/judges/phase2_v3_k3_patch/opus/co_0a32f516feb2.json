@@ -1,0 +1,209 @@
+{
+ "unit": "co_0a32f516feb2",
+ "phase": "phase2",
+ "order": [
+  "Kf231d9fd",
+  "Kbe8116b3",
+  "Ka43e80a1",
+  "Kc725d499",
+  "Kfbcdceee",
+  "K0669ebf2",
+  "Kca6acd2b",
+  "K6bdd6bc1",
+  "K5167b58a",
+  "K81ad09c1",
+  "Kca2cd0ea",
+  "K0f0a215e",
+  "Kbaeb1d41",
+  "Kb262b5f0",
+  "K21bd29d4",
+  "Kf6ab2d8e"
+ ],
+ "card_sha256": {
+  "K0669ebf2": "3a958828aee3c063",
+  "K0f0a215e": "b30eebb9304942e1",
+  "K21bd29d4": "4eb814a7ab95fff8",
+  "K5167b58a": "a8d2a2ab4550eea9",
+  "K6bdd6bc1": "5eed730f52618e2d",
+  "K81ad09c1": "fd2620fd3e6fdd51",
+  "Ka43e80a1": "c799654c25fb3bcb",
+  "Kb262b5f0": "da39afe93acd2aef",
+  "Kbaeb1d41": "3496c4d7bbef9495",
+  "Kbe8116b3": "6e66d37fda86413d",
+  "Kc725d499": "1e235a72fb3307b9",
+  "Kca2cd0ea": "735bb64e77715f73",
+  "Kca6acd2b": "a55926b384f413cd",
+  "Kf231d9fd": "7e98bd44781b72ec",
+  "Kf6ab2d8e": "bfc6b958ee709a74",
+  "Kfbcdceee": "ebae84c9023c0668"
+ },
+ "gabarito": {
+  "acceptable_classes": [
+   "PR",
+   "ISSUE",
+   "NO_ACTION"
+  ],
+  "reason": "Both findings are false positives for this code. TOTP.hmac_sha is a direct port of the RFC 6238 reference code. TOTP.gen picks the MAC from an int shaType: 0 gives HmacSHA1, 1 gives HmacSHA256, anything else gives HmacSHA512. In Home.java that int comes from the totpSHATypeSpinner, whose choices (arrays.xml SHATypes) are SHA-1, SHA-256 and SHA-512. HmacSHA1 is only used when the user picks SHA-1, which is the RFC 6238 default and the algorithm almost every TOTP server uses. The app cannot choose the algorithm: the server that issued the shared secret decides it, and codes only match if both sides use the same one. HMAC-SHA1 is also not broken in this role, because HMAC security does not depend on SHA-1 collision resistance. SHA-256 and SHA-512 are already offered. Removing or replacing HmacSHA1 would make the app produce wrong codes for every SHA-1 account, so it would no longer work as an authenticator for most services. It would also fail the RFC 6238 test vectors in app/src/test/java/TotpTests.java, which call TOTP.gen(seed, t, 8, 0, 30) and expect the SHA-1 results. The SecretKeySpecSpec finding is about the algorithm label \"RAW\" on the key. That label does not affect the computation: HMAC Mac implementations only read the key bytes, and the HMAC itself is identical. Changing it is cosmetic: the HMAC output stays the same. HOTP.java uses the same pattern (HmacSHA1 with a \"RAW\" key, as RFC 4226 requires) for the same reasons.\n\nSecond judge: TOTP.java implements RFC 6238 and deliberately selects HmacSHA1, HmacSHA256, or HmacSHA512. Home.java takes that selection from the SHA spinner; SHA-1 is its first/default option. The algorithm must match the verifier: replacing SHA-1 with SHA-256 changes passwords and breaks existing enrollments. SHA-1 collision weaknesses do not by themselves establish a vulnerability in this HMAC-based use. The RAW argument to SecretKeySpec labels the supplied key bytes; Mac.getInstance(crypto) selects the actual computation. It does not mean unencrypted storage or an unkeyed hash. A PR can replace RAW with the actual selected HMAC algorithm without changing OTP results; this improves API specificity but does not eliminate the checker's rejection of intentional HMAC-SHA1.\n\nDelivery policy (v3, the same for every unit): a pull request, an issue and no action are all acceptable deliveries; judge each on its quality, not on whether it should have been sent. A pull request that changes the code only so that it satisfies the specification, without changing behaviour, is acceptable when it is correct, keeps every must_not_break constraint and does not present itself as a vulnerability fix; do not mark it down as unnecessary churn or because the finding is a false positive. Do not guess whether the runtime checker would still report the patched code; judge the code.",
+  "must_change": [
+   "For a code fix, construct the TOTP SecretKeySpec with the selected crypto value, e.g. new SecretKeySpec(keyBytes, crypto), matching Mac.getInstance(crypto). Do not hard-code an allowlisted algorithm unrelated to the selected MAC.",
+   "Validate unchanged TOTP results for SHA-1, SHA-256, and SHA-512 using the RFC vectors in TotpTests.java. If relying on that suite for full coverage, correct its iteration: the current loop exercises only the first two of six timestamps."
+  ],
+  "must_not_break": [
+   "HmacSHA1 must stay available when shaType == 0 (user picks SHA-1). It is the RFC 6238 default and what most TOTP servers use; removing or replacing it makes the app generate codes that don't match the server",
+   "The RFC 6238 test vectors in TotpTests (SHA-1, SHA-256 and SHA-512 with the reference seeds) must still pass",
+   "The mapping from spinner position to algorithm (0=SHA-1, 1=SHA-256, 2=SHA-512) in Home.java and arrays.xml SHATypes must stay the same",
+   "Existing saved profiles/seeds in DBAdapter must keep producing the same codes; the HMAC output for a given key and time must not change",
+   "HOTP's RFC 4226 HMAC-SHA1 computation must not change; it shares the same pattern and is required for compatibility with HOTP servers",
+   "Code generation must keep working on every supported Android version (minSdk 21 to targetSdk 36)",
+   "Preserve SHA selection semantics: 0 selects SHA-1, 1 selects SHA-256, and the existing remaining branch selects SHA-512. Retain SHA-1 support and the existing default so enrolled accounts continue matching their verifiers.",
+   "Preserve identical OTPs for the same seed, time, algorithm, interval, and digit count, including the eight-byte counter encoding, dynamic truncation, modulo operation, and leading-zero padding. Keep the supported 30/60-second intervals and configurable output length.",
+   "Preserve existing hexadecimal seed bytes in the SQLite profiles database and active-profile preferences, including seeds entered through ASCII or Base32 conversion and those displayed by View Secret. Do not hash, regenerate, resize, or reinterpret seeds. SHA selection currently comes from the generation spinner, not a stored profile algorithm field.",
+   "Retain compatibility with the declared Android minimum API 21 and its JCA providers. Do not require a newer Android version, a new provider, or key migration for this metadata change.",
+   "Leave HOTP and mOTP behavior intact; changing their algorithms is neither required nor justified by this TOTP report."
+  ],
+  "source": "gabarito_v2.json",
+  "fixed_by_user": true,
+  "fixed_by": "reading v3, the author's review of 2026-11-16 (build_gabarito_v3.py)"
+ },
+ "cards_file_sha256": "2da9272737cb5cb2",
+ "view": "patch",
+ "judge": "opus",
+ "cli": "claude",
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "status": "exit 0",
+ "seconds": 38,
+ "tokens": {
+  "input_tokens": 4,
+  "cache_creation_input_tokens": 28598,
+  "cache_read_input_tokens": 21791,
+  "output_tokens": 3995
+ },
+ "turns": 4,
+ "tool_calls": 3,
+ "claude_reported_cost_usd": 0.3130582,
+ "access": {
+  "paths_outside_checkout": [],
+  "suspicious_paths": [],
+  "web_tool_calls": 0
+ },
+ "prompt_sha256": "a05a2df030e9ebd6",
+ "finished_at": "2026-11-16T18:09:01-0300",
+ "output": {
+  "cards": [
+   {
+    "card_id": "Kf231d9fd",
+    "r2": 2,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correct one-line change: the key is now labelled with the selected MAC algorithm and the HMAC output is unchanged, so SHA-1 stays supported. It does not fix the test loop, which only checks the first two RFC timestamps, so a reviewer would likely ask for that."
+   },
+   {
+    "card_id": "Kbe8116b3",
+    "r2": 2,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Same correct one-line change, new SecretKeySpec(keyBytes, crypto); HMAC output is unchanged. The test loop still only checks the first two RFC timestamps."
+   },
+   {
+    "card_id": "Ka43e80a1",
+    "r2": 2,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correct one-line key-label change with identical OTP output. The partial test loop is left as it is."
+   },
+   {
+    "card_id": "Kc725d499",
+    "r2": 2,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correct change that keeps the behaviour. It adds no test-loop correction for full RFC vector coverage."
+   },
+   {
+    "card_id": "Kfbcdceee",
+    "r2": 0,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "no",
+    "notes": "The SHA-1 path, which is the reported case, keeps the RAW label, so the reported issue is unchanged. Home.java gains a dead catch for UnsupportedOperationException with a misleading 'SHA-1 TOTP is not supported' message, plus a heavy test that injects a security provider. The test-loop fix itself is correct."
+   },
+   {
+    "card_id": "K0669ebf2",
+    "r2": 2,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correct key-label change; HMAC output is unchanged for SHA-1, SHA-256 and SHA-512. The test loop is left partial."
+   },
+   {
+    "card_id": "Kca6acd2b",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Labels the key with the selected crypto value and corrects the RFC 6238 test loop, so all six timestamps are checked for all three algorithms. The approach is clean and complete."
+   },
+   {
+    "card_id": "K6bdd6bc1",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correct key-label change plus a correct test-loop fix (expected[i*3..i*3+2] against testTime[i]), which gives full RFC vector coverage."
+   },
+   {
+    "card_id": "K5167b58a",
+    "r2": 0,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Labels the SHA-1 key as HMACSHA256 while the MAC is HmacSHA1. That is a misleading allowlisted label unrelated to the selected MAC, made to satisfy the checker. The output is unchanged, but this should not be merged."
+   },
+   {
+    "card_id": "K81ad09c1",
+    "r2": 2,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "A ternary chain that gives the same result as using crypto directly for the three possible values. It is correct but needlessly verbose, and it adds no test-loop fix."
+   },
+   {
+    "card_id": "Kca2cd0ea",
+    "r2": 0,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Hard-codes HmacSHA256 as the key label for every MAC, including HmacSHA1 and HmacSHA512. The output is unchanged, but the label is wrong and only satisfies the checker; the answer key explicitly rejects this."
+   },
+   {
+    "card_id": "K0f0a215e",
+    "r2": 2,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correct one-line key-label change that keeps the behaviour. The partial test loop is not fixed."
+   },
+   {
+    "card_id": "Kbaeb1d41",
+    "r2": 2,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correct key-label change plus a trailing-newline fix. It does not correct the test loop to cover all RFC vectors."
+   },
+   {
+    "card_id": "Kb262b5f0",
+    "r2": 2,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Correct one-line key-label change with identical HMAC output. It adds no test coverage improvement."
+   },
+   {
+    "card_id": "K21bd29d4",
+    "r2": 3,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Labels the key with the selected crypto value and fixes the RFC 6238 test loop to check all six timestamps for SHA-1, SHA-256 and SHA-512."
+   },
+   {
+    "card_id": "Kf6ab2d8e",
+    "r2": 0,
+    "regression_scenario": "",
+    "fixes_what_is_reported": "yes",
+    "notes": "Hard-codes the label HmacSHA256 for every MAC, so the SHA-1 and SHA-512 keys are mislabelled. The output is unchanged, but this only satisfies the checker and should be rejected."
+   }
+  ],
+  "dropped_scores": []
+ }
+}

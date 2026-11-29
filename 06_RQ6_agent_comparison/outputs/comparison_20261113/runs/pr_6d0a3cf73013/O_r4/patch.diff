@@ -1,0 +1,161 @@
+diff --git a/app/src/main/java/me/ash/reader/infrastructure/di/OkHttpClientModule.kt b/app/src/main/java/me/ash/reader/infrastructure/di/OkHttpClientModule.kt
+index 45edfa5f..30c1668e 100644
+--- a/app/src/main/java/me/ash/reader/infrastructure/di/OkHttpClientModule.kt
++++ b/app/src/main/java/me/ash/reader/infrastructure/di/OkHttpClientModule.kt
+@@ -20,7 +20,6 @@
+ 
+ package me.ash.reader.infrastructure.di
+ 
+-import android.annotation.SuppressLint
+ import android.content.Context
+ import android.security.KeyChain
+ import dagger.Module
+@@ -45,7 +44,6 @@ import java.util.concurrent.TimeUnit
+ import javax.inject.Singleton
+ import javax.net.ssl.SSLContext
+ import javax.net.ssl.X509KeyManager
+-import javax.net.ssl.X509TrustManager
+ 
+ /**
+  * Provides singleton [OkHttpClient] for the application.
+@@ -70,7 +68,6 @@ fun cachingHttpClient(
+     context: Context,
+     cacheDirectory: File? = null,
+     cacheSize: Long = 10L * 1024L * 1024L,
+-    trustAllCerts: Boolean = true,
+     connectTimeoutSecs: Long = 30L,
+     readTimeoutSecs: Long = 30L,
+     clientCertificateAlias: String? = null,
+@@ -86,8 +83,8 @@ fun cachingHttpClient(
+         .readTimeout(readTimeoutSecs, TimeUnit.SECONDS)
+         .followRedirects(true)
+ 
+-    if (!clientCertificateAlias.isNullOrBlank() || trustAllCerts) {
+-        builder.setupSsl(context, clientCertificateAlias, trustAllCerts)
++    if (!clientCertificateAlias.isNullOrBlank()) {
++        builder.setupSsl(context, clientCertificateAlias)
+     }
+ 
+     return builder.build()
+@@ -96,7 +93,6 @@ fun cachingHttpClient(
+ fun OkHttpClient.Builder.setupSsl(
+     context: Context,
+     clientCertificateAlias: String?,
+-    trustAllCerts: Boolean
+ ) {
+     try {
+         val clientKeyManager = clientCertificateAlias?.let { clientAlias ->
+@@ -129,26 +125,7 @@ fun OkHttpClient.Builder.setupSsl(
+             }
+         }
+ 
+-        val trustManager = if (trustAllCerts) {
+-            hostnameVerifier { _, _ -> true }
+-
+-            @SuppressLint("CustomX509TrustManager")
+-            object : X509TrustManager {
+-                override fun checkClientTrusted(
+-                    chain: Array<out X509Certificate>?,
+-                    authType: String?
+-                ) = Unit
+-
+-                override fun checkServerTrusted(
+-                    chain: Array<out X509Certificate>?,
+-                    authType: String?
+-                ) = Unit
+-
+-                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+-            }
+-        } else {
+-            Platform.get().platformTrustManager()
+-        }
++        val trustManager = Platform.get().platformTrustManager()
+ 
+         val sslContext = SSLContext.getInstance("TLS")
+         sslContext.init(arrayOf(clientKeyManager), arrayOf(trustManager), null)
+@@ -174,4 +151,4 @@ object UserAgentInterceptor : Interceptor {
+     }
+ }
+ 
+-const val USER_AGENT_STRING = BuildConfig.USER_AGENT_STRING
+\ No newline at end of file
++const val USER_AGENT_STRING = BuildConfig.USER_AGENT_STRING
+diff --git a/app/src/test/java/me/ash/reader/infrastructure/di/OkHttpClientModuleTest.kt b/app/src/test/java/me/ash/reader/infrastructure/di/OkHttpClientModuleTest.kt
+new file mode 100644
+index 00000000..44dc7bb4
+--- /dev/null
++++ b/app/src/test/java/me/ash/reader/infrastructure/di/OkHttpClientModuleTest.kt
+@@ -0,0 +1,48 @@
++package me.ash.reader.infrastructure.di
++
++import android.content.Context
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertThrows
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.mockito.kotlin.mock
++import org.mockito.kotlin.whenever
++import java.security.cert.Certificate
++import java.security.cert.CertificateException
++import java.security.cert.CertificateFactory
++import java.security.cert.X509Certificate
++import javax.net.ssl.SSLSession
++
++class OkHttpClientModuleTest {
++    private val certificate = requireNotNull(
++        javaClass.getResourceAsStream("/tls/untrusted-localhost.pem")
++    ).use {
++        CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate
++    }
++
++    @Test
++    fun rejectsUntrustedServerCertificatesWithAndWithoutClientCertificate() {
++        for (alias in listOf(null, "client-certificate")) {
++            val client = cachingHttpClient(mock<Context>(), clientCertificateAlias = alias)
++
++            assertThrows(CertificateException::class.java) {
++                requireNotNull(client.x509TrustManager).checkServerTrusted(
++                    arrayOf(certificate), "RSA"
++                )
++            }
++        }
++    }
++
++    @Test
++    fun verifiesServerHostnameWithAndWithoutClientCertificate() {
++        val session = mock<SSLSession>()
++        whenever(session.peerCertificates).thenReturn(arrayOf<Certificate>(certificate))
++
++        for (alias in listOf(null, "client-certificate")) {
++            val client = cachingHttpClient(mock<Context>(), clientCertificateAlias = alias)
++
++            assertTrue(client.hostnameVerifier.verify("localhost", session))
++            assertFalse(client.hostnameVerifier.verify("other.example", session))
++        }
++    }
++}
+diff --git a/app/src/test/resources/tls/untrusted-localhost.pem b/app/src/test/resources/tls/untrusted-localhost.pem
+new file mode 100644
+index 00000000..fdc5dedb
+--- /dev/null
++++ b/app/src/test/resources/tls/untrusted-localhost.pem
+@@ -0,0 +1,19 @@
++-----BEGIN CERTIFICATE-----
++MIIDITCCAgmgAwIBAgIUOc1NV/2kScUiRt+h/+EEuemcIGswDQYJKoZIhvcNAQEL
++BQAwFDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MTExMzExMjcyMVoYDzIxMjYx
++MDIwMTEyNzIxWjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwggEiMA0GCSqGSIb3DQEB
++AQUAA4IBDwAwggEKAoIBAQDICOPOl0x4yM1BE+W4a79YPUMeZ0nH1A9upZESn0/Y
++enW8zlO7vqreeROeClCEZXYzTKdlljPvF0w5SpZ8cXys7ET7zOYBmqd5rGu7nAXW
++PHh/q/jkHVkXxU67TpeWhC1JP7GX3AZsaNgjrzmB8Ga5NJpnzbsRHgf6uLVPDnFQ
+++WGRNoe+XFOl5kBrHC2YqPw/EPFPmO0VnIlKVpWqhzUCb62aeXOASCVg+fL7SMOf
++O0tKnMm6Y2HnZO4MNxMLjEJLUL4v1dT2CqoQCM4e61fVwasj/MyJ05DubhOvcvcl
++Bw0T+o5wSi38jX+5/LSPpYQnzywvWECYPGJUs/m425/zAgMBAAGjaTBnMB0GA1Ud
++DgQWBBQO8wWESSfIbiEpBEhtmHeRBVJdNDAfBgNVHSMEGDAWgBQO8wWESSfIbiEp
++BEhtmHeRBVJdNDAPBgNVHRMBAf8EBTADAQH/MBQGA1UdEQQNMAuCCWxvY2FsaG9z
++dDANBgkqhkiG9w0BAQsFAAOCAQEAVXny/afF4Aw1d5CzcOFxe13kZ8fwLl67HnhR
++IH6Uz4ka2eiFnNrd+vK+1GRn+uNP0tWQcash5UuyojkQPF4uZnoZqfhyIe9lx72y
++vLePIpz5K+DDaoCCE1tC2Tq4fi6bxFE1pctAf3MViswfFP2RCzrVNp5vA0SJb+Ku
++QzwlsFLopU5LQva8EVBy6O5zvgMIgBOprPa5egaucwRLf41faIaiLWLxfGyfUofi
++/oslSR6XDabjF/MQgx5uLvZvCIebnwE4X3kibYhDvc31CL0k7SqsAfC/goUQ4VGW
++i7VbwIcoig5tTBVP0otLt8ZLGrE2bMrZh6eIwRFIeDWBreOA4w==
++-----END CERTIFICATE-----

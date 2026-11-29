@@ -1,0 +1,1 @@
+The IV used for decryption is read from the encrypted data because it must match the IV used to encrypt that data. Encryption initializes the Android Keystore cipher without supplying an IV, then stores the cipher-generated IV alongside the ciphertext. Generating a new IV during decryption would prevent the data from being decrypted. No change is needed for this report.

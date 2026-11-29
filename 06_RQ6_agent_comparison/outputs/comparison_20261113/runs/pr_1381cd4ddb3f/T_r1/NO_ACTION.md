@@ -1,0 +1,3 @@
+The Android keystore is loaded before the app retrieves the entry. A null protection parameter is appropriate for retrieving an Android keystore key, and a missing entry causes the app to generate a key. The keystore is shared and may be loaded again on later calls; reloading is supported by the API.
+
+The reported sequence alone does not show a defect that needs a maintainer report or a code change. See the [Android keystore documentation](https://developer.android.com/privacy-and-security/keystore) and the [KeyStore API documentation](https://developer.android.com/reference/java/security/KeyStore).

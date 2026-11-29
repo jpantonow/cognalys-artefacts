@@ -1,0 +1,7 @@
+# Name the HMAC algorithm on the TOTP key instead of "RAW"
+
+In `TOTP.hmac_sha` the key bytes are wrapped in a `SecretKeySpec` that is labelled `"RAW"` and then passed to `Mac.init`. RVSec flagged that call. The Android documentation describes the constructor's second argument as the name of the secret-key algorithm, and `"RAW"` is the key's encoding format (what `getFormat()` returns), so it was the wrong kind of label. I changed it to the `crypto` name that is already used for `Mac.getInstance` (`HmacSHA1`, `HmacSHA256` or `HmacSHA512`). The key bytes and the HMAC computation are unchanged, so the one-time codes should come out the same.
+
+This resolves the key report for SHA-256 and SHA-512. With SHA-1 the key is now labelled `HmacSHA1`, which RVSec's list of expected key algorithms does not include, so I expect that path to still be reported. I did not touch the `Mac.getInstance` report: SHA-1 is the first entry in the SHA type spinner, and TOTP interoperability with other authenticator apps and services depends on it. RFC 6238 only says implementations "MAY use HMAC-SHA-256 or HMAC-SHA-512", and the test suite's SHA-1 vectors need it. Dropping SHA-1 would be the maintainers' call.
+
+The debug build passes. I did not run the unit tests, so `TotpTests` against the RFC 6238 vectors is the check I'd ask a reviewer to run. I did not check whether RVSec accepts the change. `HOTP.hmac_sha1` has the same `"RAW"` label; I left it alone because it wasn't reported.

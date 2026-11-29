@@ -1,0 +1,39 @@
+{
+  "trace_version": 2,
+  "call_id": "20261019T111948_561247_1204_0036_pr_generation.maintainer_summary",
+  "parent_call_id": "",
+  "stage": "pr_generation.maintainer_summary",
+  "recorded_at": "2026-10-19T11:19:48",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "pr_maintainer_summary",
+  "json_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "summary": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "title",
+      "summary"
+    ]
+  },
+  "instructions": "You write the title and a short, first-person Markdown summary (2-3 short paragraphs, no headings, under 150 words) for a pull request that a human contributor is opening after personally reviewing this code. Lead with what the code does today, explain the rule it violates in plain language, then say what changed and why it is safe. Do not call it a vulnerability unless the supplied evidence confirms real impact, do not invent impact, and do not describe the work as automated or produced by a pipeline -- write as the person who did the review. Use the words a developer of this app would use: no evidence or claim ids, and none of the words governed, predicate, adjudication, coordinated, finalized, deterministic or fail-closed. The title says what the change does, in the imperative and under 70 characters (e.g. 'Disallow mixed content in the WebViews'), never just 'Fix <method>'.",
+  "input": "Write the pull request summary for this finalized, evidence-grounded fix. Use only the supplied facts; do not add claims unsupported by them. Describe the code in coordinated_edits (original_code -> corrected_code): that is what is published. When rule_accepts is not empty, those are exactly the values the rule accepts: never say it accepts only some of them. stated_after_summary is printed right after your summary; do not repeat it, and when it is not empty keep your summary under 100 words. planned_strategy was written before the edits were validated and may have been revised; where it and the edits differ, the edits are right. The rule is the analysis tool's usage rule named by spec, not something the app or its project requires: never call it the app's requirement or policy.\n\n{\n  \"error_message\": \"the observed call sequence is not one KeyStoreSpec accepts\",\n  \"tool\": \"ape\",\n  \"spec\": \"KeyStoreSpec\",\n  \"method_name\": \"getSecretKey\",\n  \"csv_class\": \"com.leekleak.trafficlight.database.CryptoManager\",\n  \"confirmed_cause\": \"The reported order violation is caused by CryptoManager obtaining an AndroidKeyStore entry through getEntry(alias, null) and extracting SecretKeyEntry.secretKey without the immediately following modeled KeyStore.getKey call that KeyStoreSpec requires after an optional GetEntry read event.\",\n  \"planned_strategy\": \"Preserve the AndroidKeyStore provider selection and the method's SecretKey/caching/fallback contract. Repair only the reported order predicate by ensuring that a successful KeyStore.getEntry read is immediately followed by the governed getKey read required by KeyStoreSpec, while retaining the existing SecretKey result and fallback-to-create behavior. Do not replace \\\"AndroidKeyStore\\\" with a whitelisted file-keystore type merely to satisfy the rule's separate type constraint; that whitelist is documented by the rule as inapplicable to this Android idiom.\",\n  \"rule_accepts\": [],\n  \"stated_after_summary\": [],\n  \"coordinated_edits\": [\n    {\n      \"source_file_path\": \"app/src/main/java/com/leekleak/trafficlight/database/CryptoManager.kt\",\n      \"reason\": \"Performs the required getKey read directly after getEntry while retaining SecretKeyEntry.secretKey as the only existing-key value used. Exceptions from the added read fall through to the original usable-entry or createKey path; exceptions from getEntry remain unaltered.\",\n      \"original_code\": \"    private fun getSecretKey(alias: String): SecretKey {\\n        return keyCache[alias] ?: (keyStore.getEntry(alias, null) as? KeyStore.SecretKeyEntry)?.secretKey?.also {\\n            keyCache[alias] = it\\n        } ?: createKey(alias)\\n    }\",\n      \"corrected_code\": \"    private fun getSecretKey(alias: String): SecretKey {\\n        return keyCache[alias] ?: run {\\n            val entry = keyStore.getEntry(alias, null)\\n            try {\\n                keyStore.getKey(alias, null)\\n            } catch (_: Exception) {\\n                // Preserve the existing entry-based key lookup and creation fallback.\\n            }\\n            (entry as? KeyStore.SecretKeyEntry)?.secretKey?.also {\\n                keyCache[alias] = it\\n            } ?: createKey(alias)\\n        }\\n    }\"\n    }\n  ]\n}",
+  "context": {
+    "finding_id": "com.leekleak.trafficlight.database.CryptoManager:::getSecretKey:::KeyStoreSpec:::InvalidSequenceOfMethodCalls:::the observed call sequence is not one KeyStoreSpec accepts",
+    "prompt_version": "pr-maintainer-summary-v2"
+  },
+  "input_sha256": "71ccfc4eac0a037f722a225022e647109a79d536215ac3050d5b6850f306b4cf"
+}

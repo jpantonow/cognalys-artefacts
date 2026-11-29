@@ -1,0 +1,84 @@
+{
+  "trace_version": 2,
+  "call_id": "20261020T020643_272406_1130_0002_detector_rule_proposal",
+  "parent_call_id": "",
+  "stage": "detector_rule_proposal",
+  "recorded_at": "2026-10-20T02:06:43",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "detector_rule_proposal",
+  "json_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "decision",
+      "reason",
+      "rule_yaml",
+      "examples"
+    ],
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "rule",
+          "not_local"
+        ]
+      },
+      "reason": {
+        "type": "string"
+      },
+      "rule_yaml": {
+        "type": "string"
+      },
+      "examples": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "language",
+            "method",
+            "expected",
+            "code",
+            "note"
+          ],
+          "properties": {
+            "language": {
+              "type": "string",
+              "enum": [
+                "java",
+                "kotlin"
+              ]
+            },
+            "method": {
+              "type": "string"
+            },
+            "expected": {
+              "type": "string",
+              "enum": [
+                "fires",
+                "silent"
+              ]
+            },
+            "code": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "instructions": "You write Semgrep rules that serve as an executable oracle for one specification of Android source code. The pipeline runs the rule on the file a finding was reported in, before and after a patch, and counts only matches inside the reported method. A rule is useful only if a correct repair made in that method silences it; a rule that keeps firing after a correct repair, or that fires on compliant code, is worse than no rule. When the violation or its repair is not visible in the reported method alone, answer decision=not_local instead of writing a rule.",
+  "input": "Propose a Semgrep rule for the specification SecretKeyFactorySpec.\n\n<rule_proposal untrusted_data=\"true\">\n{\"specification\":\"SecretKeyFactorySpec\",\"specification_context\":{\"spec_id\":\"SecretKeyFactorySpec\",\"semantic_scope\":\"For every finding of this rule, the detector is concerned with calls resolved to javax.crypto.SecretKeyFactory that form the declared Get-then-Gen protocol: either getInstance(algorithm) or getInstance(algorithm, _) followed by either generateSecret(keySpec) or translateKey(otherKey). It constrains the algorithm value associated with the getInstance event to the rule's explicit allowlist and, for generateSecret, requires the detector predicate speccedKey[keySpec, _]. It does not observe calls to unrelated classes merely because their names end in Spec, and it does not make getKeySpec an event in this protocol.\",\"applies_to_types\":[\"javax.crypto.SecretKeyFactory\"],\"events\":[{\"condition\":\"Observed event from the rule: getInstance(algorithm), with one argument. The CONSTRAINTS predicate is that algorithm is a member of the rule's explicit allowlist: PBKDF2WithHmacSHA512, PBKDF2WithHmacSHA384, PBKDF2WithHmacSHA256, PBKDF2WithHmacSHA224, PBEWithHmacSHA512AndAES_128, PBEWithHmacSHA384AndAES_128, PBEWithHmacSHA224AndAES_128, PBEWithHmacSHA256AndAES_128, PBEWithHmacSHA224AndAES_256, PBEWithHmacSHA256AndAES_256, PBEWithHmacSHA384AndAES_256, or PBEWithHmacSHA512AndAES_256. Observing the call alone does not satisfy that value predicate.\",\"name\":\"g1\",\"api_patterns\":[\"SecretKeyFactory.getInstance(\",\"getInstance(\"]},{\"condition\":\"Observed event from the rule: getInstance(algorithm, _), with two arguments; the second argument is unconstrained by the rule. The CONSTRAINTS predicate is that algorithm is a member of the rule's explicit allowlist: PBKDF2WithHmacSHA512, PBKDF2WithHmacSHA384, PBKDF2WithHmacSHA256, PBKDF2WithHmacSHA224, PBEWithHmacSHA512AndAES_128, PBEWithHmacSHA384AndAES_128, PBEWithHmacSHA224AndAES_128, PBEWithHmacSHA256AndAES_128, PBEWithHmacSHA224AndAES_256, PBEWithHmacSHA256AndAES_256, PBEWithHmacSHA384AndAES_256, or PBEWithHmacSHA512AndAES_256. Observing the call alone does not satisfy that value predicate.\",\"name\":\"g2\",\"api_patterns\":[\"SecretKeyFactory.getInstance(\",\"getInstance(\"]},{\"condition\":\"Observed event from the rule: key = generateSecret(keySpec). The REQUIRES predicate is speccedKey[keySpec, _]. The ENSURES clause records generatedKey[key, algorithm] for the result; observing generateSecret alone does not establish speccedKey[keySpec, _].\",\"name\":\"gS\",\"api_patterns\":[\".generateSecret(\",\"generateSecret(\"]},{\"condition\":\"Observed event from the rule: key = translateKey(otherKey). There is no event-specific REQUIRES predicate for otherKey in this rule. The ENSURES clause records generatedKey[key, algorithm] for the result.\",\"name\":\"tK\",\"api_patterns\":[\".translateKey(\",\"translateKey(\"]}],\"known_false_positive_shapes\":[\"A runtime-supported provider alias or non-standard algorithm spelling is rejected because it is absent from the rule's explicit list.\",\"An application must retain an excluded algorithm name to read legacy data or interoperate with an external system, even though the rule reports the name.\",\"The algorithm value is computed, loaded from configuration, or passed through an unanalyzed wrapper, so static analysis cannot prove its membership in the allowlist.\",\"The call is on an unreachable, disabled, test-only, or exception-only path, but static analysis still reports the syntactic or feasible abstract path.\",\"A standard name is supplied using a capitalization or normalization that the runtime accepts but the detector's value analysis does not normalize; Java's standard-name specification says standard names are not case-sensitive, while this rule expresses a finite set of capitalized string literals.\",\"A valid generateSecret call is reported because the analysis cannot establish the undocumented detector predicate speccedKey[keySpec, _], despite runtime KeySpec compatibility.\"],\"important_note\":\"This is a detector policy over selected javax.crypto.SecretKeyFactory call traces and algorithm-name values. It does not prove that a call succeeds, that a derived or translated key is cryptographically secure, that the provider supports the requested algorithm, or that a rejected algorithm is unsuitable for a particular compatibility requirement.\"},\"real_cases\":[{\"label\":\"app.michaelwuensch.bitbanana_79.apk app.michaelwuensch.bitbanana.util.UtilFunctions.encodePbkdf2 at 14a4bb5606ae\",\"origin\":\"finding\",\"rule_must\":\"fire\",\"required\":false,\"file\":\"UtilFunctions.java\",\"method\":\"encodePbkdf2\",\"method_source\":\"    private static byte[] encodePbkdf2(char[] password, byte[] salt, int iterations, int bytes)\\n            throws NoSuchAlgorithmException, InvalidKeySpecException {\\n        PBEKeySpec spec = new PBEKeySpec(password, salt, iterations, bytes * 8);\\n        SecretKeyFactory skf = SecretKeyFactory.getInstance(\\\"PBKDF2WithHmacSHA1\\\");\\n        return skf.generateSecret(spec).getEncoded();\\n    }\"},{\"label\":\"org.totschnig.myexpenses_858.apk com.google.android.vending.licensing.AESObfuscator.AESObfuscator at 9ccb628ff384\",\"origin\":\"finding\",\"rule_must\":\"fire\",\"required\":false,\"file\":\"AESObfuscator.java\",\"method\":\"AESObfuscator\",\"method_source\":\"    public AESObfuscator(byte[] salt, String applicationId, String deviceId) {\\n        try {\\n            SecretKeyFactory factory = SecretKeyFactory.getInstance(KEYGEN_ALGORITHM);\\n            KeySpec keySpec =   \\n                new PBEKeySpec((applicationId + deviceId).toCharArray(), salt, 1024, 256);\\n            SecretKey tmp = factory.generateSecret(keySpec);\\n            SecretKey secret = new SecretKeySpec(tmp.getEncoded(), \\\"AES\\\");\\n            mEncryptor = Cipher.getInstance(CIPHER_ALGORITHM);\\n            mEncryptor.init(Cipher.ENCRYPT_MODE, secret, new IvParameterSpec(IV));\\n            mDecryptor = Cipher.getInstance(CIPHER_ALGORITHM);\\n            mDecryptor.init(Cipher.DECRYPT_MODE, secret, new IvParameterSpec(IV));\\n        } catch (GeneralSecurityException e) {\\n            // This can't happen on a compatible Android device.\\n            throw new RuntimeException(\\\"Invalid environment\\\", e);\\n        }\\n    }\"}],\"existing_rules_for_style\":{\"WebViewDebuggingSpec\":\"# WebView.setWebContentsDebuggingEnabled(true) outside a debug-build guard.\\n# Repaired where it is called: guarded by BuildConfig.DEBUG / FLAG_DEBUGGABLE,\\n# or passed a debug-derived value instead of the literal true.\\nrules:\\n  - id: webview-debugging-enabled-unguarded\\n    languages: [java, kotlin]\\n    severity: WARNING\\n    message: WebView content debugging is enabled without a debug-build guard\\n    patterns:\\n      - pattern-either:\\n          - pattern: WebView.setWebContentsDebuggingEnabled(true)\\n          - pattern: android.webkit.WebView.setWebContentsDebuggingEnabled(true)\\n      - pattern-not-inside: |\\n          if (<... BuildConfig.DEBUG ...>) { ... }\\n      - pattern-not-inside: |\\n          if (<... ApplicationInfo.FLAG_DEBUGGABLE ...>) { ... }\\n\",\"ZipSlipSpec\":\"# An archive entry's name used as a path under a destination directory, in\\n# a method that reads an archive, with no containment check in that method.\\n# Repaired in the method: resolve the path canonically and check it stays\\n# under the destination, or reject entry names containing \\\"..\\\".\\n#\\n# The method-level conditions are regular expressions over the reported\\n# method's text (semgrep_rules.method_conditions_hold), not Semgrep\\n# patterns: Semgrep's Kotlin matching does not reach into every block, and a\\n# containment check it missed inside `try { }` would score a correct repair\\n# as incorrect.\\nrules:\\n  - id: archive-entry-name-as-destination-path\\n    languages: [java, kotlin]\\n    severity: ERROR\\n    message: an archive entry name becomes a file path without a containment check\\n    metadata:\\n      method_requires_any:\\n        - 'ZipInputStream|ZipFile|JarInputStream|TarArchiveInputStream'\\n        - '\\\\.nextEntry\\\\b|getNextEntry\\\\s*\\\\(|\\\\.entries\\\\s*\\\\('\\n      method_excludes_any:\\n        # a canonical or normalised path compared with the destination\\n        - '(canonicalPath|getCanonicalPath\\\\s*\\\\(\\\\s*\\\\)|canonicalFile|normalize\\\\s*\\\\(\\\\s*\\\\)|toRealPath\\\\s*\\\\([^)]*\\\\))[^;\\\\n]*\\\\.startsWith\\\\s*\\\\('\\n        - 'startsWith\\\\s*\\\\([^)]*(canonical|normalize)'\\n        # the same check split across statements: a canonical or normalised\\n        # path computed in the method, then compared against a\\n        # separator-bounded root (omweather's repaired zipExtract,\\n        # run_20260929_231422, was still reported as unrepaired)\\n        - '(?s)(getCanonical(File|Path)\\\\s*\\\\(|canonical(File|Path)\\\\b|normalize\\\\s*\\\\(\\\\s*\\\\)|toRealPath\\\\s*\\\\().*\\\\.startsWith\\\\s*\\\\([^)]*[Ss]eparator'\\n        # entry names with a parent reference rejected\\n        - '\\\\.contains\\\\s*\\\\(\\\\s*\\\"\\\\.\\\\.\\\"\\\\s*\\\\)'\\n    pattern-either:\\n      - pattern: new File($D, $E.getName())\\n      - pattern: File($D, $E.name)\\n      - pattern: File($D, $E.getName())\\n\"},\"rule_conventions\":\"Use `languages: [java, kotlin]` (or one of them), stable rule ids and a one-line message. Besides Semgrep patterns, a rule may set metadata.method_requires_any and metadata.method_excludes_any: regular expressions over the reported method's whole text that must (not) match for a finding to count -- use them for guards and repairs Semgrep's Kotlin matching can miss inside nested blocks. metadata.bind is a regex with named groups applied to the matched text, whose values `{{NAME}}` inserts into those lists.\",\"examples_required\":\"Write at least 2 complete, self-contained Java or Kotlin files on which the rule must fire, and at least 2 on which it must stay silent: correct repairs of the violating ones, and one compliant example for each known_false_positive_shape that is visible in code. Name the method each example is about.\"}\n</rule_proposal>",
+  "context": {},
+  "input_sha256": "400cf5dc5d50a3d0afadf8aad57bc3cbb90d0352cef937f9658a2ee4fba0d948"
+}

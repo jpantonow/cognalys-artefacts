@@ -1,0 +1,240 @@
+diff --git a/app/build.gradle b/app/build.gradle
+index 8db62a8..5319587 100644
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -88,4 +88,7 @@ dependencies {
+     implementation 'androidx.security:security-crypto:1.1.0-alpha06'
+ 
+     debugImplementation 'androidx.compose.ui:ui-tooling:1.5.0'
++
++    testImplementation 'junit:junit:4.13.2'
++    testImplementation 'org.robolectric:robolectric:4.12.2'
+ }
+diff --git a/app/src/main/java/com/vauth/salty/utils/HashUtils.kt b/app/src/main/java/com/vauth/salty/utils/HashUtils.kt
+index 55c4cbb..f55dd93 100644
+--- a/app/src/main/java/com/vauth/salty/utils/HashUtils.kt
++++ b/app/src/main/java/com/vauth/salty/utils/HashUtils.kt
+@@ -17,22 +17,27 @@ object HashUtils {
+     private const val SECRET_KEY_FACTORY_ALGORITHM = "PBKDF2WithHmacSHA256"
+     private const val ITERATION_COUNT = 600000 
+     private const val KEY_LENGTH = 256
++    private const val KDF_SALT_LENGTH = 16
+     private const val GCM_IV_LENGTH = 12
+     private const val GCM_TAG_LENGTH_BITS = 128
++    private const val FORMAT_PREFIX = "v2:"
+ 
+     fun encode(message: String, salt: String): String {
+         try {
+-            val key = deriveKey(salt)
++            val random = SecureRandom()
++            val kdfSalt = ByteArray(KDF_SALT_LENGTH)
++            random.nextBytes(kdfSalt)
++            val key = deriveKey(salt, kdfSalt)
+             
+             val iv = ByteArray(GCM_IV_LENGTH)
+-            SecureRandom().nextBytes(iv)
++            random.nextBytes(iv)
+             
+             val cipher = Cipher.getInstance(ALGORITHM)
+             cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
+             
+             val encryptedBytes = cipher.doFinal(message.toByteArray(StandardCharsets.UTF_8))
+-            val combined = iv + encryptedBytes
+-            return Base64.encodeToString(combined, Base64.NO_WRAP)
++            val combined = kdfSalt + iv + encryptedBytes
++            return FORMAT_PREFIX + Base64.encodeToString(combined, Base64.NO_WRAP)
+         } catch (e: Exception) {
+             throw EncodingException("Failed to encode message: ${e.message}", e)
+         }
+@@ -40,19 +45,14 @@ object HashUtils {
+ 
+     fun decode(encodedMessage: String, salt: String): String {
+         try {
+-            val combined = Base64.decode(encodedMessage, Base64.NO_WRAP)
+-            
+-            if (combined.size <= GCM_IV_LENGTH) {
+-                throw DecodingException("Encoded message is too short")
+-            }
+-
+-            val iv = combined.copyOfRange(0, GCM_IV_LENGTH)
+-            val encryptedBytes = combined.copyOfRange(GCM_IV_LENGTH, combined.size)
+-            val key = deriveKey(salt)
++            val payload = parseMessage(encodedMessage)
++            // Unversioned messages used the shared password as the KDF salt.
++            val kdfSalt = payload.kdfSalt ?: salt.toByteArray(StandardCharsets.UTF_8)
++            val key = deriveKey(salt, kdfSalt)
+             
+             val cipher = Cipher.getInstance(ALGORITHM)
+-            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))
+-            val decryptedBytes = cipher.doFinal(encryptedBytes)
++            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, payload.iv))
++            val decryptedBytes = cipher.doFinal(payload.encryptedBytes)
+             
+             return String(decryptedBytes, StandardCharsets.UTF_8)
+             
+@@ -67,12 +67,12 @@ object HashUtils {
+         return hashBytes.joinToString("") { "%02x".format(it) }
+     }
+     
+-    private fun deriveKey(userSalt: String): SecretKeySpec {
++    private fun deriveKey(password: String, kdfSalt: ByteArray): SecretKeySpec {
+         val appSalt = BuildConfig.APP_SALT.toByteArray(StandardCharsets.UTF_8)
+-        val combinedSalt = appSalt + userSalt.toByteArray(StandardCharsets.UTF_8)
++        val combinedSalt = appSalt + kdfSalt
+         
+         val spec = PBEKeySpec(
+-            userSalt.toCharArray(),
++            password.toCharArray(),
+             combinedSalt,
+             ITERATION_COUNT,
+             KEY_LENGTH
+@@ -84,12 +84,33 @@ object HashUtils {
+     
+     fun isValidEncodedMessage(encodedMessage: String): Boolean {
+         return try {
+-            val decoded = Base64.decode(encodedMessage, Base64.NO_WRAP)
+-            decoded.size > GCM_IV_LENGTH
++            parseMessage(encodedMessage)
++            true
+         } catch (e: Exception) {
+             false
+         }
+     }
++
++    private fun parseMessage(encodedMessage: String): EncryptedMessage {
++        val versioned = encodedMessage.startsWith(FORMAT_PREFIX)
++        require(versioned || ':' !in encodedMessage) { "Unsupported message version" }
++        val encodedPayload = if (versioned) encodedMessage.removePrefix(FORMAT_PREFIX) else encodedMessage
++        val combined = Base64.decode(encodedPayload, Base64.NO_WRAP)
++        val saltLength = if (versioned) KDF_SALT_LENGTH else 0
++        val ivEnd = saltLength + GCM_IV_LENGTH
++        require(combined.size >= ivEnd + GCM_TAG_LENGTH_BITS / 8) { "Encoded message is too short" }
++        return EncryptedMessage(
++            kdfSalt = if (versioned) combined.copyOfRange(0, saltLength) else null,
++            iv = combined.copyOfRange(saltLength, ivEnd),
++            encryptedBytes = combined.copyOfRange(ivEnd, combined.size)
++        )
++    }
++
++    private data class EncryptedMessage(
++        val kdfSalt: ByteArray?,
++        val iv: ByteArray,
++        val encryptedBytes: ByteArray
++    )
+ }
+ 
+ class EncodingException(message: String, cause: Throwable? = null) : Exception(message, cause)
+diff --git a/app/src/test/java/com/vauth/salty/utils/HashUtilsTest.kt b/app/src/test/java/com/vauth/salty/utils/HashUtilsTest.kt
+new file mode 100644
+index 0000000..db4bebf
+--- /dev/null
++++ b/app/src/test/java/com/vauth/salty/utils/HashUtilsTest.kt
+@@ -0,0 +1,108 @@
++package com.vauth.salty.utils
++
++import android.util.Base64
++import com.vauth.salty.BuildConfig
++import org.junit.Assert.*
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++import org.robolectric.annotation.Config
++import javax.crypto.Cipher
++import javax.crypto.SecretKeyFactory
++import javax.crypto.spec.GCMParameterSpec
++import javax.crypto.spec.PBEKeySpec
++import javax.crypto.spec.SecretKeySpec
++
++@RunWith(RobolectricTestRunner::class)
++@Config(manifest = Config.NONE, sdk = [28])
++class HashUtilsTest {
++    private val password = "shared key"
++
++    @Test
++    fun newMessagesHaveIndependentSaltsAndIvs() {
++        val message = "Hello, olá 🔐"
++        val first = HashUtils.encode(message, password)
++        val second = HashUtils.encode(message, password)
++        assertTrue(first.startsWith("v2:"))
++        assertTrue(second.startsWith("v2:"))
++        val firstBytes = payload(first)
++        val secondBytes = payload(second)
++        assertFalse(firstBytes.copyOfRange(0, 16).contentEquals(secondBytes.copyOfRange(0, 16)))
++        assertFalse(firstBytes.copyOfRange(16, 28).contentEquals(secondBytes.copyOfRange(16, 28)))
++        assertEquals(message, HashUtils.decode(first, password))
++        assertEquals(message, HashUtils.decode(second, password))
++
++        // Verify the serialized salt really participates in key derivation.
++        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
++        cipher.init(
++            Cipher.DECRYPT_MODE,
++            key(firstBytes.copyOfRange(0, 16)),
++            GCMParameterSpec(128, firstBytes.copyOfRange(16, 28))
++        )
++        assertEquals(message, String(cipher.doFinal(firstBytes.copyOfRange(28, firstBytes.size)), Charsets.UTF_8))
++        assertTrue(HashUtils.isValidEncodedMessage(first))
++    }
++
++    @Test
++    fun emptyMessageRoundTrips() {
++        val encoded = HashUtils.encode("", password)
++        assertTrue(HashUtils.isValidEncodedMessage(encoded))
++        assertEquals("", HashUtils.decode(encoded, password))
++    }
++
++    @Test
++    fun legacyMessagesStillDecode() {
++        // Preserve the original unversioned format and deterministic derivation.
++        val iv = ByteArray(12) { it.toByte() }
++        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
++        cipher.init(Cipher.ENCRYPT_MODE, key(password.toByteArray(Charsets.UTF_8)), GCMParameterSpec(128, iv))
++        val encoded = Base64.encodeToString(iv + cipher.doFinal("Legacy message 🔐".toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
++        assertTrue(HashUtils.isValidEncodedMessage(encoded))
++        assertEquals("Legacy message 🔐", HashUtils.decode(encoded, password))
++        assertThrows(DecodingException::class.java) { HashUtils.decode(encoded, "wrong key") }
++    }
++
++    @Test
++    fun wrongPasswordFails() {
++        val encoded = HashUtils.encode("secret", password)
++        assertThrows(DecodingException::class.java) { HashUtils.decode(encoded, "wrong key") }
++    }
++
++    @Test
++    fun modifiedSaltIvCiphertextAndTagFail() {
++        val encoded = HashUtils.encode("secret", password)
++        val original = payload(encoded)
++        for (index in listOf(0, 16, 28, original.lastIndex)) {
++            val modified = original.copyOf()
++            modified[index] = (modified[index].toInt() xor 1).toByte()
++            val tampered = "v2:" + Base64.encodeToString(modified, Base64.NO_WRAP)
++            assertThrows(DecodingException::class.java) { HashUtils.decode(tampered, password) }
++        }
++        // Removing the version marker must not allow a downgrade to legacy decryption.
++        assertThrows(DecodingException::class.java) { HashUtils.decode(encoded.removePrefix("v2:"), password) }
++    }
++
++    @Test
++    fun malformedAndUnsupportedMessagesAreRejected() {
++        val encoded = HashUtils.encode("secret", password)
++        val truncated = "v2:" + Base64.encodeToString(payload(encoded).copyOf(43), Base64.NO_WRAP)
++        val legacyWithoutTag = Base64.encodeToString(ByteArray(27), Base64.NO_WRAP)
++        for (invalid in listOf("", "v2:", "v2:A", "v3:" + encoded.removePrefix("v2:"), truncated, legacyWithoutTag)) {
++            assertFalse(HashUtils.isValidEncodedMessage(invalid))
++            assertThrows(DecodingException::class.java) { HashUtils.decode(invalid, password) }
++        }
++    }
++
++    private fun payload(encoded: String): ByteArray =
++        Base64.decode(encoded.removePrefix("v2:"), Base64.NO_WRAP)
++
++    private fun key(salt: ByteArray): SecretKeySpec {
++        val spec = PBEKeySpec(
++            password.toCharArray(),
++            BuildConfig.APP_SALT.toByteArray(Charsets.UTF_8) + salt,
++            600000,
++            256
++        )
++        return SecretKeySpec(SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded, "AES")
++    }
++}

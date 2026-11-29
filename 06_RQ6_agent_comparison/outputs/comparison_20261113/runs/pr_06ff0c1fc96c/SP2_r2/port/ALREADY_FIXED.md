@@ -1,0 +1,1 @@
+The base tip already hashes the API cache key with `MessageDigest.getInstance("SHA-256")` in `getCacheFile` and `writeFileCache` in `Utils.kt`, and the MD5 helper is gone. There is nothing left to correct, so no files were edited.
