@@ -19,46 +19,46 @@ The paper (Table II) assigns each pull request to **the run that produced it**. 
 | our RVSec queues (Oct. 16 – Nov. 7) | 26 | 12 | 5 | 9 |
 | **Total** | **49** | **22** | **10** | **17** |
 
-### By the source of the finding
+### By the finding the pull request addresses
 
 | Origin | Pull requests | Incorporated | Closed | Open |
 |---|---:|---:|---:|---:|
-| finding reported by the group's campaign | 16 | 6 | 5 | 5 |
-| finding from our queues | 26 | 12 | 5 | 9 |
-| finding only in reports that predate the campaign | 7 | 4 | 0 | 3 |
+| one of the 34 case-study findings (from the group's campaign) | 16 | 6 | 5 | 5 |
+| a finding from our queues | 26 | 12 | 5 | 9 |
+| no case-study or queue finding has its identity | 7 | 4 | 0 | 3 |
 | **Total** | **49** | **22** | **10** | **17** |
 
-Of the 16 pull requests for campaign findings, eight came from runs on the campaign data and eight from our earlier runs on the same findings.
+A finding is matched by its full identity (APK, class, method, and specification). Of the 16 pull requests for case-study findings, eight came from runs on the campaign data and eight from our earlier runs, whose reports already held findings the campaign reported again. The seven unmatched pull requests all come from our earlier runs; a finding not among the 34 of the case study may still appear elsewhere in the campaign's data, which this matching does not check.
 
 ## The 49 pull requests
 
-States on November 23, 2026. *Run* is the run that produced the pull request; *finding* is the source of its finding. HTTP Shortcuts #576 has no recorded finding identity and is counted with the earlier reports; BombusMod #316 was applied by hand by the maintainer and counts as incorporated.
+States on November 23, 2026. *Run* is the run that produced the pull request; *finding* is where the finding it addresses was matched. HTTP Shortcuts #576 has no recorded finding identity, so it cannot be matched; BombusMod #316 was applied by hand by the maintainer and counts as incorporated.
 
 | # | Pull request | State | Run | Finding | Specification | Run folder |
 |---:|---|---|---|---|---|---|
-| 1 | [bitcraze/crazyflie-android-client #103](https://github.com/bitcraze/crazyflie-android-client/pull/103) | incorporated | earlier | earlier reports only | SSLContextSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20260902_134852` |
-| 2 | [BombusMod/BombusMod #316](https://github.com/BombusMod/BombusMod/pull/316) | incorporated | earlier | earlier reports only | Closeable_MeaninglessClose | `03_RQ3_pull_requests_and_issues/outputs/run_20260915_202333` |
-| 3 | [lneugebauer/nextcloud-cookbook #204](https://github.com/lneugebauer/nextcloud-cookbook/pull/204) | incorporated | earlier | group's campaign | SSLContextSpec | `01_RQ1_adjudication/outputs/exp_final_20261019` |
-| 4 | [nextcloud/news-android #1716](https://github.com/nextcloud/news-android/pull/1716) | incorporated | earlier | earlier reports only | KeyStoreSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20260911_142753` |
-| 5 | [paroj/DSub2000 #160](https://github.com/paroj/DSub2000/pull/160) | incorporated | earlier | group's campaign | SSLContextSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20260830_145404` |
-| 6 | [Waboodoo/HTTP-Shortcuts #576](https://github.com/Waboodoo/HTTP-Shortcuts/pull/576) | incorporated | earlier | earlier reports only (no finding identity) | — | — |
-| 7 | [QuantumBadger/RedReader #1373](https://github.com/QuantumBadger/RedReader/pull/1373) | closed | earlier | group's campaign | MessageDigestSpec | `01_RQ1_adjudication/outputs/exp_final_20261019` |
-| 8 | [SapuSeven/BetterUntis #515](https://github.com/SapuSeven/BetterUntis/pull/515) | closed | earlier | group's campaign | MessageDigestSpec | `01_RQ1_adjudication/outputs/exp_final_20261019` |
-| 9 | [VREMSoftwareDevelopment/WiFiAnalyzer #618](https://github.com/VREMSoftwareDevelopment/WiFiAnalyzer/pull/618) | closed | earlier | group's campaign | MessageDigestSpec | `03_RQ3_pull_requests_and_issues/outputs/rvsec_misuse3_20261016` |
-| 10 | [Wilm0r/giggity #543](https://github.com/Wilm0r/giggity/pull/543) | closed | earlier | group's campaign | MessageDigestSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20260906_080507` |
-| 11 | [aivanovski/keepassvault #347](https://github.com/aivanovski/keepassvault/pull/347) | open | earlier | group's campaign | SSLContextSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20260915_124127` |
-| 12 | [binwiederhier/ntfy-android #184](https://github.com/binwiederhier/ntfy-android/pull/184) | open | earlier | earlier reports only | Collections_SynchronizedMap | `03_RQ3_pull_requests_and_issues/outputs/run_20260811_172718` |
-| 13 | [etesync/android #301](https://github.com/etesync/android/pull/301) | open | earlier | earlier reports only | SSLContextSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20260829_224334` |
-| 14 | [nelenkov/wwwjdic #115](https://github.com/nelenkov/wwwjdic/pull/115) | open | earlier | earlier reports only | Closeable_MeaninglessClose | `03_RQ3_pull_requests_and_issues/outputs/run_20260915_202333` |
-| 15 | [spacecowboy/Feeder #1210](https://github.com/spacecowboy/Feeder/pull/1210) | open | earlier | group's campaign | SSLContextSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20260902_002440` |
-| 16 | [freeotp/freeotp-android #521](https://github.com/freeotp/freeotp-android/pull/521) | incorporated | campaign | group's campaign | CipherSpec | `01_RQ1_adjudication/outputs/exp_final_20261019` |
-| 17 | [freeotp/freeotp-android #524](https://github.com/freeotp/freeotp-android/pull/524) | incorporated | campaign | group's campaign | CipherSpec | `01_RQ1_adjudication/outputs/exp_final_20261019` |
-| 18 | [leekleak/traffic-light #238](https://github.com/leekleak/traffic-light/pull/238) | incorporated | campaign | group's campaign | KeyStoreSpec | `01_RQ1_adjudication/outputs/exp_final_20261019` |
-| 19 | [tokn-authenticator/tokn #138](https://github.com/tokn-authenticator/tokn/pull/138) | incorporated | campaign | group's campaign | KeyStoreSpec | `03_RQ3_pull_requests_and_issues/outputs/rvsec_tokn_20261028` |
-| 20 | [christianrowlands/android-network-survey #154](https://github.com/christianrowlands/android-network-survey/pull/154) | closed | campaign | group's campaign | KeyStoreSpec | `01_RQ1_adjudication/outputs/exp_final_20261019` |
-| 21 | [Crazy-Marvin/MetadataRemover #264](https://github.com/Crazy-Marvin/MetadataRemover/pull/264) | open | campaign | group's campaign | SecureRandomSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20261010_200449` |
-| 22 | [michaelWuensch/BitBanana #184](https://github.com/michaelWuensch/BitBanana/pull/184) | open | campaign | group's campaign | PBEKeySpecSpec | `01_RQ1_adjudication/outputs/exp_final_20261019` |
-| 23 | [schorschii/Droid_SCEP #2](https://github.com/schorschii/Droid_SCEP/pull/2) | open | campaign | group's campaign | KeyPairGeneratorSpec | `03_RQ3_pull_requests_and_issues/outputs/rerun_correcoes_20261022` |
+| 1 | [bitcraze/crazyflie-android-client #103](https://github.com/bitcraze/crazyflie-android-client/pull/103) | incorporated | earlier | not matched | SSLContextSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20260902_134852` |
+| 2 | [BombusMod/BombusMod #316](https://github.com/BombusMod/BombusMod/pull/316) | incorporated | earlier | not matched | Closeable_MeaninglessClose | `03_RQ3_pull_requests_and_issues/outputs/run_20260915_202333` |
+| 3 | [lneugebauer/nextcloud-cookbook #204](https://github.com/lneugebauer/nextcloud-cookbook/pull/204) | incorporated | earlier | case study | SSLContextSpec | `01_RQ1_adjudication/outputs/exp_final_20261019` |
+| 4 | [nextcloud/news-android #1716](https://github.com/nextcloud/news-android/pull/1716) | incorporated | earlier | not matched | KeyStoreSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20260911_142753` |
+| 5 | [paroj/DSub2000 #160](https://github.com/paroj/DSub2000/pull/160) | incorporated | earlier | case study | SSLContextSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20260830_145404` |
+| 6 | [Waboodoo/HTTP-Shortcuts #576](https://github.com/Waboodoo/HTTP-Shortcuts/pull/576) | incorporated | earlier | not matched (no finding identity recorded) | — | — |
+| 7 | [QuantumBadger/RedReader #1373](https://github.com/QuantumBadger/RedReader/pull/1373) | closed | earlier | case study | MessageDigestSpec | `01_RQ1_adjudication/outputs/exp_final_20261019` |
+| 8 | [SapuSeven/BetterUntis #515](https://github.com/SapuSeven/BetterUntis/pull/515) | closed | earlier | case study | MessageDigestSpec | `01_RQ1_adjudication/outputs/exp_final_20261019` |
+| 9 | [VREMSoftwareDevelopment/WiFiAnalyzer #618](https://github.com/VREMSoftwareDevelopment/WiFiAnalyzer/pull/618) | closed | earlier | case study | MessageDigestSpec | `03_RQ3_pull_requests_and_issues/outputs/rvsec_misuse3_20261016` |
+| 10 | [Wilm0r/giggity #543](https://github.com/Wilm0r/giggity/pull/543) | closed | earlier | case study | MessageDigestSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20260906_080507` |
+| 11 | [aivanovski/keepassvault #347](https://github.com/aivanovski/keepassvault/pull/347) | open | earlier | case study | SSLContextSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20260915_124127` |
+| 12 | [binwiederhier/ntfy-android #184](https://github.com/binwiederhier/ntfy-android/pull/184) | open | earlier | not matched | Collections_SynchronizedMap | `03_RQ3_pull_requests_and_issues/outputs/run_20260811_172718` |
+| 13 | [etesync/android #301](https://github.com/etesync/android/pull/301) | open | earlier | not matched | SSLContextSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20260829_224334` |
+| 14 | [nelenkov/wwwjdic #115](https://github.com/nelenkov/wwwjdic/pull/115) | open | earlier | not matched | Closeable_MeaninglessClose | `03_RQ3_pull_requests_and_issues/outputs/run_20260915_202333` |
+| 15 | [spacecowboy/Feeder #1210](https://github.com/spacecowboy/Feeder/pull/1210) | open | earlier | case study | SSLContextSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20260902_002440` |
+| 16 | [freeotp/freeotp-android #521](https://github.com/freeotp/freeotp-android/pull/521) | incorporated | campaign | case study | CipherSpec | `01_RQ1_adjudication/outputs/exp_final_20261019` |
+| 17 | [freeotp/freeotp-android #524](https://github.com/freeotp/freeotp-android/pull/524) | incorporated | campaign | case study | CipherSpec | `01_RQ1_adjudication/outputs/exp_final_20261019` |
+| 18 | [leekleak/traffic-light #238](https://github.com/leekleak/traffic-light/pull/238) | incorporated | campaign | case study | KeyStoreSpec | `01_RQ1_adjudication/outputs/exp_final_20261019` |
+| 19 | [tokn-authenticator/tokn #138](https://github.com/tokn-authenticator/tokn/pull/138) | incorporated | campaign | case study | KeyStoreSpec | `03_RQ3_pull_requests_and_issues/outputs/rvsec_tokn_20261028` |
+| 20 | [christianrowlands/android-network-survey #154](https://github.com/christianrowlands/android-network-survey/pull/154) | closed | campaign | case study | KeyStoreSpec | `01_RQ1_adjudication/outputs/exp_final_20261019` |
+| 21 | [Crazy-Marvin/MetadataRemover #264](https://github.com/Crazy-Marvin/MetadataRemover/pull/264) | open | campaign | case study | SecureRandomSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20261010_200449` |
+| 22 | [michaelWuensch/BitBanana #184](https://github.com/michaelWuensch/BitBanana/pull/184) | open | campaign | case study | PBEKeySpecSpec | `01_RQ1_adjudication/outputs/exp_final_20261019` |
+| 23 | [schorschii/Droid_SCEP #2](https://github.com/schorschii/Droid_SCEP/pull/2) | open | campaign | case study | KeyPairGeneratorSpec | `03_RQ3_pull_requests_and_issues/outputs/rerun_correcoes_20261022` |
 | 24 | [Crustack/NotallyX #1167](https://github.com/Crustack/NotallyX/pull/1167) | incorporated | queues | our queues | MessageDigestSpec | `03_RQ3_pull_requests_and_issues/outputs/rvsec_notallyx_20261028` |
 | 25 | [FliegendeWurst/TriliumDroid #177](https://github.com/FliegendeWurst/TriliumDroid/pull/177) | incorporated | queues | our queues | KeyManagerFactorySpec | `03_RQ3_pull_requests_and_issues/outputs/rvsec_eu_fliegendewurst_triliumdroid_20261105` |
 | 26 | [gigabytedevelopers/CometOTP #114](https://github.com/gigabytedevelopers/CometOTP/pull/114) | incorporated | queues | our queues | CipherSpec | `03_RQ3_pull_requests_and_issues/outputs/rvsec_com_gigabytedevelopersinc_app_CometOTP_20261107` |
