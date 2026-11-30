@@ -1,5 +1,7 @@
 # Amostra delimitada do artigo
 
+> Retrato de 22/10/2026, mantido como foi registrado. Os 49 PRs do artigo e suas origens estão em `data/paper_data/prs_publicados_49.csv` e `PULL_REQUESTS.md`; este inventário só fornece as identidades de APK e de achado dos 34 achados do estudo de caso.
+
 Inventário montado em 22/10/2026 com os 34 findings consolidados e os casos de PRs do relatório, acrescidos dos quatro registros de publicação de 20/10. Não usa a planilha histórica de erros.
 
 Os estados dos PRs são retratos locais datados de 20–21/10, não uma consulta atual ao GitHub. A API pública não permitiu concluir a atualização online (HTTP 403).

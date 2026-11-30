@@ -19,17 +19,22 @@ states, origin (our earlier runs, the RVSec group's campaign, or our queues), an
 | `03_RQ3_pull_requests_and_issues/` | Pull requests, issues, and maintainer responses collected on November 18, 2026, and `pr_states_20261123.csv`, the state of the 49 RVSec pull requests on November 23, 2026, the date the paper reports; `outputs/` holds the runs (RVSec report and Cognalys output) that opened 39 of the 49 pull requests; 6 more were opened by case-study runs in `01_RQ1_adjudication/outputs/exp_final_20261019/`, and 4 opened on August 8–11 have no creation record (see `PULL_REQUESTS.md`) |
 | `04_RQ4_false_positives/` | False positives and violations without security impact |
 | `05_RQ5_cost/` | Prompt traces of the 11 case-study runs and the cost computation |
-| `06_RQ6_agent_comparison/` | Comparison units, agent runs, judged cards, the final answer key, judge readings (full and patch-only), tabulation scripts; `frozen_runs_20261113/` holds Cognalys's own run folders for every unit and replicate |
-| `07_RQ7_dynamic_validation/` | RVSec reruns on original and patched APKs: build status, the RVSec reports of every repetition, labels |
+| `06_RQ6_agent_comparison/` | Comparison units, agent runs, judged cards, the final answer key, judge readings (full and patch-only), tabulation scripts; `frozen_runs_20261113/` holds Cognalys's own run folders for every unit and replicate; see its README for the names used, the units, how Table IV is built, and the material not reported |
+| `07_RQ7_dynamic_validation/` | RVSec reruns on original and patched APKs, labels, and the script that prints Table V; see its README |
 | `08_discussion/` | Data cited in the discussion |
 | `09_extra_non_rvsec_prs/` | Pull requests for non-RVSec findings (reported apart), with their states on November 18, 23, and 28, 2026 |
 | `data/paper_data/` | Tables built for the paper (pull requests with origin, case-study findings) |
-| `data/sample_inventory/` | Machine-readable case inventory and the script that rebuilds it |
-| `preregistrations/` | Pre-registrations of the comparison and of the dynamic validation, with declared deviations and hashes |
+| `data/sample_inventory/` | Case-study inventory of October 22, 2026 (APK and finding identities; superseded for pull-request counts) and the script that rebuilt it |
+| `preregistrations/` | Every design and pre-registration of the comparison and of the dynamic validation, in time order, with what had already run when each was written (see its README) |
 
 Paths inside each folder mirror the original working tree (`outputs/...`,
-`docs/...`), so scripts and records that reference those paths still resolve
-relative to the folder.
+`docs/...`). Files needed by more than one research question are copied into
+each folder, and the copies are byte-identical (canonical copies:
+`data/paper_data/`, `data/sample_inventory/`, `preregistrations/`). Records
+that cite those paths resolve relative to the folder. Scripts keep their
+original relative paths: the library code they import is in
+`00_method_and_sample/src` (set PYTHONPATH), and a script whose inputs are not
+published says so in its folder's README (e.g., `montar_dados.py`).
 
 ## Run folder names
 
@@ -64,6 +69,8 @@ run that opened the pull request is kept (`run/`, `run_v5/`, `run9/`, ...); earl
 attempts on the same report were left out. `PULL_REQUESTS.md` gives the run of each
 pull request.
 
+Other files of a queue folder: `sources.csv` (APK, repository, and commit of each application); `build.log` (F-Droid build); `rvsec_run.out` (RVSec exploration); `findings_all.jsonl` (every RVSec report of the app, when kept) and `findings_all.coverage.json` (methods the explorers reached); `findings.jsonl` (the reports in the app's own code, origin: app, the input of `cognalys run`); `findings_vN.jsonl` (the input of run_vN, when it differs); `runN.toml`, `runN.sh`, `runN.log` (configuration, command and log of each attempt, kept also for the attempts whose folder was left out); `driver.sh`, `pipeline.log` (the queue's driver). Within the kept run, `pull_requests/*_pr_created.json` records a published pull request and `issues/*_issue_created.json` a published issue. Logs and configurations named `run_ab*` and `run_valB*` belong to experiments and are not counted. The themed batch `rvsec_tls_20261015/` holds its runs in `rerun_20261015/` and `session_20261015/`.
+
 ## Notes
 
 - The frozen configuration of the comparison refers to library revisions
@@ -73,7 +80,8 @@ pull request.
 - All reported readings of the comparison use the final answer key.
   `judges/as_registered_20261116/` keeps the versions of the cards, answer key,
   and judge and tabulation scripts whose hashes the pre-registration records;
-  they were later changed by the deviations it declares.
+  the answer key was later corrected where errors were found, and the other
+  files changed as the pre-registration records.
 - APK binaries, cloned third-party repositories, credentials, and the RVSec
   group's raw campaign data are not included. Run folders keep the author's
   git identity and local working paths as recorded. The campaign is described in
@@ -83,7 +91,14 @@ pull request.
   state (prim-ftpd #453, merged on November 22), and `pr_states_20261123.csv`
   gives each state with its merge and close times, read from the GitHub API.
   The maintainer-response records (`data/pr_outcomes/` inside the RQ folders)
-  were refreshed on November 28, 2026. Times in the CSV files are UTC.
+  were refreshed on November 28, 2026. A maintainer response is a comment,
+  review, close or merge by someone other than the author or a bot. Counted on
+  the collection of November 18
+  (`03_RQ3_pull_requests_and_issues/outputs/prs_reports/20261118_2258/collection.json`)
+  by `03_RQ3_pull_requests_and_issues/scripts/count_responses.py`: 33 of the 49
+  pull requests have one; the 16 without are all open on November 23. The
+  pr_outcomes records of November 28 are not used for this count. Times in the CSV files are UTC.
+- `impact_class` in `data/pr_outcomes/*.json` is the security impact that the adjudication of the run that produced the pull request recorded (field runtime_security_impact): security_impact = confirmed; no_security_impact = non_security (a rule-only violation); impact_not_established = the adjudication looked and could not establish an impact either way; not_recorded = no adjudication (a v1 analysis, a run whose artifacts are gone) or one that did not assess the impact. It is the pipeline's judgment at the time, not the maintainer's, and the same change can carry different classes in different runs (the SSL -> TLS pull requests: Session and zSMTH security_impact, Fread no_security_impact). No gate reads it.
 - BombusMod #316 is counted as incorporated although it was not merged on
   GitHub: the maintainer applied the change by hand (its `merged_at` is empty).
 - Records that cite `artigo_tcc_latex/main.tex` refer to the paper, published

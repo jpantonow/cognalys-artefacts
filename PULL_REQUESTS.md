@@ -4,7 +4,7 @@ This file lists the 49 pull requests and 10 issues the paper counts for RVSec fi
 
 ## Origins
 
-As in the paper (Table II), each pull request is assigned to **the run that produced it**:
+As in the paper (Table I), each pull request is assigned to **the run that produced it**:
 
 - **Our earlier runs** (Aug. 8 – Sep. 16, 2026): Cognalys runs on RVSec reports that predate the campaign.
 - **The RVSec group's campaign**: the RVSec runs over 163 F-Droid applications by the group of Costa, Miranda, and Bonifácio; the same data supply the 34 findings of the case study.
@@ -34,7 +34,7 @@ States on November 23, 2026. *Run* is the run that produced the pull request. *C
 | 3 | [lneugebauer/nextcloud-cookbook #204](https://github.com/lneugebauer/nextcloud-cookbook/pull/204) | incorporated | earlier | yes | SSLContextSpec | — |
 | 4 | [nextcloud/news-android #1716](https://github.com/nextcloud/news-android/pull/1716) | incorporated | earlier | no | KeyStoreSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20260911_142753` |
 | 5 | [paroj/DSub2000 #160](https://github.com/paroj/DSub2000/pull/160) | incorporated | earlier | yes | SSLContextSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20260830_145404` |
-| 6 | [Waboodoo/HTTP-Shortcuts #576](https://github.com/Waboodoo/HTTP-Shortcuts/pull/576) | incorporated | earlier | no | — | — |
+| 6 | [Waboodoo/HTTP-Shortcuts #576](https://github.com/Waboodoo/HTTP-Shortcuts/pull/576) | incorporated | earlier | no | SSLContextSpec (recovered from a recorded source, see note) | — |
 | 7 | [QuantumBadger/RedReader #1373](https://github.com/QuantumBadger/RedReader/pull/1373) | closed | earlier | yes | MessageDigestSpec | — |
 | 8 | [SapuSeven/BetterUntis #515](https://github.com/SapuSeven/BetterUntis/pull/515) | closed | earlier | yes | MessageDigestSpec | — |
 | 9 | [VREMSoftwareDevelopment/WiFiAnalyzer #618](https://github.com/VREMSoftwareDevelopment/WiFiAnalyzer/pull/618) | closed | earlier | yes | MessageDigestSpec | `03_RQ3_pull_requests_and_issues/outputs/run_20260824_112933` |
@@ -78,6 +78,8 @@ States on November 23, 2026. *Run* is the run that produced the pull request. *C
 | 47 | [Vauth/salty-app #6](https://github.com/Vauth/salty-app/pull/6) | open | queues | no | CipherSpec | `03_RQ3_pull_requests_and_issues/outputs/rvsec_salty_20261022/run_v3` |
 | 48 | [yogeshpaliyal/KeyPass #1252](https://github.com/yogeshpaliyal/KeyPass/pull/1252) | open | queues | no | CipherSpec | `03_RQ3_pull_requests_and_issues/outputs/rvsec_keypass_20261025/run` |
 | 49 | [zfdang/zSMTH-Android #66](https://github.com/zfdang/zSMTH-Android/pull/66) | open | queues | no | SSLContextSpec | `03_RQ3_pull_requests_and_issues/outputs/rvsec_sslctx_20261017/run8` |
+
+HTTP Shortcuts #576 has no finding identity in the inventory; its specification, SSLContextSpec, is the one the dynamic validation fixed from a recorded source (`07_RQ7_dynamic_validation/outputs/dynamic_validation_20261114/pr_cases_desvio6.json`; the pull request's branch is `fix/configuretls-sslcontextspec-20260809143627-5f4e475a`). With it, SSLContextSpec counts 5 incorporated, 0 closed, 7 open, as in the paper.
 
 ## The 10 issues
 

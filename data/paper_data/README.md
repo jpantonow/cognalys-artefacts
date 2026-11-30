@@ -2,6 +2,8 @@
 
 CSVs em UTF-8, separados por vírgula, com cabeçalho. Todos são reconstruídos por `montar_dados.py`, que só lê as fontes.
 
+`montar_dados.py` não roda a partir deste repositório: suas entradas (a planilha de usos da campanha e os arquivos de triagem em `data/raw/` e `data/processed/`) são dados brutos do grupo do RVSec e não estão publicadas. Os CSVs daqui são a saída dele.
+
 | arquivo | conteúdo | fontes |
 |---|---|---|
 | `campanha_estudo02_109_usos.csv` | Os 109 usos da campanha estudo02-20260916 (52 apps), com as colunas-chave da planilha, a triagem (veredito, motivo, nota), `entrou_no_estudo_de_caso` e, para os 34, o desfecho de outubro | `data/raw/exp_novo/20260925_misuses-selected.csv`, `data/processed/exp_final/triagem_109.csv`, `findings_nativos*.csv`, `findings_exp_final.csv`, `outputs/exp_final_20261019/consolidated/findings.json` |
@@ -12,7 +14,7 @@ CSVs em UTF-8, separados por vírgula, com cabeçalho. Todos são reconstruídos
 
 ## De 109 para 34
 
-A passagem é a triagem de `triagem_109.csv`: dos 109 usos, 72 são `biblioteca` (classe ausente do repositório no commit fixado), 3 são `biblioteca-vendorizada` (MyExpenses `AESObfuscator`, cópia da Play Licensing Library) e 34 são `nativo`. Os 34 nativos são 31 estabelecidos (`primary` 23, `severe-constant` 5, `severe-trust-all` 3; `findings_nativos.csv`) e 3 `undecided` (`findings_nativos_undecided.csv`). O script confere que esse conjunto é idêntico, pela chave APK + classe + método + spec, a `findings_exp_final.csv` e ao consolidado de outubro.
+A passagem é a triagem de `triagem_109.csv`: dos 109 usos, 72 são `biblioteca` (classe ausente do repositório no commit fixado), 3 são `biblioteca-vendorizada` (MyExpenses `AESObfuscator`, cópia da Play Licensing Library) e 34 são `nativo`. Os 34 nativos são 31 estabelecidos (`primary` 23, `severe-constant` 5, `severe-trust-all` 3; `findings_nativos.csv`) e 3 `undecided` (`findings_nativos_undecided.csv`). O script confere que esse conjunto é idêntico, pela chave APK + classe + método + spec, a `findings_exp_final.csv` e ao consolidado de outubro. Em `campanha_estudo02_109_usos.csv`, a coluna `triagem_veredito` dá biblioteca 72, biblioteca-vendorizada 3 e nativo 34, e `entrou_no_estudo_de_caso` = sim exatamente nas 34 linhas nativo.
 
 ## Contagens (18/11/2026)
 
@@ -27,6 +29,7 @@ A passagem é a triagem de `triagem_109.csv`: dos 109 usos, 72 são `biblioteca`
 - Issue de um achado: o registro `*_issue_created.json` da run (pelo `finding_id` ou pela posição no `findings_index.json`); sem registro, o título da issue (repositório + método ou classe), que não distingue a spec.
 - Desfecho de um achado das filas: a run principal mais recente (por data de início) que o contém; runs `run_ab*`, `run_research_*` e `run_valB*` são experimentais e só entram quando não há outra.
 - Estados de PR e issue: relatório `outputs/prs_reports/20261118_2258` (18/11/2026, 22h58).
+- `origem` separa os PRs pelo achado; a Tabela I do artigo separa pela run que abriu o PR (a correspondência está em `PULL_REQUESTS.md`).
 
 ## Reconstruir
 

@@ -1,3 +1,5 @@
+> Superseded: written before SP2 replicas 3-4 (SP2 has 40 runs here). The paper's table is tabela_option_a.md; this file is kept for history and for C's cost per run.
+
 # Comparação k3: notas e custo
 
 A = média por unidade da entrega aceitável (1/0). Leituras: protocolo (gabarito_final); autor v2 e v3 (gabarito_v2 / gabarito_v3, PR aceito com r2>=2, r4>=1 e build; regra 4: correção já no destino julgada só pelo patch); patch v2 e v3 (só o diff, r2>=2 e build). PRs aceitos = autor v3 / patch v3.
