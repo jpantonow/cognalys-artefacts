@@ -5,6 +5,9 @@ Evidence-Guided Analysis and Repair* (undergraduate thesis, University of
 Brasília, 2026). The library itself is at
 [jpantonow/cognalys](https://github.com/jpantonow/cognalys).
 
+[`PULL_REQUESTS.md`](PULL_REQUESTS.md) lists the 49 pull requests and 10 issues with their links,
+states, origin (our earlier runs, the RVSec group's campaign, or our queues), and run folders.
+
 ## Layout
 
 | Folder | Content |
