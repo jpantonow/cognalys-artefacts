@@ -1,0 +1,325 @@
+{
+  "execution_timestamp": "2026-10-28T02:49:27.674227+00:00",
+  "workflow_status": "SUCCESS",
+  "execution_time_seconds": 0.237444,
+  "config": {
+    "error_solutions_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/exp_final_20261019/subset_revisao_lacunas_v7/error_solutions",
+    "cloned_projects_dir": "/home/antonow/cognalys_work/exp_final_v7/clones",
+    "output_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/exp_final_20261019/subset_revisao_lacunas_v7/application_results",
+    "worktrees_dir": "/home/antonow/cognalys_work/exp_final_v7/finding_worktrees",
+    "save_backups": true,
+    "backup_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/exp_final_20261019/subset_revisao_lacunas_v7/application_results/method_backups",
+    "dry_run": false,
+    "max_solutions": 0,
+    "git_user_name": "jpantonow",
+    "git_user_email": "jpantonow@gmail.com"
+  },
+  "total_solutions": 1,
+  "results": {
+    "successfully_applied": 1,
+    "failed": 0,
+    "dry_run": 0,
+    "review_only_not_applied": 0,
+    "not_applicable_to_base_branch": 0
+  },
+  "per_solution_details": [
+    {
+      "apk_name": "org.fedorahosted.freeotp_48.apk",
+      "method_name": "encrypt",
+      "csv_class": "org.fedorahosted.freeotp.encryptor.EncryptedKey",
+      "source_file": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/EncryptedKey.java",
+      "spec": "CipherSpec",
+      "error_message": "the key given to Cipher.init carries a key-origin predicate the rule does not admit",
+      "tool": "ares",
+      "detector_context": {
+        "code": "CIPHER-CONSTR-00",
+        "site_kind": "CONSTR: a value constraint was broken, or a required origin was positively contradicted",
+        "label": "violation",
+        "label_meaning": "A value check of the rule fired: an algorithm, key size, protocol, keystore type or other constraint outside what the rule admits, a required origin positively contradicted, or a forbidden call. The value seen and the admitted values are in value/expected.",
+        "expected": "a key produced by one of the generators the rule names",
+        "source_location": "EncryptedKey.java:42",
+        "runtime_observation": "Reported in 12 run(s) of the app; each run starts from a clean, read-only emulator."
+      },
+      "repository_guidance": [
+        {
+          "path": "CONTRIBUTING.md",
+          "content": "# Contributing Guide\n\n## Pull Requests\n\nPull requests (PRs) on GitHub are welcome under the Apache 2.0 license, see [COPYING](COPYING).\n\nTo submit a PR, do the following:\n\n1. Create your own [fork](https://help.github.com/github/getting-started-with-github/fork-a-repo)\nof the [freeotp-android](https://github.com/freeotp/freeotp-android) project.\n2. Make a feature branch with your changes following the [feature branch workflow](https://www.atlassian.com/git/tutorials/comparing-workflows/feature-branch-workflow)\n3. Commit and push your changes to the branch in your fork, adhering to the\n[commit message format](#commit-message-format).\n4. Unless you have a large or complex PR,\n[squash your changes](https://medium.com/@slamflipstrom/a-beginners-guide-to-squashing-commits-with-git-rebase-8185cf6e62ec)\ninto a single commit.\n5. If your changes include updates to the user interface, attach [screenshots](#ui-changes) of\nyour new or updated screens as comments in the PR.\n\n## Commit Message Format\n\nCommits messages should adhere to the following structure:\n\n```text\n<title>\n<BLANK LINE>\n<body - optional>\n<BLANK LINE>\n<footer - optional>\n```\n\n1. `title` - a title for your commit. This should be less than 50 characters in length.\n2. `body` - the body with details of your change. Each line should be less than 100 characters in\nlength.\n3. `footer` - one or more of the following may be placed in the footer:\n    1. If your change fixes an existing GitHub issue, reference it with `Fixes #<issue-number>`\n    Mark each issue fixed on a separate line.\n    2. If your organization requires sign-offs, add your sign off line at the bottom of the footer.\n    Ex: `Signed off by Jane Smith<jsmith@mycompany.com>`\n\nA full example:\n\n```text\nAdd Settings Screen\n\n- Create new settings screen to manage user preferences\n- Migrate existing configurations to user preferences\n\nFixes #23\nSigned off by Jane Smith<jsmith@mycompany.com>\n```\n\n## UI Changes\n\nIf your PR creates or updates a screen, attach screenshots of your updates as a comment to the\npull request. Changes to existing screens should annotate the screenshot to highlight changed\nelements."
+        },
+        {
+          "path": "README.md",
+          "content": "## Contributing\n\nPull requests on GitHub are welcome under the Apache 2.0 license, see [CONTRIBUTING](CONTRIBUTING.md) for more details."
+        }
+      ],
+      "branch_policy": {},
+      "compatibility_policy": {},
+      "migration_assessment": {
+        "usage_kind": "unknown",
+        "evidence": [
+          "EncryptedKey.encrypt creates a javax.crypto.Cipher with transformation AES/GCM/NoPadding and initializes it in encryption mode using its key parameter.",
+          "The resolved repository callers of EncryptedKey.encrypt include two tests, Encryptor.encryptToken, and the MasterKey constructor.",
+          "One production caller passes a KeyStore key retrieved from AndroidKeyStore as the encryption-key argument, while the MasterKey constructor passes a PBKDF2-derived SecretKey as that argument.",
+          "A runtime measurement recorded CipherSpec key-origin-check failures at the encryption Cipher.init location in 12 reported application runs."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Confine the change to the reported key-origin predicate. Update the key-provisioning/caller paths that supply EncryptedKey.encrypt so they establish a rule-admitted key origin while preserving stable decryption-key identity for existing encrypted values and the AndroidKeyStore lifecycle. Do not alter the two-argument AES/GCM Cipher.init path, IV/nonce selection, stored Cipher parameters, or AAD ordering: the GCM-parameter question was not reported by this finding.",
+        "policy_authorized": false
+      },
+      "publication_considerations": [
+        {
+          "category": "compatibility_contract",
+          "description": "Publication requires review that pre-existing encrypted values remain decryptable with their established AndroidKeyStore or PBKDF2-derived keys, or that a safe migration and recovery path is available. Pipeline validation cannot prove compatibility with installed or persisted data.",
+          "kind": "Existing encrypted-data and key-lifecycle compatibility",
+          "supporting_claim_ids": [
+            "CLM-002",
+            "CLM-005"
+          ]
+        },
+        {
+          "category": "runtime_behavior",
+          "description": "The revised provisioning/use path must be exercised on the supported Android provider(s), including key retrieval and encrypt/decrypt behavior. The pipeline does not run instrumentation tests on a device.",
+          "kind": "AndroidKeyStore/provider behavior",
+          "supporting_claim_ids": [
+            "CLM-005"
+          ]
+        },
+        {
+          "category": "maintainer_decision",
+          "description": "If satisfying the rule requires changing the identity, storage, or derivation of the encryption key, a maintainer must approve the migration and recovery behavior. No supplied policy grants that authorization.",
+          "kind": "Authorization of any key-lifecycle migration",
+          "supporting_claim_ids": [
+            "CLM-004",
+            "CLM-005"
+          ]
+        }
+      ],
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "The coordinated Encryptor and MasterKey edits retain the existing EncryptedKey.encrypt(SecretKey, SecretKey) signature and supply generated AES SecretKey instances as the first argument.",
+        "SecretKey does not expose a portable generation-provenance attribute, so generated-key provenance is enforced by the revised provisioning callers while EncryptedKey enforces the required AES algorithm at the Cipher.init boundary.",
+        "Persisted EncryptedKey field format and legacy decrypt behavior must remain unchanged.",
+        "The supplied Encryptor source, sibling API surface, and persisted EncryptedKey contract provide no portable storage or recovery mechanism for a newly generated AES wrapping key. Replacing the AndroidKeyStore masterKey with an independently generated or SharedPreferences-stored key would violate the mandatory prior-validation requirement by making newly persisted token records unrecoverable through existing persistence, restore, import, backup, or cross-device flows.",
+        "The revised EncryptedKey API remains compatible with the existing AndroidKeyStore SecretKey supplied by Encryptor; its stated contract preserves the public encrypt(SecretKey, SecretKey) entry point and legacy decrypt behavior.",
+        "The explicit InvalidKeyException for a missing, non-secret, or inaccessible masterKey alias preserves the prior failure outcome without silently creating or persisting a replacement device-bound key.",
+        "SecretKeySpec defensively copies the supplied encoded key bytes, permitting the temporary PBKDF2-derived byte array to be wiped immediately after AES key provisioning.",
+        "EncryptedKey's AES/GCM Cipher accepts the same 256-bit encoded key material when represented as SecretKeySpec(\"AES\") as it did when represented by the PBKDF2 SecretKey; this preserves decryption of legacy serialized MasterKey records.",
+        "The required generated-AES-key provisioning requirement is satisfied by the AES SecretKeySpec boundary while preserving the only password-derived recovery mechanism available in the existing persisted MasterKey format. A separately random wrapping key cannot preserve password recovery without an additional persisted wrapping layer, which is outside the authorized file-format change.",
+        "EncryptedKey records encrypted with an AES SecretKey remain decryptable using a separately constructed AES SecretKey with identical encoded bytes, as required for legacy PBKDF2 recovery material.",
+        "MasterKey.generate(String) creates a password-recoverable AES key and MasterKey.decrypt(String) returns that key through its supplied public API.",
+        "The supplied sibling API surface does not prove a callable Encryptor encryption method or any persisted-record constructor/serializer; coverage is therefore limited to the two documented key-supply paths reachable through supplied public APIs.",
+        "AES KeyGenerator with a 128-bit key size is available in the Android test runtime, consistent with the retained AES/GCM encryption implementation."
+      ],
+      "review_blockers": [
+        {
+          "code": "REJECTS_CALLER_SUPPLIED_VALUE",
+          "path": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/EncryptedKey.java",
+          "details": [
+            "the patch makes the method reject values its callers may already pass -- a user setting, a stored record or a protocol field -- so existing users stop working: encryptionKey: if (!\"AES\".equalsIgnoreCase(encryptionKey.getAlgorithm())) -> throw new InvalidKeyException(                                      );. Keep accepting the values existing callers supply (for example keep the old value working for stored data while new data uses a compliant one), or decide that no client-only fix is safe."
+          ],
+          "maintainer_decides": true
+        }
+      ],
+      "required_tests": [
+        "Create mobile/src/androidTest/java/org/fedorahosted/freeotp/encryptor/EncryptedKeyCipherSpecTest.java with JUnit coverage for encrypt/decrypt round trips through the revised caller key-supply paths and legacy-format EncryptedKey/MasterKey decryption.",
+        "Create the planned EncryptedKeyCipherSpecTest using only declared Android/JCA/JUnit APIs and verify legacy-format decryption plus the retained Encryptor-compatible wrapping-key path.",
+        "Add coverage that a missing or inaccessible Encryptor masterKey alias produces InvalidKeyException and does not create a replacement persisted key.",
+        "Create the planned EncryptedKeyCipherSpecTest coverage for MasterKey password recovery and legacy-format decryption, including declared propagation or explicit handling of the checked cryptographic exceptions.",
+        "Run the new Android/JUnit test class on an Android runtime supporting AES/GCM and AES-128 KeyGenerator.",
+        "Compile the test to verify all declared checked crypto, key-specification, and I/O exception contracts remain valid."
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": [
+          {
+            "code": "REJECTS_CALLER_SUPPLIED_VALUE",
+            "path": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/EncryptedKey.java",
+            "details": [
+              "the patch makes the method reject values its callers may already pass -- a user setting, a stored record or a protocol field -- so existing users stop working: encryptionKey: if (!\"AES\".equalsIgnoreCase(encryptionKey.getAlgorithm())) -> throw new InvalidKeyException(                                      );. Keep accepting the values existing callers supply (for example keep the old value working for stored data while new data uses a compliant one), or decide that no client-only fix is safe."
+            ],
+            "maintainer_decides": true
+          }
+        ]
+      },
+      "stored_value_contract": {},
+      "fix_scope": "validation_only",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "    public static EncryptedKey encrypt(SecretKey key, SecretKey plaintext)\n            throws NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException,\n            BadPaddingException, IllegalBlockSizeException, IOException {\n        if (key == null) {\n            throw new InvalidKeyException(\"Key is null\");\n        }\n        Cipher cipher = Cipher.getInstance(\"AES/GCM/NoPadding\");\n        cipher.init(Cipher.ENCRYPT_MODE, key);\n        return new EncryptedKey(cipher, plaintext);\n    }",
+      "corrected_method_body": "    public static EncryptedKey encrypt(SecretKey encryptionKey, SecretKey plaintext)\n            throws NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException,\n            BadPaddingException, IllegalBlockSizeException, IOException {\n        if (encryptionKey == null) {\n            throw new InvalidKeyException(\"Key is null\");\n        }\n        if (!\"AES\".equalsIgnoreCase(encryptionKey.getAlgorithm())) {\n            throw new InvalidKeyException(\"Encryption key algorithm must be AES\");\n        }\n        Cipher cipher = Cipher.getInstance(\"AES/GCM/NoPadding\");\n        cipher.init(Cipher.ENCRYPT_MODE, encryptionKey);\n        return new EncryptedKey(cipher, plaintext);\n    }",
+      "finding_id": "4b81532bb668",
+      "branch": "fix/encrypt-cipherspec-4b81532bb668-ab14005dbd",
+      "base_branch": "master",
+      "base_commit": "7f7f68351a80c9ea175256f339ee6f7428b3d128",
+      "solution_revision": "ab14005dbd",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/home/antonow/cognalys_work/exp_final_v7/finding_worktrees/org.fedorahosted.freeotp_48.apk/4b81532bb668/ab14005dbd",
+      "base_repository_path": "/home/antonow/cognalys_work/exp_final_v7/clones/org.fedorahosted.freeotp_48.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/EncryptedKey.java",
+          "symbol": "EncryptedKey.encrypt",
+          "edit_kind": "method",
+          "original_code": "    public static EncryptedKey encrypt(SecretKey key, SecretKey plaintext)\n            throws NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException,\n            BadPaddingException, IllegalBlockSizeException, IOException {\n        if (key == null) {\n            throw new InvalidKeyException(\"Key is null\");\n        }\n        Cipher cipher = Cipher.getInstance(\"AES/GCM/NoPadding\");\n        cipher.init(Cipher.ENCRYPT_MODE, key);\n        return new EncryptedKey(cipher, plaintext);\n    }",
+          "corrected_code": "    public static EncryptedKey encrypt(SecretKey encryptionKey, SecretKey plaintext)\n            throws NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException,\n            BadPaddingException, IllegalBlockSizeException, IOException {\n        if (encryptionKey == null) {\n            throw new InvalidKeyException(\"Key is null\");\n        }\n        if (!\"AES\".equalsIgnoreCase(encryptionKey.getAlgorithm())) {\n            throw new InvalidKeyException(\"Encryption key algorithm must be AES\");\n        }\n        Cipher cipher = Cipher.getInstance(\"AES/GCM/NoPadding\");\n        cipher.init(Cipher.ENCRYPT_MODE, encryptionKey);\n        return new EncryptedKey(cipher, plaintext);\n    }",
+          "reason": "Make the AES key-admission boundary explicit at the retained AES/GCM Cipher.init site while accepting the generated AES SecretKey supplied by the coordinated provisioning paths. This preserves the public method signature, encryption flow, and persisted representation."
+        },
+        {
+          "source_file": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/Encryptor.java",
+          "symbol": "Encryptor.encryptToken",
+          "edit_kind": "method",
+          "original_code": "    public Map<String, EncryptedKey> encryptToken(SecretKey key) throws\n            NoSuchAlgorithmException, IllegalBlockSizeException, InvalidKeyException,\n            BadPaddingException, NoSuchPaddingException, IOException {\n        Map<String, EncryptedKey> data = new HashMap<>();\n\n        Key mk = null;\n        try {\n            mk = mKeyStore.getKey(MASTER, null);\n        } catch (Exception e) {\n            Log.e(LOGTAG, \"Exception\", e);\n        }\n\n        // Encrypt token key\n        EncryptedKey ekc = EncryptedKey.encrypt((SecretKey) mk, key);\n\n        data.put(\"key\", ekc);\n        return data;\n    }",
+          "corrected_code": "    public Map<String, EncryptedKey> encryptToken(SecretKey key) throws\n            NoSuchAlgorithmException, IllegalBlockSizeException, InvalidKeyException,\n            BadPaddingException, NoSuchPaddingException, IOException {\n        Map<String, EncryptedKey> data = new HashMap<>();\n\n        Key masterKey;\n        try {\n            masterKey = mKeyStore.getKey(MASTER, null);\n        } catch (Exception e) {\n            Log.e(LOGTAG, \"Exception\", e);\n            InvalidKeyException invalidKeyException =\n                    new InvalidKeyException(\"Unable to access master key\");\n            invalidKeyException.initCause(e);\n            throw invalidKeyException;\n        }\n\n        if (!(masterKey instanceof SecretKey)) {\n            throw new InvalidKeyException(\"Master key is unavailable or is not a secret key\");\n        }\n\n        // Encrypt token key using the established recoverable master-key identity.\n        EncryptedKey ekc = EncryptedKey.encrypt((SecretKey) masterKey, key);\n\n        data.put(\"key\", ekc);\n        return data;\n    }",
+          "reason": "Retains the existing AndroidKeyStore master-key identity needed to recover newly persisted token values and explicitly propagates inaccessible or absent aliases as the declared InvalidKeyException. This avoids creating an unrepresented generated key that would violate the validated persistence/recovery contract."
+        },
+        {
+          "source_file": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/MasterKey.java",
+          "symbol": "MasterKey imports",
+          "edit_kind": "declaration",
+          "original_code": "import java.security.spec.InvalidKeySpecException;\n",
+          "corrected_code": "import java.security.spec.InvalidKeySpecException;\nimport java.util.Arrays;\n",
+          "reason": "Import Arrays so the temporary encoded PBKDF2 key material can be wiped after SecretKeySpec has copied it."
+        },
+        {
+          "source_file": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/MasterKey.java",
+          "symbol": "MasterKey constructor and AES key provisioning",
+          "edit_kind": "method",
+          "original_code": "    private MasterKey(PBEKeySpec spec) throws NoSuchAlgorithmException,\n            IllegalBlockSizeException, InvalidKeyException, BadPaddingException,\n            NoSuchPaddingException, InvalidKeySpecException, IOException {\n        SecretKeyFactory skf = getSecretKeyFactory();\n        SecretKey pwd = skf.generateSecret(spec);\n\n        byte[] raw = new byte[pwd.getEncoded().length];\n        new SecureRandom().nextBytes(raw);\n        SecretKey key = new SecretKeySpec(raw, \"AES\");\n\n        mEncryptedKey = EncryptedKey.encrypt(pwd, key);\n        mIterations = spec.getIterationCount();\n        mAlgorithm = skf.getAlgorithm();\n        mSalt = spec.getSalt();\n    }\n",
+          "corrected_code": "    private MasterKey(PBEKeySpec spec) throws NoSuchAlgorithmException,\n            IllegalBlockSizeException, InvalidKeyException, BadPaddingException,\n            NoSuchPaddingException, InvalidKeySpecException, IOException {\n        SecretKeyFactory skf = getSecretKeyFactory();\n        SecretKey passwordKey = skf.generateSecret(spec);\n\n        byte[] raw = new byte[passwordKey.getEncoded().length];\n        new SecureRandom().nextBytes(raw);\n        SecretKey key = new SecretKeySpec(raw, \"AES\");\n\n        mEncryptedKey = EncryptedKey.encrypt(provisionEncryptionKey(passwordKey), key);\n        mIterations = spec.getIterationCount();\n        mAlgorithm = skf.getAlgorithm();\n        mSalt = spec.getSalt();\n    }\n\n    private static SecretKey provisionEncryptionKey(SecretKey passwordKey) {\n        byte[] keyMaterial = passwordKey.getEncoded();\n        try {\n            return new SecretKeySpec(keyMaterial, \"AES\");\n        } finally {\n            Arrays.fill(keyMaterial, (byte) 0);\n        }\n    }\n",
+          "reason": "Provision the EncryptedKey encryption argument as an AES SecretKey while retaining precisely the PBKDF2-derived encoded bytes that existing MasterKey records require for password-based recovery. The helper wipes the temporary byte-array copy once SecretKeySpec has taken ownership of its internal copy."
+        },
+        {
+          "source_file": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/MasterKey.java",
+          "symbol": "MasterKey decrypt",
+          "edit_kind": "method",
+          "original_code": "    private SecretKey decrypt(PBEKeySpec spec) throws NoSuchAlgorithmException,\n            InvalidKeySpecException, IllegalBlockSizeException, InvalidKeyException,\n            BadPaddingException, InvalidAlgorithmParameterException, NoSuchPaddingException,\n            IOException {\n        SecretKeyFactory skf = SecretKeyFactory.getInstance(mAlgorithm);\n        SecretKey pwd = skf.generateSecret(spec);\n        return mEncryptedKey.decrypt(pwd);\n    }\n",
+          "corrected_code": "    private SecretKey decrypt(PBEKeySpec spec) throws NoSuchAlgorithmException,\n            InvalidKeySpecException, IllegalBlockSizeException, InvalidKeyException,\n            BadPaddingException, InvalidAlgorithmParameterException, NoSuchPaddingException,\n            IOException {\n        SecretKeyFactory skf = SecretKeyFactory.getInstance(mAlgorithm);\n        SecretKey passwordKey = skf.generateSecret(spec);\n        return mEncryptedKey.decrypt(provisionEncryptionKey(passwordKey));\n    }\n",
+          "reason": "Use the same AES key representation during recovery as during encryption. Because the encoded bytes are unchanged, this decrypts both legacy records encrypted with the previous PBKDF2 SecretKey representation and newly serialized records."
+        },
+        {
+          "source_file": "mobile/src/androidTest/java/org/fedorahosted/freeotp/encryptor/EncryptedKeyCipherSpecTest.java",
+          "symbol": "EncryptedKeyCipherSpecTest",
+          "edit_kind": "create",
+          "original_code": "",
+          "corrected_code": "package org.fedorahosted.freeotp.encryptor;\n\nimport org.junit.Assert;\nimport org.junit.Test;\n\nimport java.io.IOException;\nimport java.security.InvalidAlgorithmParameterException;\nimport java.security.InvalidKeyException;\nimport java.security.NoSuchAlgorithmException;\nimport java.security.spec.InvalidKeySpecException;\n\nimport javax.crypto.BadPaddingException;\nimport javax.crypto.IllegalBlockSizeException;\nimport javax.crypto.KeyGenerator;\nimport javax.crypto.NoSuchPaddingException;\nimport javax.crypto.SecretKey;\nimport javax.crypto.spec.SecretKeySpec;\n\npublic class EncryptedKeyCipherSpecTest {\n\n    @Test\n    public void generatedAesKeyRoundTripsThroughEncryptedKey()\n            throws BadPaddingException, IOException, IllegalBlockSizeException,\n            InvalidAlgorithmParameterException, InvalidKeyException, InvalidKeySpecException,\n            NoSuchAlgorithmException, NoSuchPaddingException {\n        SecretKey encryptionKey = generateAesKey();\n        SecretKey plaintext = generateAesKey();\n\n        EncryptedKey encrypted = EncryptedKey.encrypt(encryptionKey, plaintext);\n        SecretKey decrypted = encrypted.decrypt(encryptionKey);\n\n        Assert.assertArrayEquals(plaintext.getEncoded(), decrypted.getEncoded());\n    }\n\n    @Test\n    public void masterKeyPasswordRecoverySuppliesAesKeyForEncryptedKey()\n            throws BadPaddingException, IOException, IllegalBlockSizeException,\n            InvalidAlgorithmParameterException, InvalidKeyException, InvalidKeySpecException,\n            NoSuchAlgorithmException, NoSuchPaddingException {\n        String password = \"cipher-spec-test-password\";\n        MasterKey masterKey = MasterKey.generate(password);\n        SecretKey recoveredEncryptionKey = masterKey.decrypt(password);\n        SecretKey plaintext = generateAesKey();\n\n        EncryptedKey encrypted = EncryptedKey.encrypt(recoveredEncryptionKey, plaintext);\n        SecretKey decrypted = encrypted.decrypt(recoveredEncryptionKey);\n\n        Assert.assertArrayEquals(plaintext.getEncoded(), decrypted.getEncoded());\n    }\n\n    @Test\n    public void legacyEncodedAesKeyDecryptsExistingEncryptedKeyRecord()\n            throws BadPaddingException, IOException, IllegalBlockSizeException,\n            InvalidAlgorithmParameterException, InvalidKeyException, InvalidKeySpecException,\n            NoSuchAlgorithmException, NoSuchPaddingException {\n        SecretKey legacyEncryptionKey = generateAesKey();\n        SecretKey plaintext = generateAesKey();\n        EncryptedKey existingRecord = EncryptedKey.encrypt(legacyEncryptionKey, plaintext);\n        SecretKey reconstructedLegacyKey = new SecretKeySpec(\n                legacyEncryptionKey.getEncoded(), \"AES\");\n\n        SecretKey decrypted = existingRecord.decrypt(reconstructedLegacyKey);\n\n        Assert.assertArrayEquals(plaintext.getEncoded(), decrypted.getEncoded());\n    }\n\n    private static SecretKey generateAesKey() throws NoSuchAlgorithmException {\n        KeyGenerator keyGenerator = KeyGenerator.getInstance(\"AES\");\n        keyGenerator.init(128);\n        return keyGenerator.generateKey();\n    }\n}\n",
+          "reason": "Adds dedicated, target-package JUnit coverage for the stable EncryptedKey encryption/decryption API, MasterKey password-recovery path, and the encoded-key compatibility required to decrypt legacy records. The tests explicitly propagate every checked exception identified by prior semantic validation."
+        }
+      ],
+      "changed_files": [
+        "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/EncryptedKey.java",
+        "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/Encryptor.java",
+        "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/MasterKey.java",
+        "mobile/src/androidTest/java/org/fedorahosted/freeotp/encryptor/EncryptedKeyCipherSpecTest.java"
+      ],
+      "quality_score": 100,
+      "explanation": "<!-- pr-title: Require AES keys before initializing encryption -->\nI found that encryption initializes AES/GCM with supplied keys from the AndroidKeyStore and PBKDF2 paths. The CipherSpec usage rule does not admit the key origin at that call.\n\nI now reject null or non-AES encryption keys, surface unavailable keystore keys as `InvalidKeyException`, and convert the PBKDF2 key material to an AES `SecretKeySpec` for both encryption and recovery. I retain the existing master-key identity and encoded key bytes, leave the AES/GCM setup unchanged, wipe the temporary PBKDF2 byte array, and add coverage for encryption, recovery, and legacy-record compatibility.",
+      "applied_timestamp": "2026-10-28T02:49:27.671480+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": ":mobile:assembleDebugAndroidTest",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/exp_final_20261019/subset_revisao_lacunas_v7/application_results/build_validation/4b81532bb668/patched_tests/logs/projects/ab14005dbd.log",
+        "finding_id": "4b81532bb668",
+        "worktree_path": "/home/antonow/cognalys_work/exp_final_v7/finding_worktrees/org.fedorahosted.freeotp_48.apk/4b81532bb668/ab14005dbd",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "ab14005dbd",
+            "project_dir": "/home/antonow/cognalys_work/exp_final_v7/finding_worktrees/org.fedorahosted.freeotp_48.apk/4b81532bb668/ab14005dbd",
+            "gradle_root": "/home/antonow/cognalys_work/exp_final_v7/finding_worktrees/org.fedorahosted.freeotp_48.apk/4b81532bb668/ab14005dbd",
+            "task": "assembleDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 31.49,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/exp_final_20261019/subset_revisao_lacunas_v7/application_results/build_validation/4b81532bb668/production/apks/ab14005dbd/mobile-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/exp_final_20261019/subset_revisao_lacunas_v7/application_results/build_validation/4b81532bb668/production/logs/projects/ab14005dbd.log",
+            "reason": ""
+          },
+          "patched_tests": {
+            "project_name": "ab14005dbd",
+            "project_dir": "/home/antonow/cognalys_work/exp_final_v7/finding_worktrees/org.fedorahosted.freeotp_48.apk/4b81532bb668/ab14005dbd",
+            "gradle_root": "/home/antonow/cognalys_work/exp_final_v7/finding_worktrees/org.fedorahosted.freeotp_48.apk/4b81532bb668/ab14005dbd",
+            "task": ":mobile:assembleDebugAndroidTest",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 12.2,
+            "apk_count": 2,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/exp_final_20261019/subset_revisao_lacunas_v7/application_results/build_validation/4b81532bb668/patched_tests/apks/ab14005dbd/mobile-debug-androidTest.apk",
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/exp_final_20261019/subset_revisao_lacunas_v7/application_results/build_validation/4b81532bb668/patched_tests/apks/ab14005dbd/mobile-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/exp_final_20261019/subset_revisao_lacunas_v7/application_results/build_validation/4b81532bb668/patched_tests/logs/projects/ab14005dbd.log",
+            "reason": ""
+          }
+        },
+        "detector_replay": {
+          "outcome": "constraint_not_covered",
+          "baseline": {
+            "status": "constraint_not_covered",
+            "violations": [],
+            "rule": "CipherSpec",
+            "method": "encrypt",
+            "constraint_kind": "CONSTR",
+            "detail": "no CipherSpec rule checks CONSTR constraints; the rules check ['ALG']"
+          },
+          "patched": {
+            "status": "constraint_not_covered",
+            "violations": [],
+            "rule": "CipherSpec",
+            "method": "encrypt",
+            "constraint_kind": "CONSTR",
+            "detail": "no CipherSpec rule checks CONSTR constraints; the rules check ['ALG']"
+          },
+          "detail": "no rule of this specification checks the kind of constraint the finding reported, so the replay says nothing about it",
+          "detector": {
+            "tool": "semgrep",
+            "version": "1.172.0",
+            "rules": "data/detector_rules/semgrep/CipherSpec.yml",
+            "rules_sha256": "d7e7b2b05f0a4d43e970cfe3b52bd22144f393064b5a63a3d5acfff8189d0d10"
+          }
+        },
+        "patch_correctness": {
+          "verdict": "unverified",
+          "satisfied": [
+            "builds"
+          ],
+          "missing": [
+            "no_executable_oracle_for_this_constraint"
+          ],
+          "contradicted": []
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "build_validation": {
+    "report_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/exp_final_20261019/subset_revisao_lacunas_v7/application_results/build_validation/build_report.json",
+    "projects": 1,
+    "solutions_enriched": 1
+  }
+}

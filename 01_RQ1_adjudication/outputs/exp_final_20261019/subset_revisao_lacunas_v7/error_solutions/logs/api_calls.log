@@ -1,0 +1,603 @@
+2026-10-27 23:31:48,328 - INFO - Evidence analysis for encrypt:
+{
+  "architecture_version": "v2",
+  "versions": {
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "spec_version": "2",
+    "context_builder_version": "2.14",
+    "semantic_resolver_version": "tree-sitter-semantic-v2"
+  },
+  "input_hashes": {
+    "finding_sha256": "64c974fc9774351710855ddaaf1670a249b36f0fac3c0aa16c8ddc4260c057b3",
+    "diagnostic_evidence_sha256": "fc5f2b16b7e8b2e1aee9c8795b0b641e4aea24f58fcd691d0d40fe1dc0dcc960",
+    "policy_sha256": "09b111a59cf77f065479cd7d822a98fc4ceb2676924ca258f810c1f30ad92417",
+    "evidence_sha256": "ea02077810f88aca70043d2d8aaf4d74331afed4b02f7c344e345702a5278772",
+    "packet_sha256": "55428e47ff788e2629b35c7188cacb25d024c3c1928099d3ab87abf762b1183f",
+    "external_research_sha256": "0b07f3572a3f611b793a1ada739ec512bb8004adeac7e6e6045d2c8c77453fa1"
+  },
+  "diagnostic_evidence": {
+    "evidence_id": "DET-001",
+    "kind": "detector_diagnostic",
+    "trust_level": "reported_detector_output",
+    "informational_only": true,
+    "decision_authority": "none",
+    "sha256": "c25d86ba834c60b66cad545b2f0a73dccafec6b65ca81fe1728f656bf0505dd0",
+    "data": {
+      "finding_id": "org.fedorahosted.freeotp.encryptor.EncryptedKey:::encrypt:::CipherSpec:::UnsatisfiedConstraint:::the key given to Cipher.init carries a key-origin predicate the rule does not admit",
+      "tool": "ares",
+      "specification": "CipherSpec",
+      "message": "the key given to Cipher.init carries a key-origin predicate the rule does not admit",
+      "reported_class": "org.fedorahosted.freeotp.encryptor.EncryptedKey",
+      "reported_method": "encrypt",
+      "source_file_path": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/EncryptedKey.java",
+      "detector_context": {
+        "code": "CIPHER-CONSTR-00",
+        "site_kind": "CONSTR: a value constraint was broken, or a required origin was positively contradicted",
+        "label": "violation",
+        "label_meaning": "A value check of the rule fired: an algorithm, key size, protocol, keystore type or other constraint outside what the rule admits, a required origin positively contradicted, or a forbidden call. The value seen and the admitted values are in value/expected.",
+        "expected": "a key produced by one of the generators the rule names",
+        "source_location": "EncryptedKey.java:42",
+        "runtime_observation": "Reported in 12 run(s) of the app; each run starts from a clean, read-only emulator."
+      }
+    }
+  },
+  "cause_status": "confirmed",
+  "detector_violation": "confirmed",
+  "runtime_security_impact": "not_established",
+  "generation_status": "supported_for_review",
+  "publication_status": "blocked",
+  "evidence_status": {
+    "cause_status": "confirmed",
+    "detector_violation": "confirmed",
+    "runtime_security_impact": "not_established",
+    "scope_status": "complete",
+    "generation_status": "supported_for_review",
+    "publication_status": "blocked"
+  },
+  "external_sources": [
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/26/docs/api/java.base/javax/crypto/Cipher.html",
+      "supported_claim": "`Cipher` is the JCE cryptographic engine API and documents initialization and data/key-processing contracts."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/26/security/java-cryptography-architecture-jca-reference-guide.html",
+      "supported_claim": "Use fully specified transformations; retain/use applicable parameters and AAD; change a GCM IV when reusing a key for encryption."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/crypto/spec/GCMParameterSpec.html",
+      "supported_claim": "`GCMParameterSpec` has existed since Java 7."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/javase/8/docs/technotes/guides/security/enhancements-8.html",
+      "supported_claim": "Oracle documented SunJCE support for AES/GCM/NoPadding and GCM algorithm parameters as a JDK 8 enhancement."
+    },
+    {
+      "title": "primary",
+      "url": "https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/refs/heads/master/JavaCryptographicArchitecture/src/Cipher.crysl",
+      "supported_claim": "The rule is declared for `javax.crypto.Cipher`, models listed event parameter shapes, and requires one of three key-origin predicates for its `key` variable."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/reference/javax/crypto/Cipher",
+      "supported_claim": "`Cipher.getInstance` accepts a `String` transformation argument, so `mCipher` must be compatible with `String` when passed directly to this overload."
+    }
+  ],
+  "observed_events": [
+    "EncryptedKey.encrypt calls javax.crypto.Cipher.getInstance(\"AES/GCM/NoPadding\").",
+    "EncryptedKey.encrypt calls cipher.init(Cipher.ENCRYPT_MODE, key).",
+    "The EncryptedKey constructor calls cipher.updateAAD with UTF-8 bytes of the plaintext SecretKey algorithm.",
+    "The EncryptedKey constructor calls cipher.doFinal with the plaintext SecretKey encoded bytes.",
+    "The constructor captures cipher.getParameters().getEncoded() after encryption finalization.",
+    "EncryptedKey.decrypt reconstructs AlgorithmParameters from mParameters and calls cipher.init(Cipher.DECRYPT_MODE, key, ap).",
+    "EncryptedKey.decrypt supplies the stored algorithm identifier as AAD before cipher.doFinal(mCipherText)."
+  ],
+  "predicate_assessment": [
+    {
+      "event": "The encryption Cipher transformation is fully specified as AES/GCM/NoPadding.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001. The reviewed encrypt method obtains a javax.crypto.Cipher using the literal transformation \"AES/GCM/NoPadding\".",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "The encryption Cipher is initialized before it processes AAD or plaintext.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, CTOR-001. encrypt obtains the Cipher and calls init in encryption mode before constructing EncryptedKey; that constructor calls updateAAD and doFinal on the passed Cipher.",
+      "rule_section": "order"
+    },
+    {
+      "event": "Encryption AAD is supplied before ciphertext processing.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001. The EncryptedKey constructor calls cipher.updateAAD(mToken bytes) before cipher.doFinal(token.getEncoded()).",
+      "rule_section": "order"
+    },
+    {
+      "event": "The key supplied to the governed encryption Cipher.init call has a key origin accepted by the CipherSpec rule.",
+      "status": "violated",
+      "evidence": "Evidence IDs: RUN-001. The runtime measurement at EncryptedKey.java:42 records a CIPHER-CONSTR-00 violation for the expectation that the key be produced by one of the rule-named generators. This establishes a failing governed-call execution, although it does not identify the particular source expression that produced the measured key.",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "The encryption-generated encoded AlgorithmParameters are retained and supplied to decryption initialization.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001. Encryption saves cipher.getParameters().getEncoded() in mParameters. Decryption reconstructs AlgorithmParameters from mParameters and supplies that object to the decrypt-mode Cipher.init call.",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "Each AES-GCM encryption uses a fresh nonce/IV for a reused encryption key.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001. encrypt supplies only the key to Cipher.init and does not explicitly supply GCM parameters or an IV/nonce. The source stores provider-returned parameters, but it does not establish the provider-generated nonce values or their uniqueness across encryption operations and key reuse.",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "Decryption supplies AAD before finalizing the stored ciphertext under the reconstructed Cipher parameters.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001. decrypt reconstructs AlgorithmParameters from mParameters, initializes the Cipher in decrypt mode with them, then supplies mToken-derived AAD before doFinal(mCipherText).",
+      "rule_section": "order"
+    }
+  ],
+  "collateral_violations": [
+    {
+      "predicate": "The key supplied to the governed encryption Cipher.init call has a key origin accepted by the CipherSpec rule.",
+      "evidence_ids": [
+        "RUN-001"
+      ],
+      "explanation": "The runtime measurement at EncryptedKey.java:42 records a CIPHER-CONSTR-00 violation for the expectation that the key be produced by one of the rule-named generators. This establishes a failing governed-call execution, although it does not identify the particular source expression that produced the measured key."
+    }
+  ],
+  "confirmed_facts": [
+    "EncryptedKey.encrypt creates a javax.crypto.Cipher with transformation AES/GCM/NoPadding and initializes it in encryption mode using its key parameter.",
+    "The encrypted representation stores the transformation string, plaintext-key algorithm identifier, ciphertext, and encoded Cipher parameters.",
+    "The code supplies the plaintext SecretKey algorithm as AAD before encryption finalization and supplies the same stored algorithm string as AAD before decryption finalization.",
+    "The resolved repository callers of EncryptedKey.encrypt include two tests, Encryptor.encryptToken, and the MasterKey constructor.",
+    "One production caller passes a KeyStore key retrieved from AndroidKeyStore as the encryption-key argument, while the MasterKey constructor passes a PBKDF2-derived SecretKey as that argument.",
+    "A runtime measurement recorded CipherSpec key-origin-check failures at the encryption Cipher.init location in 12 reported application runs.",
+    "AES/GCM/NoPadding configures an AEAD transformation, but the supplied evidence does not establish successful encryption or decryption for all production executions."
+  ],
+  "unsupported_hypotheses": [],
+  "missing_evidence": [
+    "Which concrete key-producing source expression reached EncryptedKey.java:42 in each measured failing run?",
+    "Which operations, if any, establish the CipherSpec generatedKey, generatedPubkey, or generatedPrivkey predicates for the relevant key values?",
+    "What nonce/IV does the active provider generate for the two-argument AES-GCM encryption initialization, and is it unique per encryption for each key?",
+    "Whether all persisted EncryptedKey records can be decrypted successfully under the deployed provider and key lifecycle is not established."
+  ],
+  "confirmed_cause": "The tracked javax.crypto.Cipher encryption initialization receives a key that does not carry any of CipherSpec's required generatedKey, generatedPubkey, or generatedPrivkey predicates. This is confirmed by the runtime failures at the governed Cipher.init call; the available caller evidence identifies AndroidKeyStore retrieval and PBKDF2 derivation as production sources but does not attribute individual failing runs to either source.",
+  "forward_compatibility_assessment": {
+    "status": "regression_risk",
+    "dimensions_checked": [
+      "key-origin/provisioning changes in the production key-supplier paths",
+      "caller integration that preserves encryption-key identity or implements an approved migration",
+      "regression coverage for decryptability across the prior and revised key lifecycle"
+    ],
+    "evidence": "Claim IDs: CLM-001, CLM-004, CLM-005, CLM-006",
+    "strategy": "Confine the change to the reported key-origin predicate. Update the key-provisioning/caller paths that supply EncryptedKey.encrypt so they establish a rule-admitted key origin while preserving stable decryption-key identity for existing encrypted values and the AndroidKeyStore lifecycle. Do not alter the two-argument AES/GCM Cipher.init path, IV/nonce selection, stored Cipher parameters, or AAD ordering: the GCM-parameter question was not reported by this finding."
+  },
+  "migration_assessment": {
+    "usage_kind": "unknown",
+    "evidence": [
+      "EncryptedKey.encrypt creates a javax.crypto.Cipher with transformation AES/GCM/NoPadding and initializes it in encryption mode using its key parameter.",
+      "The resolved repository callers of EncryptedKey.encrypt include two tests, Encryptor.encryptToken, and the MasterKey constructor.",
+      "One production caller passes a KeyStore key retrieved from AndroidKeyStore as the encryption-key argument, while the MasterKey constructor passes a PBKDF2-derived SecretKey as that argument.",
+      "A runtime measurement recorded CipherSpec key-origin-check failures at the encryption Cipher.init location in 12 reported application runs."
+    ],
+    "legacy_compatibility_required": true,
+    "safe_strategy": "Confine the change to the reported key-origin predicate. Update the key-provisioning/caller paths that supply EncryptedKey.encrypt so they establish a rule-admitted key origin while preserving stable decryption-key identity for existing encrypted values and the AndroidKeyStore lifecycle. Do not alter the two-argument AES/GCM Cipher.init path, IV/nonce selection, stored Cipher parameters, or AAD ordering: the GCM-parameter question was not reported by this finding.",
+    "policy_authorized": false
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "false",
+    "contract_kind": "unknown",
+    "expected_digest_source": "",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [
+      "EncryptedKey generated-key and legacy-lifecycle regression tests",
+      "EncryptedKey.encrypt and EncryptedKey.decrypt",
+      "Encryptor.encryptToken and its AndroidKeyStore key-supply path",
+      "MasterKey constructor and MasterKey.generate"
+    ],
+    "required_edits": [
+      {
+        "source_file_path": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/EncryptedKey.java",
+        "symbol": "EncryptedKey.encrypt and EncryptedKey.decrypt",
+        "reason": "Keep the existing public entry points, AEAD transformation, Cipher parameter persistence, and AAD sequence, but add backward-compatible lifecycle/version dispatch so encrypt receives and uses only the rule-admitted generated key supplied by the revised production paths while decrypt continues to select the established legacy key lifecycle for records without the new marker. Preserve all existing serialized fields and treat pre-existing serialized objects as legacy records.",
+        "create_new_file": false,
+        "edit_category": "compatibility-aware encryption-key lifecycle integration",
+        "supporting_claim_ids": [
+          "CLM-001",
+          "CLM-002",
+          "CLM-003",
+          "CLM-006"
+        ]
+      },
+      {
+        "source_file_path": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/Encryptor.java",
+        "symbol": "Encryptor.encryptToken and its AndroidKeyStore key-supply path",
+        "reason": "Replace the key supplied to new EncryptedKey.encrypt operations with the approved generated-key provisioning path based on an admitted generated-key origin, while retaining the existing AndroidKeyStore-retrieved key path exclusively for decrypting records marked as legacy. Associate new ciphertext with the compatibility dispatch introduced in EncryptedKey so normal encryption does not reach the reported Cipher.init with the unadmitted lookup-origin key.",
+        "create_new_file": false,
+        "edit_category": "AndroidKeyStore key-origin provisioning and caller integration",
+        "supporting_claim_ids": [
+          "CLM-001",
+          "CLM-004",
+          "CLM-005",
+          "CLM-006"
+        ]
+      },
+      {
+        "source_file_path": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/MasterKey.java",
+        "symbol": "MasterKey constructor and MasterKey.generate",
+        "reason": "Change the new-record encryption-key supply path from the PBKDF2-derived SecretKey to the approved admitted generated-key provisioning lifecycle, and persist sufficient backward-compatible lifecycle information in MasterKey for restored or transferred records to choose the correct key path. Preserve the PBKDF2-derived key derivation for decrypting MasterKey and EncryptedKey values created before the change; do not make newly restored records depend on a device-only key.",
+        "create_new_file": false,
+        "edit_category": "portable generated-key provisioning and persisted MasterKey lifecycle migration",
+        "supporting_claim_ids": [
+          "CLM-001",
+          "CLM-002",
+          "CLM-004",
+          "CLM-005",
+          "CLM-006"
+        ]
+      },
+      {
+        "source_file_path": "mobile/src/androidTest/java/org/fedorahosted/freeotp/encryptor/EncryptedKeyTest.java",
+        "symbol": "EncryptedKey generated-key and legacy-lifecycle regression tests",
+        "reason": "Create a dedicated target-package instrumentation test class, using JUnit and Android/JCA APIs already available to the module. Add tests that declare throws Exception for checked crypto failures and cover: generated-key-path encrypt/decrypt round trips; AndroidKeyStore caller-path encrypt/decrypt; MasterKey portable caller-path encrypt/decrypt; decryption of a fixed pre-change serialized legacy record through the retained legacy path; and preservation of the transformation, stored algorithm AAD binding, ciphertext, and Cipher-parameter round-trip behavior.",
+        "create_new_file": true,
+        "edit_category": "dedicated regression and compatibility coverage",
+        "supporting_claim_ids": [
+          "CLM-001",
+          "CLM-002",
+          "CLM-003",
+          "CLM-004",
+          "CLM-005"
+        ]
+      }
+    ],
+    "required_tests": [
+      "Edit mobile/src/androidTest/java/org/fedorahosted/freeotp/encryptor/EncryptedKeyTest.java to verify generated-key-path EncryptedKey encrypt/decrypt round trips and the unchanged AAD, ciphertext, and Cipher-parameter representation.",
+      "Edit mobile/src/androidTest/java/org/fedorahosted/freeotp/encryptor/EncryptedKeyTest.java to verify the AndroidKeyStore and MasterKey production key-supply paths after the lifecycle change; test methods must propagate checked crypto exceptions with throws Exception.",
+      "Edit mobile/src/androidTest/java/org/fedorahosted/freeotp/encryptor/EncryptedKeyTest.java to deserialize and decrypt a fixed pre-change legacy encrypted record, confirming the compatibility dispatch preserves access to existing data."
+    ],
+    "compatibility_policy_required": true,
+    "scope_evidence": [
+      "Claim IDs: CLM-001, CLM-004, CLM-005, CLM-006"
+    ]
+  },
+  "scope_assessment": {
+    "status": "complete",
+    "local_code_scope": "complete",
+    "external_contract_scope": "unresolved",
+    "multi_file_change_required": true,
+    "reviewed_files": [
+      {
+        "source_file_path": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/EncryptedKey.java",
+        "action": "edit",
+        "symbols": [
+          "EncryptedKey.encrypt and EncryptedKey.decrypt"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-001, CLM-002, CLM-003, CLM-006"
+      },
+      {
+        "source_file_path": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/Encryptor.java",
+        "action": "edit",
+        "symbols": [
+          "Encryptor.encryptToken and its AndroidKeyStore key-supply path"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-001, CLM-004, CLM-005, CLM-006"
+      },
+      {
+        "source_file_path": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/MasterKey.java",
+        "action": "edit",
+        "symbols": [
+          "MasterKey constructor and MasterKey.generate"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-001, CLM-002, CLM-004, CLM-005, CLM-006"
+      },
+      {
+        "source_file_path": "mobile/src/androidTest/java/org/fedorahosted/freeotp/encryptor/EncryptedKeyTest.java",
+        "action": "required_test",
+        "symbols": [
+          "EncryptedKey generated-key and legacy-lifecycle regression tests"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-001, CLM-002, CLM-003, CLM-004, CLM-005"
+      },
+      {
+        "source_file_path": "mobile/src/androidTest/java/org/fedorahosted/freeotp/EncryptedKeyTest.java",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "org.fedorahosted.freeotp.encryptor.EncryptedKey#encrypt(SecretKey,SecretKey)"
+        ],
+        "evidence": "CALL-001 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      }
+    ],
+    "unresolved_relations": [
+      {
+        "kind": "other",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "Publication requires review that pre-existing encrypted values remain decryptable with their established AndroidKeyStore or PBKDF2-derived keys, or that a safe migration and recovery path is available. Pipeline validation cannot prove compatibility with installed or persisted data."
+      },
+      {
+        "kind": "other",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The revised provisioning/use path must be exercised on the supported Android provider(s), including key retrieval and encrypt/decrypt behavior. The pipeline does not run instrumentation tests on a device."
+      },
+      {
+        "kind": "other",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "If satisfying the rule requires changing the identity, storage, or derivation of the encryption key, a maintainer must approve the migration and recovery behavior. No supplied policy grants that authorization."
+      }
+    ]
+  },
+  "issue_candidate": {
+    "eligible": false,
+    "title": "",
+    "finding_summary": "",
+    "why_no_pr": "",
+    "maintainer_question": "",
+    "proposed_next_step": ""
+  },
+  "v2": {
+    "evidence_packet_sha256": "55428e47ff788e2629b35c7188cacb25d024c3c1928099d3ab87abf762b1183f",
+    "claims": [
+      {
+        "claim_id": "CLM-001",
+        "statement": "EncryptedKey.encrypt creates a javax.crypto.Cipher with transformation AES/GCM/NoPadding and initializes it in encryption mode using its key parameter.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-002",
+        "statement": "The encrypted representation stores the transformation string, plaintext-key algorithm identifier, ciphertext, and encoded Cipher parameters.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-003",
+        "statement": "The code supplies the plaintext SecretKey algorithm as AAD before encryption finalization and supplies the same stored algorithm string as AAD before decryption finalization.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-004",
+        "statement": "The resolved repository callers of EncryptedKey.encrypt include two tests, Encryptor.encryptToken, and the MasterKey constructor.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "CALL-001",
+          "CALL-002",
+          "CALL-003",
+          "CALL-004"
+        ]
+      },
+      {
+        "claim_id": "CLM-005",
+        "statement": "One production caller passes a KeyStore key retrieved from AndroidKeyStore as the encryption-key argument, while the MasterKey constructor passes a PBKDF2-derived SecretKey as that argument.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-002",
+          "SRC-003",
+          "CALL-003",
+          "CALL-004"
+        ]
+      },
+      {
+        "claim_id": "CLM-006",
+        "statement": "A runtime measurement recorded CipherSpec key-origin-check failures at the encryption Cipher.init location in 12 reported application runs.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "RUN-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-007",
+        "statement": "AES/GCM/NoPadding configures an AEAD transformation, but the supplied evidence does not establish successful encryption or decryption for all production executions.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "WEB-001"
+        ]
+      }
+    ],
+    "adjudication": {
+      "generation_status": "supported_for_review",
+      "forward_compatibility_strategy": "Confine the change to the reported key-origin predicate. Update the key-provisioning/caller paths that supply EncryptedKey.encrypt so they establish a rule-admitted key origin while preserving stable decryption-key identity for existing encrypted values and the AndroidKeyStore lifecycle. Do not alter the two-argument AES/GCM Cipher.init path, IV/nonce selection, stored Cipher parameters, or AAD ordering: the GCM-parameter question was not reported by this finding.",
+      "review_assumptions": [
+        "The rendered runtime report and the verified CipherSpec rule corroborate that the governed javax.crypto.Cipher.init event occurred and that its key lacked all three rule-admitted key-origin predicates; the precise caller/key producer for each measured run remains unidentified.",
+        "The bounded caller scope is complete: the relevant production key inputs are an AndroidKeyStore lookup and a PBKDF2-derived SecretKey, alongside tests. This identifies the multi-file change surface but does not establish that either producer is cryptographically weak.",
+        "The security impact is not established. A KeyStore-returned key may be securely provider-provisioned, and the supplied evidence does not describe PBKDF2 parameters or correlate either source to the failing runs; neither fact negates the confirmed CrySL predicate violation.",
+        "Changing a key source or key lifecycle can make existing EncryptedKey ciphertext unavailable unless the prior decryption key remains usable or a migration is supplied. The supplied evidence shows encryption/decryption parameter retention but does not establish the deployed persisted-data or AndroidKeyStore lifecycle contract.",
+        "The unknown AES-GCM nonce lifecycle is an unreported required-predicate constraint. It is deliberately not included in the cause or proposed edit scope.",
+        "The verified rule source is authoritative for the detector predicate, but its policy is narrower than the general JCA API contract; this conclusion relies on the rule requirement and the measured failure, not on an assertion that KeyStore or PBKDF2 keys are inherently insecure."
+      ],
+      "cause_status": "confirmed",
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "blocking_for_generation": [],
+      "blocking_for_publication": [
+        {
+          "discharged_by_pipeline_validation": false,
+          "kind": "Existing encrypted-data and key-lifecycle compatibility",
+          "supporting_claim_ids": [
+            "CLM-002",
+            "CLM-005"
+          ],
+          "category": "compatibility_contract",
+          "description": "Publication requires review that pre-existing encrypted values remain decryptable with their established AndroidKeyStore or PBKDF2-derived keys, or that a safe migration and recovery path is available. Pipeline validation cannot prove compatibility with installed or persisted data."
+        },
+        {
+          "discharged_by_pipeline_validation": false,
+          "kind": "AndroidKeyStore/provider behavior",
+          "supporting_claim_ids": [
+            "CLM-005"
+          ],
+          "category": "runtime_behavior",
+          "description": "The revised provisioning/use path must be exercised on the supported Android provider(s), including key retrieval and encrypt/decrypt behavior. The pipeline does not run instrumentation tests on a device."
+        },
+        {
+          "discharged_by_pipeline_validation": false,
+          "kind": "Authorization of any key-lifecycle migration",
+          "supporting_claim_ids": [
+            "CLM-004",
+            "CLM-005"
+          ],
+          "category": "maintainer_decision",
+          "description": "If satisfying the rule requires changing the identity, storage, or derivation of the encryption key, a maintainer must approve the migration and recovery behavior. No supplied policy grants that authorization."
+        }
+      ],
+      "compatibility_status": "regression_risk",
+      "required_tests": [
+        "Unit tests covering encrypt/decrypt round trips for each supported key-supply path after the provenance change.",
+        "A regression test or fixture demonstrating decryption of ciphertext produced under the preserved prior key lifecycle, or migration coverage if a migration is approved.",
+        "Android device/instrumentation validation for AndroidKeyStore key retrieval and AES/GCM encrypt/decrypt on supported provider versions.",
+        "Deterministic source-level recheck that the reported Cipher.init key-origin predicate is satisfied in the patched files."
+      ],
+      "scope_status": "complete",
+      "confirmed_cause": "The tracked javax.crypto.Cipher encryption initialization receives a key that does not carry any of CipherSpec's required generatedKey, generatedPubkey, or generatedPrivkey predicates. This is confirmed by the runtime failures at the governed Cipher.init call; the available caller evidence identifies AndroidKeyStore retrieval and PBKDF2 derivation as production sources but does not attribute individual failing runs to either source.",
+      "cause_rule_section": "required_predicate",
+      "decision_claim_ids": [
+        "CLM-001",
+        "CLM-004",
+        "CLM-005",
+        "CLM-006"
+      ],
+      "detector_violation": "confirmed",
+      "publication_status": "blocked",
+      "required_edit_categories": [
+        "key-origin/provisioning changes in the production key-supplier paths",
+        "caller integration that preserves encryption-key identity or implements an approved migration",
+        "regression coverage for decryptability across the prior and revised key lifecycle"
+      ],
+      "runtime_security_impact": "not_established",
+      "authorized_behavior_change": {
+        "authorized": false,
+        "description": "No non-empty case policy authorizes changing the encryption-key provisioning, persistence, or migration behavior. The proposed work is review-only and must preserve existing decryption behavior unless a maintainer approves a migration.",
+        "policy_reference": ""
+      }
+    },
+    "patch_plan": {
+      "publication_blockers": [
+        "Maintainer authorization is required before publishing the proposed versioned encryption-key lifecycle, because it changes key provisioning and persisted lifecycle behavior; no supplied policy authorizes that migration (CLM-004, CLM-005).",
+        "Review must confirm that values encrypted before the change remain decryptable through the retained legacy AndroidKeyStore and PBKDF2-derived-key paths, or approve an explicit recovery path (CLM-002, CLM-005).",
+        "Android instrumentation validation is required on supported providers for AndroidKeyStore key creation/retrieval and AES/GCM encrypt/decrypt using both the legacy-decrypt and generated-key encryption paths (CLM-005).",
+        "Review must confirm that TokenPersistence restore of MasterKey at mobile/src/main/java/org/fedorahosted/freeotp/TokenPersistence.java:157 and EncryptedKey at mobile/src/main/java/org/fedorahosted/freeotp/TokenPersistence.java:207 accepts records written before the versioned lifecycle change (CLM-002, CLM-005).",
+        "Before publication, run the deterministic CipherSpec source-level recheck and confirm that every encryption key reaching EncryptedKey.encrypt's reported Cipher.init originates from the admitted generated-key provisioning path (CLM-001, CLM-006)."
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "forbidden_changes": [
+        "Do not change the AES/GCM/NoPadding transformation, the two-argument Cipher.init encryption call, IV/nonce handling, encoded Cipher parameters, or AAD ordering; those are outside the reported key-origin predicate (CLM-001, CLM-002, CLM-003).",
+        "Do not remove the legacy AndroidKeyStore lookup or PBKDF2-derived-key decryption capability for records created before the migration (CLM-004, CLM-005).",
+        "Do not replace legacy ciphertext with undecryptable ciphertext, persist a raw generated key, or make restored, imported, or backed-up values depend solely on a device-bound key (CLM-002, CLM-005).",
+        "Do not change the meaning of the existing serialized EncryptedKey fields—transformation, plaintext-key algorithm identifier, ciphertext, and encoded Cipher parameters. Any lifecycle discriminator must be backward-compatible, and an absent discriminator must select the legacy read path (CLM-002).",
+        "Do not edit build configuration, unrelated tests, screens, TokenPersistence, or introduce unrelated verifier APIs (CLM-002, CLM-004)."
+      ],
+      "required_edits": [
+        {
+          "create_new_file": false,
+          "source_file_path": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/EncryptedKey.java",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-003",
+            "CLM-006"
+          ],
+          "edit_category": "compatibility-aware encryption-key lifecycle integration",
+          "symbol": "EncryptedKey.encrypt and EncryptedKey.decrypt",
+          "reason": "Keep the existing public entry points, AEAD transformation, Cipher parameter persistence, and AAD sequence, but add backward-compatible lifecycle/version dispatch so encrypt receives and uses only the rule-admitted generated key supplied by the revised production paths while decrypt continues to select the established legacy key lifecycle for records without the new marker. Preserve all existing serialized fields and treat pre-existing serialized objects as legacy records."
+        },
+        {
+          "create_new_file": false,
+          "source_file_path": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/Encryptor.java",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-004",
+            "CLM-005",
+            "CLM-006"
+          ],
+          "edit_category": "AndroidKeyStore key-origin provisioning and caller integration",
+          "symbol": "Encryptor.encryptToken and its AndroidKeyStore key-supply path",
+          "reason": "Replace the key supplied to new EncryptedKey.encrypt operations with the approved generated-key provisioning path based on an admitted generated-key origin, while retaining the existing AndroidKeyStore-retrieved key path exclusively for decrypting records marked as legacy. Associate new ciphertext with the compatibility dispatch introduced in EncryptedKey so normal encryption does not reach the reported Cipher.init with the unadmitted lookup-origin key."
+        },
+        {
+          "create_new_file": false,
+          "source_file_path": "mobile/src/main/java/org/fedorahosted/freeotp/encryptor/MasterKey.java",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-004",
+            "CLM-005",
+            "CLM-006"
+          ],
+          "edit_category": "portable generated-key provisioning and persisted MasterKey lifecycle migration",
+          "symbol": "MasterKey constructor and MasterKey.generate",
+          "reason": "Change the new-record encryption-key supply path from the PBKDF2-derived SecretKey to the approved admitted generated-key provisioning lifecycle, and persist sufficient backward-compatible lifecycle information in MasterKey for restored or transferred records to choose the correct key path. Preserve the PBKDF2-derived key derivation for decrypting MasterKey and EncryptedKey values created before the change; do not make newly restored records depend on a device-only key."
+        },
+        {
+          "create_new_file": true,
+          "source_file_path": "mobile/src/androidTest/java/org/fedorahosted/freeotp/encryptor/EncryptedKeyTest.java",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-003",
+            "CLM-004",
+            "CLM-005"
+          ],
+          "edit_category": "dedicated regression and compatibility coverage",
+          "symbol": "EncryptedKey generated-key and legacy-lifecycle regression tests",
+          "reason": "Create a dedicated target-package instrumentation test class, using JUnit and Android/JCA APIs already available to the module. Add tests that declare throws Exception for checked crypto failures and cover: generated-key-path encrypt/decrypt round trips; AndroidKeyStore caller-path encrypt/decrypt; MasterKey portable caller-path encrypt/decrypt; decryption of a fixed pre-change serialized legacy record through the retained legacy path; and preservation of the transformation, stored algorithm AAD binding, ciphertext, and Cipher-parameter round-trip behavior."
+        }
+      ],
+      "behavioral_invariants": [
+        "Existing EncryptedKey values remain decryptable with their established AndroidKeyStore or PBKDF2-derived encryption-key lifecycle, unless an explicitly approved recovery behavior is supplied (CLM-002, CLM-005).",
+        "New encryption operations reaching EncryptedKey.encrypt's reported Cipher.init use a key with CipherSpec's admitted generated-key origin (CLM-001, CLM-006).",
+        "EncryptedKey continues to store and consume the transformation string, plaintext-key algorithm identifier, ciphertext, and encoded Cipher parameters as one mutually compatible persisted representation (CLM-002).",
+        "The plaintext SecretKey algorithm remains authenticated as AAD before encryption finalization, and the stored algorithm string remains supplied as AAD before decryption finalization (CLM-003).",
+        "MasterKey instances serialized and restored by TokenPersistence at mobile/src/main/java/org/fedorahosted/freeotp/TokenPersistence.java:99, :153, and :157 remain readable across the lifecycle change, including values created before it (CLM-002, CLM-005).",
+        "EncryptedKey instances restored by TokenPersistence at mobile/src/main/java/org/fedorahosted/freeotp/TokenPersistence.java:207 remain readable, including records imported, backed up, or created before the change (CLM-002, CLM-005).",
+        "The AndroidKeyStore and PBKDF2-derived caller paths continue to support legacy decryption, while new encryption follows the admitted generated-key provisioning route (CLM-004, CLM-005).",
+        "New persisted values that can be restored, imported, or moved to another device do not require a device-bound-only key unavailable to that restore/import side (CLM-002, CLM-005)."
+      ],
+      "generation_blockers": [],
+      "allowed_apis": [
+        "javax.crypto.KeyGenerator for the rule-admitted generated-key origin",
+        "java.security.KeyStore and AndroidKeyStore APIs for retained legacy AndroidKeyStore retrieval and device-provider validation",
+        "javax.crypto.Cipher and javax.crypto.SecretKey for the existing AES/GCM encryption and decryption contract"
+      ],
+      "required_tests": [
+        "Edit mobile/src/androidTest/java/org/fedorahosted/freeotp/encryptor/EncryptedKeyTest.java to verify generated-key-path EncryptedKey encrypt/decrypt round trips and the unchanged AAD, ciphertext, and Cipher-parameter representation.",
+        "Edit mobile/src/androidTest/java/org/fedorahosted/freeotp/encryptor/EncryptedKeyTest.java to verify the AndroidKeyStore and MasterKey production key-supply paths after the lifecycle change; test methods must propagate checked crypto exceptions with throws Exception.",
+        "Edit mobile/src/androidTest/java/org/fedorahosted/freeotp/encryptor/EncryptedKeyTest.java to deserialize and decrypt a fixed pre-change legacy encrypted record, confirming the compatibility dispatch preserves access to existing data."
+      ]
+    }
+  }
+}

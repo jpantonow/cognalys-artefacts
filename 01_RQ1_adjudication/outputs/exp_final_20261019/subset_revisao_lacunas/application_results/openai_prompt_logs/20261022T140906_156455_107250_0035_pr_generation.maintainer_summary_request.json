@@ -1,0 +1,39 @@
+{
+  "trace_version": 2,
+  "call_id": "20261022T140906_156455_107250_0035_pr_generation.maintainer_summary",
+  "parent_call_id": "",
+  "stage": "pr_generation.maintainer_summary",
+  "recorded_at": "2026-10-22T14:09:06",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "pr_maintainer_summary",
+  "json_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "summary": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "title",
+      "summary"
+    ]
+  },
+  "instructions": "You write the title and a short, first-person Markdown summary (2-3 short paragraphs, no headings, under 150 words) for a pull request that a human contributor is opening after personally reviewing this code. Lead with what the code does today, explain the rule it violates in plain language, then say what changed and why it is safe. Do not call it a vulnerability unless the supplied evidence confirms real impact, do not invent impact, and do not describe the work as automated or produced by a pipeline -- write as the person who did the review. Use the words a developer of this app would use: no evidence or claim ids, and none of the words governed, predicate, adjudication, coordinated, finalized, deterministic or fail-closed. The title says what the change does, in the imperative and under 70 characters (e.g. 'Disallow mixed content in the WebViews'), never just 'Fix <method>'.",
+  "input": "Write the pull request summary for this finalized, evidence-grounded fix. Use only the supplied facts; do not add claims unsupported by them. Describe the code in coordinated_edits (original_code -> corrected_code): that is what is published. When rule_accepts is not empty, those are exactly the values the rule accepts: never say it accepts only some of them. stated_after_summary is printed right after your summary; do not repeat it, and when it is not empty keep your summary under 100 words. planned_strategy was written before the edits were validated and may have been revised; where it and the edits differ, the edits are right. The rule is the analysis tool's usage rule named by spec, not something the app or its project requires: never call it the app's requirement or policy.\n\n{\"error_message\":\"no randomized source of the iv given to IvParameterSpec(byte[]) was observed\",\"tool\":\"ape\",\"spec\":\"IvParameterSpecSpec\",\"method_name\":\"fetch\",\"csv_class\":\"com.gelakinetic.mtgfam.helpers.tcgp.MarketPriceFetcher$1\",\"confirmed_cause\":\"The governed javax.crypto.spec.IvParameterSpec(byte[]) call is present, but its iv argument is sk.getEncoded(), where sk was constructed from compiled resource text. This is fixed key-derived material, not the randomized[iv] provenance the rule requires. The constructed IV is then supplied to the AES/CBC decryption initialization.\",\"planned_strategy\":\"Replace the key-derived IV protocol rather than generating a new IV during decryption. The encryption-side producer must generate an unpredictable CBC IV per encryption, store or transmit that IV with the ciphertext in a versioned/self-describing representation, and the decryption path must recover that record-specific IV. Existing ciphertext must be re-encrypted, migrated, or explicitly retired before removal of the fixed-IV path; a decryption fallback that reconstructs the same key-derived IV would retain the reported predicate.\",\"rule_accepts\":[],\"stated_after_summary\":[],\"coordinated_edits\":[{\"source_file_path\":\"mobile/src/main/java/com/gelakinetic/mtgfam/helpers/tcgp/MarketPriceFetcher.java\",\"reason\":\"Reject absent and non-block-length IV parameters before CBC initialization without removing the source-confirmed shipped key/ciphertext path. A migration to an API-provided record-specific IV cannot be implemented in this file until the approved TcgpApi response contract identifies the envelope type and metadata encoding.\",\"original_code\":\"    public static String decrypt(String algorithm, String cipherText, SecretKey key,\\n                                 IvParameterSpec iv) throws NoSuchPaddingException, NoSuchAlgorithmException,\\n            InvalidAlgorithmParameterException, InvalidKeyException,\\n            BadPaddingException, IllegalBlockSizeException {\\n        Cipher cipher = Cipher.getInstance(algorithm);\\n        cipher.init(Cipher.DECRYPT_MODE, key, iv);\\n        byte[] plainText = cipher.doFinal(Base64.getDecoder().decode(cipherText));\\n        return new String(plainText);\\n    }\",\"corrected_code\":\"    public static String decrypt(String algorithm, String cipherText, SecretKey key,\\n                                 IvParameterSpec iv) throws NoSuchPaddingException, NoSuchAlgorithmException,\\n            InvalidAlgorithmParameterException, InvalidKeyException,\\n            BadPaddingException, IllegalBlockSizeException {\\n        Cipher cipher = Cipher.getInstance(algorithm);\\n        if (iv == null || iv.getIV() == null || iv.getIV().length != cipher.getBlockSize()) {\\n            throw new InvalidAlgorithmParameterException(\\\"IV must match the cipher block length\\\");\\n        }\\n        cipher.init(Cipher.DECRYPT_MODE, key, iv);\\n        byte[] plainText = cipher.doFinal(Base64.getDecoder().decode(cipherText));\\n        return new String(plainText);\\n    }\"},{\"source_file_path\":\"mobile/src/androidTest/java/com/gelakinetic/mtgfam/helpers/tcgp/MarketPriceFetcherCiphertextEnvelopeTest.java\",\"reason\":\"Adds the required isolated Android JUnit coverage for the existing MarketPriceFetcher validation/decryption seam: matching record IVs recover plaintext, while a different record IV cannot recover it and absent, empty, or wrong-length IV metadata is rejected. The ciphertext is generated only in memory and no network, persisted record, or unapproved envelope format is exercised.\",\"original_code\":\"\",\"corrected_code\":\"package com.gelakinetic.mtgfam.helpers.tcgp;\\n\\nimport android.util.Base64;\\n\\nimport org.junit.Test;\\n\\nimport java.nio.charset.StandardCharsets;\\n\\nimport javax.crypto.Cipher;\\nimport javax.crypto.SecretKey;\\nimport javax.crypto.spec.IvParameterSpec;\\nimport javax.crypto.spec.SecretKeySpec;\\n\\nimport static org.junit.Assert.assertEquals;\\nimport static org.junit.Assert.fail;\\n\\npublic class MarketPriceFetcherCiphertextEnvelopeTest {\\n    private static final String ALGORITHM = \\\"AES/CBC/PKCS5Padding\\\";\\n    private static final String PLAINTEXT = \\\"record-specific IV\\\";\\n    private static final byte[] KEY_BYTES = new byte[] {\\n            0x01, 0x23, 0x45, 0x67, (byte) 0x89, (byte) 0xab, (byte) 0xcd, (byte) 0xef,\\n            0x10, 0x32, 0x54, 0x76, (byte) 0x98, (byte) 0xba, (byte) 0xdc, (byte) 0xfe\\n    };\\n    private static final byte[] RECORD_IV = new byte[] {\\n            0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,\\n            (byte) 0x88, (byte) 0x99, (byte) 0xaa, (byte) 0xbb,\\n            (byte) 0xcc, (byte) 0xdd, (byte) 0xee, (byte) 0xff\\n    };\\n\\n    @Test\\n    public void decryptUsesTheCiphertextsMatchingRecordIv() throws Exception {\\n        SecretKey key = new SecretKeySpec(KEY_BYTES, \\\"AES\\\");\\n  \"}]}",
+  "context": {
+    "finding_id": "com.gelakinetic.mtgfam.helpers.tcgp.MarketPriceFetcher$1:::fetch:::IvParameterSpecSpec:::UnsatisfiedConstraint:::no randomized source of the iv given to IvParameterSpec(byte[]) was observed",
+    "prompt_version": "pr-maintainer-summary-v2"
+  },
+  "input_sha256": "7a584e38ce1ab9e67d31064350278fc99da0329df4394f29f46b8813f236d006"
+}

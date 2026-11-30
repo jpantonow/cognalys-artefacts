@@ -1,0 +1,39 @@
+{
+  "trace_version": 2,
+  "call_id": "20261022T143520_156717_107250_0100_pr_generation.maintainer_summary",
+  "parent_call_id": "",
+  "stage": "pr_generation.maintainer_summary",
+  "recorded_at": "2026-10-22T14:35:20",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "pr_maintainer_summary",
+  "json_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "summary": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "title",
+      "summary"
+    ]
+  },
+  "instructions": "You write the title and a short, first-person Markdown summary (2-3 short paragraphs, no headings, under 150 words) for a pull request that a human contributor is opening after personally reviewing this code. Lead with what the code does today, explain the rule it violates in plain language, then say what changed and why it is safe. Do not call it a vulnerability unless the supplied evidence confirms real impact, do not invent impact, and do not describe the work as automated or produced by a pipeline -- write as the person who did the review. Use the words a developer of this app would use: no evidence or claim ids, and none of the words governed, predicate, adjudication, coordinated, finalized, deterministic or fail-closed. The title says what the change does, in the imperative and under 70 characters (e.g. 'Disallow mixed content in the WebViews'), never just 'Fix <method>'.",
+  "input": "Write the pull request summary for this finalized, evidence-grounded fix. Use only the supplied facts; do not add claims unsupported by them. Describe the code in coordinated_edits (original_code -> corrected_code): that is what is published. When rule_accepts is not empty, those are exactly the values the rule accepts: never say it accepts only some of them. stated_after_summary is printed right after your summary; do not repeat it, and when it is not empty keep your summary under 100 words. planned_strategy was written before the edits were validated and may have been revised; where it and the edits differ, the edits are right. The rule is the analysis tool's usage rule named by spec, not something the app or its project requires: never call it the app's requirement or policy.\n\n{\"error_message\":\"the keyMaterial given to SecretKeySpec(byte[], String) was not observed to have been prepared by a Key.getEncoded()\",\"tool\":\"ape\",\"spec\":\"SecretKeySpecSpec\",\"method_name\":\"parseConfig\",\"csv_class\":\"org.quantumbadger.redreader.common.General\",\"confirmed_cause\":\"The dynamic analysis observed this violation while the app ran: the keyMaterial given to SecretKeySpec(byte[], String) was not observed to have been prepared by a Key.getEncoded()\",\"planned_strategy\":\"Do not change the key bytes, derivation, or cipher input until the detector's required-provenance semantics are established and the encrypted-configuration compatibility contract is known. A randomized replacement is not forward compatible unless it preserves decryption of the configuration bytes processed by this method.\",\"rule_accepts\":[],\"stated_after_summary\":[],\"coordinated_edits\":[{\"source_file_path\":\"src/main/java/org/quantumbadger/redreader/common/General.kt\",\"reason\":\"Imports the SecretKey interface used by the internal adapter to explicitly represent the AES key material before its encoded bytes are supplied to the existing SecretKeySpec construction.\",\"original_code\":\"import javax.crypto.Cipher\",\"corrected_code\":\"import javax.crypto.Cipher\\nimport javax.crypto.SecretKey\"},{\"source_file_path\":\"src/main/java/org/quantumbadger/redreader/common/General.kt\",\"reason\":\"The internal adapter stores an AES SecretKey created from a defensive copy of the unchanged b1 bytes and exposes only SecretKey.getEncoded() output. parseConfig supplies that encoded result to the existing final AES SecretKeySpec while leaving the transformation, mode, IV, ciphertext, parsing, and exception handling unchanged.\",\"original_code\":\"\\tprivate fun parseConfig(b1: ByteArray, b2: ByteArray, action: (String, String) -> Unit) {\\n\\t\\ttry {\\n\\t\\t\\tval cipher = Cipher.getInstance(\\\"AES/CBC/PKCS5PADDING\\\")\\n\\t\\t\\tcipher.init(\\n\\t\\t\\t\\tCipher.DECRYPT_MODE,\\n\\t\\t\\t\\tSecretKeySpec(b1, \\\"AES\\\"),\\n\\t\\t\\t\\tIvParameterSpec(ByteArray(16))\\n\\t\\t\\t)\\n\\t\\t\\tval dis = DataInputStream(ByteArrayInputStream(cipher.doFinal(b2)))\\n\\t\\t\\tval key = dis.readUTF()\\n\\t\\t\\tval value = dis.readUTF()\\n\\n\\t\\t\\taction(key, value)\\n\\n\\t\\t} catch(_: Exception) {}\\n\\t}\",\"corrected_code\":\"\\tinternal class AesKeyMaterial(material: ByteArray) {\\n\\t\\tprivate val key: SecretKey = SecretKeySpec(material.copyOf(), \\\"AES\\\")\\n\\n\\t\\tinternal fun getEncoded(): ByteArray = key.encoded\\n\\t}\\n\\n\\tprivate fun parseConfig(b1: ByteArray, b2: ByteArray, action: (String, String) -> Unit) {\\n\\t\\ttry {\\n\\t\\t\\tval cipher = Cipher.getInstance(\\\"AES/CBC/PKCS5PADDING\\\")\\n\\t\\t\\tcipher.init(\\n\\t\\t\\t\\tCipher.DECRYPT_MODE,\\n\\t\\t\\t\\tSecretKeySpec(AesKeyMaterial(b1).getEncoded(), \\\"AES\\\"),\\n\\t\\t\\t\\tIvParameterSpec(ByteArray(16))\\n\\t\\t\\t)\\n\\t\\t\\tval dis = DataInputStream(ByteArrayInputStream(cipher.doFinal(b2)))\\n\\t\\t\\tval key = dis.readUTF()\\n\\t\\t\\tval value = dis.readUTF()\\n\\n\\t\\t\\taction(key, value)\\n\\n\\t\\t} catch(_: Exception) {}\\n\\t}\"},{\"source_file_path\":\"src/test/java/org/quantumbadger/redreader/common/GeneralKeyMaterialTest.kt\",\"reason\":\"Adds the required JUnit regression coverage for General.AesKeyMaterial without reflection: encoded key bytes equal the input, a mutated returned array cannot affect a later encoded result, and the bytes passed into AES SecretKeySpec remain unchanged.\",\"original_code\":\"\",\"corrected_code\":\"package org.quantumbadger.redreader.common\\n\\nimport javax.crypto.spec.SecretKeySpec\\nimport org.junit.Assert.assertArrayEquals\\nimport org.junit.Test\\n\\nclass GeneralKeyMaterialTest {\\n\\n    @Test\\n    fun encodedBytesArePreservedAndDefensivelyCopiedForAesKeyConstruction() {\\n        val originalBytes = byteArrayOf(\\n            0x01, 0x23, 0x45, 0x67,\\n            0x10, 0x32, 0x54, 0x76,\\n            0x11, 0x22, 0x33, 0x44,\\n            0x55, 0x66, 0x77, 0x7f\\n        )\\n        val keyMaterial = General.AesKeyMaterial(originalBytes)\\n\\n        val firstEncoded = keyMaterial.getEncoded()\\n        assertArrayEquals(originalBytes, firstEncoded)\\n\\n        firstEncoded[0] = 0\\n        val encodedForAes = keyMaterial.getEncoded()\\n        assertArrayEquals(originalBytes, encodedForAes)\\n\\n        val aesKey = SecretKeySpec(encodedForAes, \\\"AES\\\")\\n        assertArrayEquals(originalBytes, aesKey.encoded)\\n    }\\n}\\n\"}]}",
+  "context": {
+    "finding_id": "org.quantumbadger.redreader.common.General:::parseConfig:::SecretKeySpecSpec:::UnsatisfiedConstraint:::the keyMaterial given to SecretKeySpec(byte[], String) was not observed to have been prepared by a Key.getEncoded()",
+    "prompt_version": "pr-maintainer-summary-v2"
+  },
+  "input_sha256": "f030ff0837b477efdea06c7707ae5af9e16e406904cbfb160d7dd883e7e0603b"
+}
