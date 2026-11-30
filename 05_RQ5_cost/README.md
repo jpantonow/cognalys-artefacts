@@ -25,7 +25,14 @@ sem PR (1) 0.459 = US$ 13.19 (13.187), i.e., 37% of 35.71. The group "PR (commit
 `groups_window1` covers only the first seven.
 
 `scripts/rq5_cost_snapshot.py` rebuilds `rq5_cost.json` from the prompt traces under `outputs/exp_final_20261019/`;
-it imports the library, so set `PYTHONPATH=00_method_and_sample/src` (run from the repository root).
+it imports the library, so set `PYTHONPATH=00_method_and_sample/src` and point the library at this folder's prices with
+`COGNALYS_LLM_PRICES=05_RQ5_cost/data/llm_prices.json` (run from the repository root). The traces of all 15 runs of the
+snapshot are here; four of them (`subset_bitbanana_scope3` to `scope6`) have no call attributed by finding name, and the
+script records only `scope6`, the run that closes window 1. Run this way, it reproduces every window-1 key of
+`rq5_cost.json` (`values` N to BITBANANA, `groups_window1`, `per_finding_window1`, `runs_window1`, the left-out calls). The
+window-2 and earlier keys (`K`, `ALL`, `FREEOTP`, `CALLS_window2`, `runs_window2_extra`, `before_window2`) also read the
+traces of later and earlier runs that are not in this folder (later reanalyses are in
+`01_RQ1_adjudication/outputs/exp_final_20261019/later_reanalyses/`), so a rerun here gives other values for them.
 
 ## Comparison (RQ6 cost per run)
 

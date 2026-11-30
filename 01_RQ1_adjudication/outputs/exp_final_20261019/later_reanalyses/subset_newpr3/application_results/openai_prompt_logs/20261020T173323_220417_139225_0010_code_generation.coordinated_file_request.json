@@ -1,0 +1,160 @@
+{
+  "trace_version": 2,
+  "call_id": "20261020T173323_220417_139225_0010_code_generation.coordinated_file",
+  "parent_call_id": "",
+  "stage": "code_generation.coordinated_file",
+  "recorded_at": "2026-10-20T17:33:23",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "coordinated_file_draft",
+  "json_schema": {
+    "type": "object",
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW"
+        ]
+      },
+      "source_file_path": {
+        "type": "string"
+      },
+      "explanation": {
+        "type": "string"
+      },
+      "edits": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source_file_path": {
+              "type": "string",
+              "description": "The requested repository-relative path."
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "edit_kind": {
+              "type": "string",
+              "enum": [
+                "method",
+                "declaration",
+                "constant",
+                "test",
+                "create",
+                "delete"
+              ]
+            },
+            "original_code": {
+              "type": "string",
+              "description": "Exact existing source block."
+            },
+            "corrected_code": {
+              "type": "string",
+              "description": "Complete replacement source block; empty only for edit_kind=delete."
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source_file_path",
+            "symbol",
+            "edit_kind",
+            "original_code",
+            "corrected_code",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "no_change_required": {
+        "type": "boolean"
+      },
+      "provided_contracts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "required_contracts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "required_tests": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "manual_review_required": {
+        "type": "boolean"
+      },
+      "review_assumptions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "confidence": {
+        "type": "string",
+        "enum": [
+          "high",
+          "medium",
+          "low"
+        ]
+      }
+    },
+    "required": [
+      "decision",
+      "source_file_path",
+      "explanation",
+      "edits",
+      "no_change_required",
+      "provided_contracts",
+      "required_contracts",
+      "required_tests",
+      "manual_review_required",
+      "review_assumptions",
+      "confidence"
+    ],
+    "additionalProperties": false
+  },
+  "instructions": "Generate edits for exactly one file in an atomic coordinated Java/Kotlin fix. Return JSON only. If this file needs no change because its code already fits the contracts the other files provide (for example a caller whose entry point is kept), return edits [] with no_change_required true and say why in explanation; never change a file only to have an edit to return. When test_classpath is present, this file is a test and may import only the repository's own packages, the listed always_available_prefixes, and the libraries in declared_dependencies: a test runner or helper the module does not declare does not compile, and adding it to the build file is outside this change. Write the test the declared libraries support. The reported target file always needs edits, and no_change_required must be false whenever edits is non-empty.For an existing file, copy every original_code verbatim from the supplied target source. For new_file=true, emit exactly one edit_kind=create with an empty original_code and the complete file in corrected_code. Do not edit another path. When the target file is a build file -- a Gradle script, a version catalog or versions.properties -- change only the declaration lines the plan names, copying each original_code line verbatim, and keep the file's own declaration style (catalog alias, constant or literal). Compatibility uncertainty must be recorded in review_assumptions and must not cause abstention for a review-only decision. Preserve every existing public or protected method signature unless the policy explicitly authorizes an API break. Never keep a function name that states a behaviour the patch removes (an algorithm, an encoding, a version): call an existing correctly named declaration instead, or rename the reported method only when rename_safety.allowed is true, updating every one of rename_safety.references in this batch. When replacing a deprecated API, keep every entry of deprecated_api_invariants (execution order, callback thread, cancellation, exception propagation) unless the plan names the deviation; never let a background task's exception disappear into an unread Future. verified_repository_imports are import lines a passing build of this repository contained: use exactly those for their symbols. previous_attempts_of_this_finding says how earlier runs of this finding ended; do not repeat what stopped them. maintainer_responses_to_this_rule_elsewhere are what other projects' maintainers did with a change for the same rule: shape this change so the objection they raised does not apply (keep a deliberate behaviour behind a setting or a debug-only condition, do not change a value used as a checksum); they say nothing about whether this finding is real. Implement it with recommended_mechanisms; never build a queue, executor or cancellation scheme by hand on top of a mechanism listed under not_recommended. Keep the existing entry-point names so callers need no edit, and do not add a method that only delegates to a renamed one. Keep checked throws/catch contracts compilable across changed callers and callees. Kotlin helpers that are not an intended external API must be declared internal or private; never rely on Kotlin's implicit public visibility for a migration seam. A new declaration's callable scope is fixed by the brace nesting of its original_code anchor, not by how corrected_code is indented. If a new function or property will be called unqualified from another file or from a different class in this same edit batch (including a coordinated test file), the chosen anchor must already sit at file top-level -- outside every class/object/interface body. A helper written with no leading indentation does not become a top-level declaration merely because it looks like one; it inherits the nesting of whatever original_code it replaces. A sibling nested class that is not declared inner has no implicit access to another nested class's or the outer class's instance members. Do not retain a whole owner object merely to replace a retained crypto primitive unless lifecycle evidence and dispose tests require it. Dispose or wipe replaced sensitive wrappers before assignment. Prefer a package-private test seam over reflection. Use edit_kind=delete and corrected_code exactly empty for an intentional deletion such as an obsolete import. Never emit an empty corrected_code for another edit kind. Tamper tests must assert the concrete authentication-failure cause, and lifecycle-changing edits must test dispose behavior. Before adding tests to an existing test source, inspect the entire supplied file for calls to APIs that are absent from the supplied production sources. Never assume a historically stale test container compiles. Prefer another demonstrably compilable test source when the plan permits it; otherwise include only the minimal evidence-backed API migrations required for that edited test source to compile, and describe them explicitly in the edit reasons. When previous_validation_feedback marks verified or preexisting test debt and target_file is one of the diagnosed sources, repair each cited compiler error using only current APIs proven by supplied production declarations. Preserve test intent. Delete a diagnosed test file only if exact source proves it is wholly obsolete or duplicated and it contains no unique valid test behavior; otherwise migrate the failing lines. Do not perform unrelated cleanup. For a runtime discriminator, remove MessageDigest rather than changing its algorithm; preserve every known application-ID to configuration mapping, keep unknown legacy mappings explicit as review assumptions, and add non-reflective tests for known variants and the fallback behavior. Never assert equality between two separately constructed values of a type that does not declare equals(Object): Java compares references, so such an assertion can only fail. Assert on the fields or on the same instance instead.  sibling_files_api_surface lists the declarations of the other files in this batch: their type headers, constructors and member signatures as they exist after the supplied sources. Call only what it shows, with the exact argument count each constructor and method declares. A created test file has no source of its own, so this outline is the only proof of the API it exercises; never assume a constructor, an overload or a nested-class accessor that is absent from it, and never assume a type is an inner class unless its declaration says so. If the API you need is genuinely not there, record that in review_assumptions instead of inventing a signature. Every file in shared_plan is generated separately. Do not claim that another planned file is excluded, omitted, or left as follow-up merely because this call may edit only target_file; use previous_file_contracts and required_contracts to coordinate it. When previous_validation_feedback.semantic_validation_retry is present, this exact target_file was already generated once for this fix and the assembled result failed the listed automated cross-file contract checks; treat every 'code' and its 'details' as a mandatory requirement this new draft must satisfy, not merely a suggestion.",
+  "input": "Generate all edits required for target_file by target_plan. Use previous_file_contracts to keep cross-file APIs consistent. Persisted file-format behavior is outside the authorized change.\n\n{\"decision\":\"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\"target_file\":\"src/main/java/org/quantumbadger/redreader/reddit/RedditSubredditManager.java\",\"target_plan\":[{\"source_file_path\":\"src/main/java/org/quantumbadger/redreader/reddit/RedditSubredditManager.java\",\"symbol\":\"RedditSubredditManager subreddit database filename construction and database-open path\",\"reason\":\"Replace the active General.sha1-derived filename component with General.sha256. Before the existing RawObjectDB/SQLite open operation, add private, explicitly named legacy filename and migration helpers that: derive the exact former uppercase SHA-1 filename only for migration; resolve both names in the same SQLite database directory; when the SHA-256 target is absent and the SHA-1 source exists, rename the primary database and each existing -journal, -wal, and -shm companion to their SHA-256 counterparts; and do not proceed to open a replacement database if migration cannot complete. Keep the existing entry point and filename suffix/type composition, and do not expose a new public API.\",\"create_new_file\":false,\"edit_category\":\"active SQLite filename migration and legacy derivation isolation\",\"supporting_claim_ids\":[\"CLM-001\",\"CLM-002\",\"CLM-004\",\"CLM-006\"]}],\"source\":\"/*******************************************************************************\\n * This file is part of RedReader.\\n *\\n * RedReader is free software: you can redistribute it and/or modify\\n * it under the terms of the GNU General Public License as published by\\n * the Free Software Foundation, either version 3 of the License, or\\n * (at your option) any later version.\\n *\\n * RedReader is distributed in the hope that it will be useful,\\n * but WITHOUT ANY WARRANTY; without even the implied warranty of\\n * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\\n * GNU General Public License for more details.\\n *\\n * You should have received a copy of the GNU General Public License\\n * along with RedReader.  If not, see <http://www.gnu.org/licenses/>.\\n ******************************************************************************/\\n\\npackage org.quantumbadger.redreader.reddit;\\n\\nimport android.content.Context;\\nimport org.quantumbadger.redreader.account.RedditAccount;\\nimport org.quantumbadger.redreader.common.General;\\nimport org.quantumbadger.redreader.common.RRError;\\nimport org.quantumbadger.redreader.common.TimestampBound;\\nimport org.quantumbadger.redreader.common.time.TimestampUTC;\\nimport org.quantumbadger.redreader.io.RawObjectDB;\\nimport org.quantumbadger.redreader.io.RequestResponseHandler;\\nimport org.quantumbadger.redreader.io.ThreadedRawObjectDB;\\nimport org.quantumbadger.redreader.io.UpdatedVersionListener;\\nimport org.quantumbadger.redreader.io.WeakCache;\\nimport org.quantumbadger.redreader.reddit.api.RedditAPIIndividualSubredditDataRequester;\\nimport org.quantumbadger.redreader.reddit.things.RedditSubreddit;\\nimport org.quantumbadger.redreader.reddit.things.SubredditCanonicalId;\\n\\nimport java.util.Collection;\\nimport java.util.HashMap;\\n\\npublic class RedditSubredditManager {\\n\\n\\tpublic void offerRawSubredditData(\\n\\t\\t\\tfinal Collection<RedditSubreddit> toWrite,\\n\\t\\t\\tfinal TimestampUTC timestamp) {\\n\\t\\tsubredditCache.performWrite(toWrite);\\n\\t}\\n\\n\\t// TODO need way to cancel web update and start again?\\n\\t// TODO anonymous user\\n\\n\\t// TODO Ability to temporarily flag subreddits as subscribed/unsubscribed\\n\\t// TODO Ability to temporarily add/remove subreddits from multireddits\\n\\n\\t// TODO store favourites in preference\\n\\n\\tpublic enum SubredditListType {\\n\\t\\tSUBSCRIBED,\\n\\t\\tMODERATED,\\n\\t\\tMULTIREDDITS,\\n\\t\\tMOST_POPULAR,\\n\\t\\tDEFAULTS\\n\\t}\\n\\n\\tprivate static RedditSubredditManager singleton;\\n\\tprivate static RedditAccount singletonUser;\\n\\n\\tprivate final WeakCache<SubredditCanonicalId, RedditSubreddit, RRError>\\n\\t\\t\\tsubredditCache;\\n\\n\\tpublic static synchronized RedditSubredditManager getInstance(\\n\\t\\t\\tfinal Context context,\\n\\t\\t\\tfinal RedditAccount user) {\\n\\n\\t\\tif(singleton == null || !user.equals(singletonUser)) {\\n\\t\\t\\tsingletonUser = user;\\n\\t\\t\\tsingleton = new RedditSubredditManager(context, user);\\n\\t\\t}\\n\\n\\t\\treturn singleton;\\n\\t}\\n\\n\\tprivate RedditSubredditManager(final Context context, final RedditAccount user) {\\n\\n\\t\\t// Subreddit cache\\n\\n\\t\\tfinal RawObjectDB<SubredditCanonicalId, RedditSubreddit> subredditDb\\n\\t\\t\\t\\t= new RawObjectDB<>(\\n\\t\\t\\t\\tcontext,\\n\\t\\t\\t\\tgetDbFilename(\\\"subreddits\\\", user),\\n\\t\\t\\t\\tRedditSubreddit.class);\\n\\n\\t\\tfinal ThreadedRawObjectDB<SubredditCanonicalId, RedditSubreddit, RRError>\\n\\t\\t\\t\\tsubredditDbWrapper\\n\\t\\t\\t\\t= new ThreadedRawObjectDB<>(\\n\\t\\t\\t\\tsubredditDb,\\n\\t\\t\\t\\tnew RedditAPIIndividualSubredditDataRequester(context, user));\\n\\n\\t\\tsubredditCache = new WeakCache<>(subredditDbWrapper);\\n\\t}\\n\\n\\tprivate static String getDbFilename(final String type, final RedditAccount user) {\\n\\t\\treturn General.sha1(user.username.getBytes()) + \\\"_\\\" + type + \\\"_subreddits.db\\\";\\n\\t}\\n\\n\\tpublic void getSubreddit(\\n\\t\\t\\tfinal SubredditCanonicalId subredditCanonicalId,\\n\\t\\t\\tfinal TimestampBound timestampBound,\\n\\t\\t\\tfinal RequestResponseHandler<RedditSubreddit, RRError> handler,\\n\\t\\t\\tfinal UpdatedVersionListener<\\n\\t\\t\\t\\t\\tSubredditCanonicalId, RedditSubreddit> updatedVersionListener) {\\n\\n\\t\\tsubredditCache.performRequest(\\n\\t\\t\\t\\tsubredditCanonicalId,\\n\\t\\t\\t\\ttimestampBound,\\n\\t\\t\\t\\thandler,\\n\\t\\t\\t\\tupdatedVersionListener);\\n\\t}\\n\\n\\tpublic void getSubreddits(\\n\\t\\t\\tfinal Collection<SubredditCanonicalId> ids,\\n\\t\\t\\tfinal TimestampBound timestampBound,\\n\\t\\t\\tfinal RequestResponseHandler<\\n\\t\\t\\t\\t\\tHashMap<SubredditCanonicalId, RedditSubreddit>,\\n\\t\\t\\t\\t\\tRRError> handler) {\\n\\n\\t\\tsubredditCache.performRequest(ids, timestampBound, handler);\\n\\t}\\n}\\n\",\"new_file\":false,\"rename_safety\":{\"allowed\":true,\"symbol\":\"sha1\",\"declaration\":{\"path\":\"src/main/java/org/quantumbadger/redreader/common/General.kt\",\"line\":534},\"references\":[{\"path\":\"src/main/java/org/quantumbadger/redreader/reddit/RedditSubredditManager.java\",\"line\":100}],\"blocked_by\":[],\"bound\":\"Lexical and deliberately conservative: any condition it cannot verify blocks the rename. Build validation still compiles every reference after the patch is applied.\",\"module_build_file\":\"build.gradle.kts\"},\"deprecated_api_invariants\":[],\"recommended_mechanisms\":[],\"previous_attempts_of_this_finding\":[{\"run\":\"run2\",\"ended_at\":\"generation\",\"failure_signatures\":[\"generation:semantic:stored_derived_value_changed\"],\"details\":[{\"signature\":\"generation:semantic:stored_derived_value_changed\",\"detail\":\"the patch changes MessageDigest.getInstance(\\\"SHA-1\\\"), and the value it derives is stored (src/main/java/org/quantumbadger/redreader/reddit/RedditSubredditManager.java:100: return General.sha1(user.username.getBytes()) + \\\"_\\\" + type + \\\"_subreddits.db\\\";); a value derived the new way no longer matches o\"}]},{\"run\":\"subset_newpr\",\"ended_at\":\"build\",\"failure_signatures\":[\"build:original_finding_source_predicate_still_present\"],\"details\":[{\"signature\":\"build:original_finding_source_predicate_still_present\",\"detail\":\"original_finding_source_predicate_still_present\"}]},{\"run\":\"subset_newpr2\",\"ended_at\":\"generation\",\"failure_signatures\":[\"generation:semantic:rename_references_not_updated\",\"generation:semantic:unnecessary_public_api_expansion\"],\"details\":[{\"signature\":\"generation:semantic:rename_references_not_updated\",\"detail\":\"src/main/java/org/quantumbadger/redreader/reddit/RedditSubredditManager.java\"},{\"signature\":\"generation:semantic:unnecessary_public_api_expansion\",\"detail\":\"legacyDatabaseFilenameDigest\"}]}],\"maintainer_responses_to_this_rule_elsewhere\":[{\"repository\":\"VREMSoftwareDevelopment/WiFiAnalyzer\",\"outcome\":\"closed\",\"proposal\":\"Fix calculateChildType\",\"maintainer_said\":\"This is a false positive. MD5 is used here as a checksum, not as a security control — that's exactly what it's still appropriate for. There's no password, token, or integrity check involved. Closing this one, but thanks for the effort.\"},{\"repository\":\"Wilm0r/giggity\",\"outcome\":\"closed\",\"proposal\":\"Fix hashCode\",\"maintainer_said\":\"Oh, just made this change myself independently. The hash used really doesn't matter but it's a nice cleanup anyway. Wish I remember why I even implemented that original contraption.\"}],\"sibling_files_api_surface\":{\"src/main/java/org/quantumbadger/redreader/common/General.kt\":[\"object General\",\"fun dpToPixels(context: Context, dp: Float)\",\"fun quickToast(context: Context, textRes: Int)\",\"fun quickToast(context: Context?, text: String?)\",\"fun quickToast( context: Context?, text: String?, duration: Int )\",\"fun quickToast( context: Context, textRes: Int, duration: Int )\",\"fun isTablet(context: Context)\",\"fun showResultDialog( context: AppCompatActivity, error: RRError )\",\"private fun appIds(context: Context)\",\"fun checkThisIsUIThread()\",\"fun copyStream(inStr: InputStream, out: OutputStream)\",\"fun initAppConfig(context: Context)\",\"parseConfig(id, buf)\",\"fun setAllMarginsDp( context: Context, view: View, marginDp: Int )\",\"fun setLayoutMatchParent(view: View)\",\"fun setLayoutMatchWidthWrapHeight(view: View)\",\"fun setLayoutWidthHeight( view: View, width: Int, height: Int )\",\"fun recreateActivityNoAnimation(activity: AppCompatActivity)\",\"fun safeDismissDialog(dialog: Dialog)\",\"fun closeSafely(closeable: Closeable?)\",\"fun showMustBeLoggedInDialog(activity: AppCompatActivity)\",\"fun showMustReloginDialog(activity: AppCompatActivity)\",\"fun startNewThread( name: String, runnable: Runnable )\"]},\"shared_plan\":{\"affected_symbols\":[\"General.sha1 / new General.sha256 digest utility\",\"RedditSubredditManager subreddit database filename construction and database-open path\",\"RedditSubredditManagerDigestMigrationTest\"],\"required_edits\":[{\"source_file_path\":\"src/main/java/org/quantumbadger/redreader/common/General.kt\",\"symbol\":\"General.sha1 / new General.sha256 digest utility\",\"reason\":\"Remove the SHA-1-named active utility rather than making that misleading name calculate another algorithm. Provide the corresponding SHA-256 utility with the existing ByteArray-to-uppercase-hex behavior so active filename generation can use an allowed MessageDigest algorithm without changing digest text encoding semantics.\",\"create_new_file\":false,\"edit_category\":\"governed digest algorithm replacement for new filenames\",\"supporting_claim_ids\":[\"CLM-001\",\"CLM-002\",\"CLM-003\",\"CLM-004\"]},{\"source_file_path\":\"src/main/java/org/quantumbadger/redreader/reddit/RedditSubredditManager.java\",\"symbol\":\"RedditSubredditManager subreddit database filename construction and database-open path\",\"reason\":\"Replace the active General.sha1-derived filename component with General.sha256. Before the existing RawObjectDB/SQLite open operation, add private, explicitly named legacy filename and migration helpers that: derive the exact former uppercase SHA-1 filename only for migration; resolve both names in the same SQLite database directory; when the SHA-256 target is absent and the SHA-1 source exists, rename the primary database and each existing -journal, -wal, and -shm companion to their SHA-256 counterparts; and do not proceed to open a replacement database if migration cannot complete. Keep the existing entry point and filename suffix/type composition, and do not expose a new public API.\",\"create_new_file\":false,\"edit_category\":\"active SQLite filename migration and legacy derivation isolation\",\"supporting_claim_ids\":[\"CLM-001\",\"CLM-002\",\"CLM-004\",\"CLM-006\"]},{\"source_file_path\":\"src/test/java/org/quantumbadger/redreader/reddit/RedditSubredditManagerDigestMigrationTest.java\",\"symbol\":\"RedditSubredditManagerDigestMigrationTest\",\"reason\":\"Add JUnit tests using only repository code, java.io/java.nio facilities, and declared JUnit dependencies. Exercise the manager's internal migration behavior without widening production visibility: create legacy SHA-1-named primary and companion files with distinct contents, invoke migration before database opening, and verify the SHA-256 names contain unchanged contents and legacy names are absent. Also verify active filename derivation selects the SHA-256 digest, preserves the existing filename suffix/type structure, and does not replace an already existing SHA-256 target with a legacy file.\",\"create_new_file\":true,\"edit_category\":\"migration and new-name unit tests\",\"supporting_claim_ids\":[\"CLM-001\",\"CLM-002\",\"CLM-004\",\"CLM-006\"]}],\"required_tests\":[\"In src/test/java/org/quantumbadger/redreader/reddit/RedditSubredditManagerDigestMigrationTest.java, create a legacy SHA-1-named database file with known contents, run the manager migration, and verify the SHA-256-named file exists with unchanged contents while the legacy primary name no longer exists.\",\"In the same test file, create legacy -journal, -wal, and -shm companions with distinct contents and verify each existing companion moves to the matching SHA-256 basename with unchanged contents.\",\"In the same test file, verify active filename derivation uses the expected SHA-256 digest and established suffix/type structure, and verify an existing SHA-256 target is not overwritten by a legacy file.\"],\"compatibility_policy_required\":true,\"scope_evidence\":[\"Claim IDs: CLM-001, CLM-002, CLM-003, CLM-004, CLM-006\"]},\"test_classpath\":{},\"case_migration_policy\":{\"authorized\":true,\"usage_classification\":\"persisted_file_name\",\"consumer_scope\":\"persisted_file_name\",\"scope\":\"This authorization applies when the digest value is part of the name of a file the application itself creates and opens (a database, cache or data file) and nothing outside the application relies on that name.\",\"authorization_conditions\":[\"The examined scope shows the digest only forms the name of a file this application creates and opens itself.\",\"No server, export format, backup format or other application relies on the file name.\"],\"strategy\":\"Rename, then migrate. Name the file with a governed algorithm (SHA-256 preferred) from now on. Before the file is opened, when no file exists under the new name and one exists under the old name, rename the old file to the new name -- for a SQLite database also its -journal, -wal and -shm companions -- so the user's data is kept. Keep the old derivation only to compute the old name for that rename, in a helper whose name says it is the legacy name; a function named after the weak algorithm must not start computing a different digest.\",\"finding_semantics\":\"A confirmed algorithm-allowlist violation is a real finding even when the digest is not used for security. Do not claim a runtime security impact that the evidence does not establish, and do not treat the absence of a proven security impact as a reason to leave the governed algorithm in place.\",\"absence_of_proof_guidance\":\"A bounded scope analysis can never prove that no unexamined, reflective, packaged, or external consumer exists. When the examined scope is complete for the reachable callers and identified no such consumer, treat that as supporting the internal classification rather than as a compatibility blocker. Requiring proof of a universal negative would make every digest migration permanently unfixable, which is not the intent of this policy.\",\"forbidden_changes\":[\"Do not leave existing data behind: a file under the old name must be renamed to the new one before it is opened, never ignored or deleted.\",\"Do not make a function whose name states the weak algorithm compute a different digest.\",\"Do not change a digest that leaves the application (a backup or export format, a server path).\"],\"required_tests\":[\"A file stored under the old name is found under the new name after the migration, with its content unchanged.\",\"A new file is named with the governed algorithm.\"],\"review_fallback\":\"Generate MULTI_FILE_FIX_PROPOSED_FOR_REVIEW when the digest usage is internal and recomputed in process but any consumer inventory, persisted representation, or cross-release value contract remains unresolved.\",\"states_facts\":[\"stored_file_name\"],\"established_digest_file_name_evidence\":{\"names_stored_file\":true,\"file_name_sites\":[{\"path\":\"src/main/java/org/quantumbadger/redreader/reddit/RedditSubredditManager.java\",\"line\":100,\"statement\":\"return General.sha1(user.username.getBytes()) + \\\"_\\\" + type + \\\"_subreddits.db\\\"\"}]},\"maintainer_facts\":[\"The digest is part of a stored file's name (src/main/java/org/quantumbadger/redreader/reddit/RedditSubredditManager.java:100: return General.sha1(user.username.getBytes()) + \\\"_\\\" + type + \\\"_subreddits.db\\\"), so the change renames existing files to the new name before they are opened instead of leaving them behind.\"]},\"previous_validation_feedback\":{},\"previous_file_contracts\":[{\"source_file_path\":\"src/main/java/org/quantumbadger/redreader/common/General.kt\",\"provided_contracts\":[\"General exposes @JvmStatic fun sha256(plaintext: ByteArray): String, returning an uppercase hexadecimal SHA-256 digest.\",\"General.sha256(String) remains unchanged.\"],\"required_contracts\":[\"The coordinated RedditSubredditManager edit must invoke General.sha256(user.username.getBytes()) for active database filenames.\",\"The coordinated RedditSubredditManager migration helper must derive the old SHA-1 filename privately and only for pre-open migration of existing persisted SQLite files, without calling General.sha1.\"]}],\"digest_contract_assessment\":{\"security_relevance\":\"not_established\",\"contract_kind\":\"unknown\",\"expected_digest_source\":\"Evidence IDs: SRC-002, FLOW-001, SUP-001\",\"backend_repository_available\":false,\"backend_change_required\":false,\"client_only_change_safe\":false,\"rollout_strategy\":\"\",\"pull_request_note\":\"\"},\"review_only\":true}\n\nREQUIRED JSON SCHEMA:\n{\"type\":\"object\",\"properties\":{\"decision\":{\"type\":\"string\",\"enum\":[\"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\"]},\"source_file_path\":{\"type\":\"string\"},\"explanation\":{\"type\":\"string\"},\"edits\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"source_file_path\":{\"type\":\"string\",\"description\":\"The requested repository-relative path.\"},\"symbol\":{\"type\":\"string\"},\"edit_kind\":{\"type\":\"string\",\"enum\":[\"method\",\"declaration\",\"constant\",\"test\",\"create\",\"delete\"]},\"original_code\":{\"type\":\"string\",\"description\":\"Exact existing source block.\"},\"corrected_code\":{\"type\":\"string\",\"description\":\"Complete replacement source block; empty only for edit_kind=delete.\"},\"reason\":{\"type\":\"string\"}},\"required\":[\"source_file_path\",\"symbol\",\"edit_kind\",\"original_code\",\"corrected_code\",\"reason\"],\"additionalProperties\":false}},\"no_change_required\":{\"type\":\"boolean\"},\"provided_contracts\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"required_contracts\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"required_tests\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"manual_review_required\":{\"type\":\"boolean\"},\"review_assumptions\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"confidence\":{\"type\":\"string\",\"enum\":[\"high\",\"medium\",\"low\"]}},\"required\":[\"decision\",\"source_file_path\",\"explanation\",\"edits\",\"no_change_required\",\"provided_contracts\",\"required_contracts\",\"required_tests\",\"manual_review_required\",\"review_assumptions\",\"confidence\"],\"additionalProperties\":false}",
+  "context": {
+    "finding_id": "org.quantumbadger.redreader.common.General:::sha1:::MessageDigestSpec:::UnsafeAlgorithm:::expecting one of SHA-256,SHA-384,SHA-512,SHA256,SHA384,SHA512 but found SHA-1",
+    "stage": "code_generation.coordinated_file",
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "context_builder_version": "2.14",
+    "semantic_resolver_version": "tree-sitter-semantic-v2",
+    "section_telemetry": {
+      "patch_plan": {
+        "characters": 3706,
+        "approx_tokens": 926,
+        "sha256": "fc3c56aa2773682a3eb79b6b36cc996f91e9050ab8ab306c1651116620df4e27"
+      },
+      "target_file": {
+        "characters": 76,
+        "approx_tokens": 19,
+        "sha256": "7cf194c6d796b114735809ae4a19cb189b7006bb2f3f050f0205465f4fd817aa"
+      },
+      "previous_file_contracts": {
+        "characters": 627,
+        "approx_tokens": 157,
+        "sha256": "4370f4d242855736bb33f7e1f24b70bde89e9b77b132a93e782f5a9a526204e8"
+      }
+    }
+  },
+  "input_sha256": "f3cefeab5f04213a61b4dfe70b36f45f1aa793cd7d239c4c42f7654ea9914d12"
+}
