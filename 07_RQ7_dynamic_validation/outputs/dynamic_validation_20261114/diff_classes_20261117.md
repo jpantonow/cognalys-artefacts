@@ -96,4 +96,16 @@ Esta classificação é do autor. Não houve a segunda leitura adversarial feita
 | zsmthandroid_1031 | zSMTH-Android#66 | SSLContextSpec | A | sim | o TrustManager que aceitava qualquer certificado foi trocado pelo da plataforma, com fallback para uma raiz embutida (ISRG X1) |
 | grocy_64_pr1012 | grocy-android#1012 | SSLContextSpec | B | não | sai o `sslContext.init(null, null, null)` redundante; fica o `init` com os gerenciadores do app |
 
-Total: 24 patches, sendo 14 A, 9 B, 1 C e 0 D.
+Total do adendo 1: 24 patches, sendo 14 A, 9 B, 1 C e 0 D.
+
+## Adendo 2 (2026-11-30): três casos corrigidos que faltavam nesta classificação
+
+O artigo classifica 27 dos 33 casos corrigidos (21 com segunda leitura adversarial e 6 só pelo autor). Os três abaixo estavam em `results_prs.md` como corrigidos, mas não entraram nesta tabela. A classificação é do autor, conferida nos diffs de `pr_api_cache/`, sem segunda leitura adversarial.
+
+| caso | PR | spec | classe | comportamento mudou | evidência |
+|---|---|---|---|---|---|
+| crazyfliecontrol2_22 | crazyflie-android-client#103 | SSLContextSpec | C | sim | apaga `TLSSocketFactory` (que criava o `SSLContext`) e as duas chamadas `HttpsURLConnection.setDefaultSSLSocketFactory(new TLSSocketFactory())`; a conexão passa a usar o padrão da plataforma (diff:9-82) |
+| giggity_769 | giggity#543 | MessageDigestSpec | C | sim | `MessageDigest.getInstance("MD5")` em `Schedule.Item.hashCode` vira `getUrl().hashCode()`, e entra um teste (diff:9-35) |
+| wifianalyzer_71 | WiFiAnalyzer#618 | MessageDigestSpec | C | sim | o MD5 do nome do pacote em `calculateChildType` (e na cópia do outro arquivo) vira `applicationType(packageName)`, um mapeamento fixo do id do aplicativo (diff:13-33, 62-81) |
+
+Total: 27 patches, sendo 14 A, 9 B, 4 C e 0 D. Comportamento criptográfico inalterado em 8 dos 27 (os 7 do critério uniforme acima mais grocy_64_pr1012).
