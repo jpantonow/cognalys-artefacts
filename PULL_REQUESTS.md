@@ -83,15 +83,17 @@ States on November 23, 2026. *Run* is the run that produced the pull request. *C
 
 States as collected on November 18, 2026. By the run that produced them, five come from our earlier runs, three from runs on the campaign data, and two from our queues (paper, Table II). The 23 issues opened on August 4, 2026, while testing the pipeline with a local model, are left out of every count.
 
-| # | Issue | Opened | State | Run | Kind |
-|---:|---|---|---|---|---|
-| 1 | [SchweGELBin/OpenBible2 #190](https://github.com/SchweGELBin/OpenBible2/issues/190) | 2026-08-08 | closed | earlier | reports a finding without a safe fix |
-| 2 | [criticalmaps/criticalmaps-android #379](https://github.com/criticalmaps/criticalmaps-android/issues/379) | 2026-08-08 | closed | earlier | reports a finding without a safe fix |
-| 3 | [criticalmaps/criticalmaps-android #380](https://github.com/criticalmaps/criticalmaps-android/issues/380) | 2026-08-19 | open | earlier | reports a finding without a safe fix |
-| 4 | [BombusMod/BombusMod #317](https://github.com/BombusMod/BombusMod/issues/317) | 2026-09-16 | closed | earlier | asks whether a pull request would be welcome |
-| 5 | [nelenkov/wwwjdic #116](https://github.com/nelenkov/wwwjdic/issues/116) | 2026-09-16 | closed | earlier | asks whether a pull request would be welcome |
-| 6 | [AEFeinstein/mtg-familiar #669](https://github.com/AEFeinstein/mtg-familiar/issues/669) | 2026-10-20 | closed | campaign | reports a finding without a safe fix |
-| 7 | [paroj/DSub2000 #177](https://github.com/paroj/DSub2000/issues/177) | 2026-10-20 | closed | campaign | reports a finding without a safe fix |
-| 8 | [QuantumBadger/RedReader #1394](https://github.com/QuantumBadger/RedReader/issues/1394) | 2026-10-21 | open | campaign | reports a finding without a safe fix |
-| 9 | [ELowry/DNSToggle #73](https://github.com/ELowry/DNSToggle/issues/73) | 2026-11-05 | closed | queues | reports a finding without a safe fix |
-| 10 | [evilbunny2008/WeeWXWeatherApp #51](https://github.com/evilbunny2008/WeeWXWeatherApp/issues/51) | 2026-11-05 | closed | queues | reports a finding without a safe fix |
+*Run folder* is the run holding the issue's earliest creation record; OpenBible2 #190, criticalmaps #379, and RedReader #1394 have none.
+
+| # | Issue | Opened | State | Run | Kind | Run folder |
+|---:|---|---|---|---|---|---|
+| 1 | [SchweGELBin/OpenBible2 #190](https://github.com/SchweGELBin/OpenBible2/issues/190) | 2026-08-08 | closed | earlier | reports a finding without a safe fix | — |
+| 2 | [criticalmaps/criticalmaps-android #379](https://github.com/criticalmaps/criticalmaps-android/issues/379) | 2026-08-08 | closed | earlier | reports a finding without a safe fix | — |
+| 3 | [criticalmaps/criticalmaps-android #380](https://github.com/criticalmaps/criticalmaps-android/issues/380) | 2026-08-19 | open | earlier | reports a finding without a safe fix | `03_RQ3_pull_requests_and_issues/outputs/run_20260819_105403` |
+| 4 | [BombusMod/BombusMod #317](https://github.com/BombusMod/BombusMod/issues/317) | 2026-09-16 | closed | earlier | asks whether a pull request would be welcome | `03_RQ3_pull_requests_and_issues/outputs/run_20260915_202333` |
+| 5 | [nelenkov/wwwjdic #116](https://github.com/nelenkov/wwwjdic/issues/116) | 2026-09-16 | closed | earlier | asks whether a pull request would be welcome | `03_RQ3_pull_requests_and_issues/outputs/run_20260915_202333` |
+| 6 | [AEFeinstein/mtg-familiar #669](https://github.com/AEFeinstein/mtg-familiar/issues/669) | 2026-10-20 | closed | campaign | reports a finding without a safe fix | `01_RQ1_adjudication/outputs/exp_final_20261019/subset_issues` |
+| 7 | [paroj/DSub2000 #177](https://github.com/paroj/DSub2000/issues/177) | 2026-10-20 | closed | campaign | reports a finding without a safe fix | `01_RQ1_adjudication/outputs/exp_final_20261019/subset_issues` |
+| 8 | [QuantumBadger/RedReader #1394](https://github.com/QuantumBadger/RedReader/issues/1394) | 2026-10-21 | open | campaign | reports a finding without a safe fix | — |
+| 9 | [ELowry/DNSToggle #73](https://github.com/ELowry/DNSToggle/issues/73) | 2026-11-05 | closed | queues | reports a finding without a safe fix | `03_RQ3_pull_requests_and_issues/outputs/rvsec_com_ericlowry_dnstoggle_20261104/run` |
+| 10 | [evilbunny2008/WeeWXWeatherApp #51](https://github.com/evilbunny2008/WeeWXWeatherApp/issues/51) | 2026-11-05 | closed | queues | reports a finding without a safe fix | `03_RQ3_pull_requests_and_issues/outputs/rvsec_com_odiousapps_weewxweather_20261104/run_v2` |

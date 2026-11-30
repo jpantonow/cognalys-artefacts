@@ -1,0 +1,283 @@
+2026-08-19 10:57:45,104 - INFO - Evidence analysis for SHA1:
+{
+  "external_sources": [
+    {
+      "title": "MessageDigest.crysl — CROSSINGTUD/Crypto-API-Rules",
+      "url": "https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/master/JavaCryptographicArchitecture/src/MessageDigest.crysl",
+      "supported_claim": "The CrySL rule defines Get followed by either digest(input) or one-or-more update events followed by digest, and constrains the algorithm argument to SHA-256, SHA-384, or SHA-512."
+    },
+    {
+      "title": "MessageDigest (Java SE 11 & JDK 11)",
+      "url": "https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/security/MessageDigest.html",
+      "supported_claim": "The official Java API documents that getInstance(String) traverses registered security providers and returns an implementation from the first provider supporting the requested algorithm; it also documents update(byte[], int, int) and digest()."
+    },
+    {
+      "title": "MessageDigest — Android API reference",
+      "url": "https://developer.android.com/reference/java/security/MessageDigest",
+      "supported_claim": "The official Android API reference documents java.security.MessageDigest and its getInstance, update, and digest operations as Android platform APIs."
+    }
+  ],
+  "observed_events": [
+    "Get: AeSimpleSHA1.SHA1 at app/src/main/java/de/stephanlindauer/criticalmaps/utils/AeSimpleSHA1.java:14 invokes MessageDigest.getInstance(\"SHA-1\").",
+    "UpdateByteArrayRange: AeSimpleSHA1.java:16 invokes md.update(text.getBytes(\"iso-8859-1\"), 0, text.length()) on the same local md variable.",
+    "DigestNoInput: AeSimpleSHA1.java:17 invokes md.digest() on the same local md variable after the update call."
+  ],
+  "predicate_assessment": [
+    {
+      "event": "Get",
+      "status": "violated",
+      "evidence": "Exact supplied source at app/src/main/java/de/stephanlindauer/criticalmaps/utils/AeSimpleSHA1.java:14 is `final MessageDigest md = MessageDigest.getInstance(\"SHA-1\");`. The CrySL rule at https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/master/JavaCryptographicArchitecture/src/MessageDigest.crysl constrains the algorithm to {\"SHA-256\", \"SHA-384\", \"SHA-512\"}; literal \"SHA-1\" is outside that set."
+    },
+    {
+      "event": "UpdateByteArrayRange",
+      "status": "unknown",
+      "evidence": "Exact supplied source at AeSimpleSHA1.java:16 is `md.update(text.getBytes(\"iso-8859-1\"), 0, text.length());`. The declared receiver is MessageDigest and the three-argument call matches the byte-array/range form, with literal offset 0. However, the required positive length predicate cannot be established because public parameter `text` is unresolved and may be empty; no runtime input evidence is supplied."
+    },
+    {
+      "event": "DigestNoInput",
+      "status": "unknown",
+      "evidence": "Exact supplied source at AeSimpleSHA1.java:17 is `final byte[] sha1hash = md.digest();`, textually following line 16 on the same local `md`. The CrySL rule requires one or more predicate-satisfying update events before digest(), but the update's required positive length is not established."
+    }
+  ],
+  "confirmed_facts": [
+    "AeSimpleSHA1.SHA1(String) explicitly requests the literal algorithm \"SHA-1\" at app/src/main/java/de/stephanlindauer/criticalmaps/utils/AeSimpleSHA1.java:14, violating the supplied CrySL algorithm allowlist.",
+    "The observed local sequence is MessageDigest.getInstance(\"SHA-1\") followed by update(byte[], 0, text.length()) and digest() on local variable md.",
+    "AeSimpleSHA1.SHA1(String) returns lowercase hexadecimal text produced by convertToHex(byte[]).",
+    "AeSimpleSHA1Test.testThatSHA1IsCalculatedCorrectly fixes the legacy output for input \"probe\" as `a949c530710f9fca76b45776267c68967fa891e7`.",
+    "Semantic resolution reports three unique direct callers of AeSimpleSHA1#SHA1(String), zero ambiguous calls, and zero parse-error files: ChatModel.createNewOutgoingMessage at ChatModel.java:65, UserModel.UserModel at UserModel.java:33, and AeSimpleSHA1Test at AeSimpleSHA1Test.java:10.",
+    "ChatModel.createNewOutgoingMessage places SHA1(message + Math.random()) into JSON field `identifier`.",
+    "UserModel derives changingDeviceToken using SHA1(androidId + dateString), and PutLocationHandler places that value into JSON field `device` before an HTTP PUT to Endpoints.LOCATION_PUT.",
+    "OtherUsersLocationModel compares a server-returned `device` JSON field against userModel.getChangingDeviceToken().",
+    "The Android build configuration declares minSdk = 26.",
+    "The existing one-argument MessageDigest.getInstance(\"SHA-1\") call delegates provider selection; the official Java API states that getInstance(String) traverses registered providers and returns the first supporting implementation."
+  ],
+  "unsupported_hypotheses": [
+    "The supplied evidence does not establish that this digest supplies authentication, adversarial integrity, signature, credential, password, or another concrete security property.",
+    "The detected finding does not establish an invalid key, IV, null input, provider failure, unsupported charset, or runtime state.",
+    "The supplied evidence does not establish that the backend requires SHA-1 specifically, requires a 40-character hexadecimal value, treats identifier or device as opaque, or accepts a stronger/versioned representation.",
+    "The supplied evidence does not establish that replacing locally generated SHA-1 output with a SHA-256 output preserves backend validation, deduplication, identity, storage, server echo, or deployed-client behavior.",
+    "The supplied corpus does not prove that ChatModel's identifier reaches the network because PostChatmessagesHandler, which receives the JSONObject from ChatFragment, is not present in exact_repository_sources.",
+    "The supplied evidence does not establish that either digest-derived value is a disposable regenerable cache entry."
+  ],
+  "missing_evidence": [
+    "The source for PostChatmessagesHandler, including its serialization and transport behavior for the ChatModel JSONObject and `identifier` field.",
+    "Backend API documentation, backend source, or integration tests defining accepted formats and semantics for `identifier` and `device`.",
+    "Evidence of backend validation, historical records, deduplication, server echo behavior, or deployed-client compatibility for existing SHA-1-derived values.",
+    "A maintainer-authorized protocol migration policy defining whether identifier and device are opaque, versioned, dual-accepted, or required to remain compatible with SHA-1-derived values.",
+    "Runtime evidence that `text` is non-empty whenever AeSimpleSHA1.SHA1 reaches update(byte[], int, int)."
+  ],
+  "confirmed_cause": "AeSimpleSHA1.SHA1(String) requests literal algorithm \"SHA-1\" at app/src/main/java/de/stephanlindauer/criticalmaps/utils/AeSimpleSHA1.java:14. That exact value violates the supplied MessageDigest CrySL predicate permitting only SHA-256, SHA-384, and SHA-512.",
+  "forward_compatibility_assessment": {
+    "status": "regression_risk",
+    "dimensions_checked": [
+      "provider-selected implementation behavior",
+      "generic MessageDigest API behavior",
+      "Android minimum SDK",
+      "public static method callers",
+      "legacy test-vector behavior",
+      "outbound JSON field compatibility",
+      "server-returned device-token comparison",
+      "deployed-client and backend compatibility"
+    ],
+    "evidence": "The current `MessageDigest.getInstance(\"SHA-1\")` call delegates provider selection; Oracle documents that getInstance(String) traverses registered providers. Continuing to use the one-argument API would preserve that delegation, and app/build.gradle.kts declares minSdk = 26. However, ChatModel and UserModel place changed digest outputs in externally exchanged JSON fields, OtherUsersLocationModel compares a remotely supplied device value, and AeSimpleSHA1Test fixes a legacy SHA-1 output. No backend or deployed-client compatibility contract is supplied.",
+    "strategy": "Do not pin a provider or concrete implementation. Obtain protocol-owner documentation for accepted identifier and device formats and an authorized rollout policy before selecting an allowed digest algorithm. Preserve provider selection through the generic one-argument API, use only a backend-supported compatibility/version mechanism, and validate legacy and migrated client behavior. This strategy remains conditional because the required contract evidence is absent."
+  },
+  "migration_assessment": {
+    "usage_kind": "protocol",
+    "evidence": [
+      "ChatModel.java:65 assigns `AeSimpleSHA1.SHA1(message + Math.random())` to outgoing JSON field `identifier`.",
+      "UserModel.java:33 assigns `AeSimpleSHA1.SHA1(androidId + dateString)` to changingDeviceToken.",
+      "PutLocationHandler.java places `userModel.getChangingDeviceToken()` in JSON field `device` and sends the JSON in an HTTP PUT request.",
+      "OtherUsersLocationModel.java compares a server-returned `device` value to `userModel.getChangingDeviceToken()`.",
+      "AeSimpleSHA1.java exposes the affected operation as public static, and AeSimpleSHA1Test.java asserts an exact legacy SHA-1 output."
+    ],
+    "legacy_compatibility_required": true,
+    "safe_strategy": "An authorized protocol migration must define backend acceptance, server echo/comparison behavior, existing-record and deployed-client handling, and regression or integration tests for both identifier and device. The source does not support cache invalidation or an unversioned client-only digest substitution.",
+    "policy_authorized": false
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "not_established",
+    "contract_kind": "external_backend",
+    "expected_digest_source": "No remotely supplied expected digest is present. Exact local evidence shows locally generated SHA-1 output inserted into JSON protocol fields: ChatModel.java:65 sets `identifier`, and PutLocationHandler.java sets `device` from UserModel.getChangingDeviceToken() before an HTTP PUT.",
+    "backend_repository_available": false,
+    "backend_change_required": true,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": "Backend/API ownership must establish whether `identifier` and `device` are opaque values or SHA-1/length-dependent identifiers and must authorize any compatibility, versioning, acceptance, and deployed-client rollout. PostChatmessagesHandler source is also required to verify the chat-message transport path."
+  },
+  "decision": "NO_SAFE_FIX",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [
+      "de.stephanlindauer.criticalmaps.utils.AeSimpleSHA1#SHA1(String)",
+      "de.stephanlindauer.criticalmaps.model.ChatModel#createNewOutgoingMessage(String)",
+      "de.stephanlindauer.criticalmaps.model.UserModel#UserModel(App)",
+      "de.stephanlindauer.criticalmaps.utils.AeSimpleSHA1Test#testThatSHA1IsCalculatedCorrectly"
+    ],
+    "required_edits": [],
+    "required_tests": [],
+    "compatibility_policy_required": true,
+    "scope_evidence": [
+      "The supplied local corpus identifies the affected declaration, three unique direct callers, and the exact SHA-1 test vector.",
+      "A complete safe edit plan cannot be established because PostChatmessagesHandler is absent from exact_repository_sources and backend protocol behavior for the digest-derived JSON fields is unavailable.",
+      "No dependency change is indicated: java.security.MessageDigest is a platform API, and app/build.gradle.kts declares minSdk = 26."
+    ]
+  },
+  "scope_assessment": {
+    "status": "incomplete",
+    "local_code_scope": "incomplete",
+    "external_contract_scope": "unresolved",
+    "multi_file_change_required": true,
+    "reviewed_files": [
+      {
+        "source_file_path": "app/src/main/java/de/stephanlindauer/criticalmaps/utils/AeSimpleSHA1.java",
+        "action": "edit",
+        "symbols": [
+          "AeSimpleSHA1.SHA1(String)",
+          "AeSimpleSHA1.convertToHex(byte[])"
+        ],
+        "evidence": "Line 14 contains the violated literal \"SHA-1\"; lines 16-18 define the current byte input and lowercase hexadecimal output behavior."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/stephanlindauer/criticalmaps/model/ChatModel.java",
+        "action": "edit",
+        "symbols": [
+          "ChatModel.createNewOutgoingMessage(String)"
+        ],
+        "evidence": "Line 65 inserts the affected return value into JSON field `identifier`; any authorized protocol migration may require a compatible field or value strategy."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/stephanlindauer/criticalmaps/model/UserModel.java",
+        "action": "edit",
+        "symbols": [
+          "UserModel.UserModel(App)",
+          "UserModel.getChangingDeviceToken()"
+        ],
+        "evidence": "Line 33 derives changingDeviceToken from the affected method, and the getter exposes the value to protocol consumers."
+      },
+      {
+        "source_file_path": "app/src/test/java/de/stephanlindauer/criticalmaps/utils/AeSimpleSHA1Test.java",
+        "action": "required_test",
+        "symbols": [
+          "AeSimpleSHA1Test.testThatSHA1IsCalculatedCorrectly"
+        ],
+        "evidence": "Lines 10-11 call SHA1(\"probe\") and assert the exact legacy SHA-1 hexadecimal value; an authorized migration must revise or supplement this contract test."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/stephanlindauer/criticalmaps/fragments/ChatFragment.java",
+        "action": "unchanged",
+        "symbols": [
+          "ChatFragment.handleSendClicked()"
+        ],
+        "evidence": "The method gets the JSONObject from ChatModel and passes it to PostChatmessagesHandler. It has no direct digest call, but its downstream handler source is unavailable."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/stephanlindauer/criticalmaps/handler/PutLocationHandler.java",
+        "action": "unchanged",
+        "symbols": [
+          "PutLocationHandler.getJsonObject()",
+          "PutLocationHandler.doInBackground(Void...)"
+        ],
+        "evidence": "getJsonObject places getChangingDeviceToken() into `device`, and doInBackground sends the resulting JSON by HTTP PUT. No local signature change is established, but backend acceptance of changed values is unresolved."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/stephanlindauer/criticalmaps/model/OtherUsersLocationModel.java",
+        "action": "unchanged",
+        "symbols": [
+          "OtherUsersLocationModel.setFromJson(JSONArray)"
+        ],
+        "evidence": "The method compares a server-returned `device` field against userModel.getChangingDeviceToken(). It has no direct digest call, but behavior depends on the unresolved external contract."
+      },
+      {
+        "source_file_path": "app/src/test/java/de/stephanlindauer/criticalmaps/model/ChatModelTest.java",
+        "action": "unchanged",
+        "symbols": [
+          "ChatModelTest.setFromJson_testThatChatmessagesAreSorted()",
+          "ChatModelTest.setFromJson_existingMessagesAreReplaced()"
+        ],
+        "evidence": "The tests mock getChangingDeviceToken() as `t0k3n`; they do not assert AeSimpleSHA1 output or a migration contract."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/stephanlindauer/criticalmaps/handler/ServerResponseProcessor.java",
+        "action": "unchanged",
+        "symbols": [
+          "ServerResponseProcessor.processLocations(String)",
+          "ServerResponseProcessor.processChatmessages(String)"
+        ],
+        "evidence": "The processor forwards server JSON to OtherUsersLocationModel and ChatModel but contains no direct AeSimpleSHA1 call or established digest-format validation."
+      },
+      {
+        "source_file_path": "app/src/test/java/de/stephanlindauer/criticalmaps/handler/ServerResponseProcessorTest.java",
+        "action": "unchanged",
+        "symbols": [
+          "ServerResponseProcessorTest"
+        ],
+        "evidence": "The supplied tests verify JSON forwarding and event behavior but do not define identifier or device digest compatibility."
+      },
+      {
+        "source_file_path": "app/build.gradle.kts",
+        "action": "unchanged",
+        "symbols": [
+          "android.defaultConfig.minSdk",
+          "dependencies"
+        ],
+        "evidence": "The build file declares `minSdk = 26`; MessageDigest is used as a platform API and no dependency migration is evidenced."
+      },
+      {
+        "source_file_path": "app/src/main/java/de/stephanlindauer/criticalmaps/fragments/MapFragment.java",
+        "action": "unchanged",
+        "symbols": [
+          "MapFragment"
+        ],
+        "evidence": "The promoted shared-symbol relation is the unrelated comment token NOTE. This file contains no AeSimpleSHA1 call or digest-derived value flow."
+      }
+    ],
+    "unresolved_relations": [
+      {
+        "kind": "missing_source_file",
+        "blocking_for_generation": true,
+        "blocking_for_publication": true,
+        "description": "ChatFragment.handleSendClicked passes the ChatModel JSONObject to PostChatmessagesHandler, but that handler is not in exact_repository_sources. Its serialization, transport, and compatibility behavior for `identifier` cannot be verified."
+      },
+      {
+        "kind": "external_backend_contract",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The supplied source proves that a SHA-1-derived device value is sent to Endpoints.LOCATION_PUT and that an identifier is placed in a chat JSONObject, but no backend schema, validator, source, or rollout contract establishes accepted algorithms or field formats."
+      },
+      {
+        "kind": "deployed_client_compatibility",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The source fixes a legacy SHA-1 test vector and uses digest-derived protocol values, but no evidence establishes compatibility requirements for deployed clients, historical server records, or server echo/comparison behavior."
+      },
+      {
+        "kind": "classpath_limitation",
+        "blocking_for_generation": false,
+        "blocking_for_publication": false,
+        "description": "Full JVM classpath type resolution is not claimed. However, supplied semantic resolution reports three unique resolved callers, zero ambiguous calls, and zero parse-error files, so this is not the generation blocker."
+      }
+    ]
+  },
+  "issue_candidate": {
+    "eligible": true,
+    "title": "Clarify migration policy for SHA-1-derived outbound identifier and device fields",
+    "finding_summary": "AeSimpleSHA1.SHA1(String) explicitly requests `MessageDigest.getInstance(\"SHA-1\")`, outside the configured MessageDigest rule's SHA-256/SHA-384/SHA-512 allowlist. Its output is used as ChatModel's `identifier` and as UserModel's changing device token, which PutLocationHandler sends as JSON field `device`. The supplied evidence does not establish an authentication, integrity, or other concrete security property.",
+    "why_no_pr": "No PR was prepared because a digest substitution changes a tested legacy output and values placed in externally exchanged JSON fields. The supplied corpus lacks PostChatmessagesHandler and backend/deployed-client compatibility evidence, so an unversioned client-only change could alter identifier or device behavior without a verified rollout path.",
+    "maintainer_question": "Does the deployed service treat `identifier` and `device` as opaque client-generated strings, or does it require legacy SHA-1 or 40-character values, compare them with stored values, validate their format, or need a versioned rollout?",
+    "proposed_next_step": "After the protocol owner supplies the missing chat transport and backend contract and authorizes compatibility behavior, conditionally prepare a coordinated migration for AeSimpleSHA1, ChatModel, UserModel, any affected transport or response consumers, and exact regression and integration tests."
+  }
+}
