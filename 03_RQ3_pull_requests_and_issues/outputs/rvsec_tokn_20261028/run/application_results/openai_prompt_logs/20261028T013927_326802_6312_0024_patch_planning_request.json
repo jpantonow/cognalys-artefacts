@@ -1,0 +1,195 @@
+{
+  "trace_version": 2,
+  "call_id": "20261028T013927_326802_6312_0024_patch_planning",
+  "parent_call_id": "",
+  "stage": "patch_planning",
+  "recorded_at": "2026-10-28T01:39:27",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "patch_plan_v2",
+  "json_schema": {
+    "type": "object",
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "FIX_SUPPORTED",
+          "MULTI_FILE_FIX_SUPPORTED",
+          "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+          "NO_SAFE_FIX",
+          "SAFE_INTERNAL_DIGEST_MIGRATION",
+          "NON_SECURITY_HASH_USAGE",
+          "CONFIRMED_SPEC_VIOLATION_NON_SECURITY_USAGE",
+          "BACKEND_MIGRATION_REQUIRED_REVIEW_ONLY",
+          "MULTI_REPOSITORY_MIGRATION_SUPPORTED",
+          "EXTERNAL_DIGEST_CONTRACT_NO_CLIENT_ONLY_FIX",
+          "DEPENDENCY_FIX_SUPPORTED",
+          "DEPENDENCY_REPLACEMENT_SUPPORTED",
+          "DEPENDENCY_FIX_REQUIRES_POLICY",
+          "UPSTREAM_FIX_REQUIRES_POLICY",
+          "MULTI_FILE_FIX_REQUIRES_POLICY"
+        ]
+      },
+      "required_edits": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source_file_path": {
+              "type": "string"
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "create_new_file": {
+              "type": "boolean"
+            },
+            "edit_category": {
+              "type": "string"
+            },
+            "supporting_claim_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "source_file_path",
+            "symbol",
+            "reason",
+            "create_new_file",
+            "edit_category",
+            "supporting_claim_ids"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required_tests": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "behavioral_invariants": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "allowed_apis": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "forbidden_changes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "generation_blockers": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "publication_blockers": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "decision",
+      "required_edits",
+      "required_tests",
+      "behavioral_invariants",
+      "allowed_apis",
+      "forbidden_changes",
+      "generation_blockers",
+      "publication_blockers"
+    ],
+    "additionalProperties": false
+  },
+  "instructions": "You create an exact patch plan after adjudication. Do not write code or reopen the finding decision. finding.joint_findings, when present, are violations reported in the same code (this method under another rule, a method it calls, or the same object's lifecycle): the plan must resolve this violation and every joint finding in one change, keeping every path through those methods working (first use and existing data alike). previous_patch_regressions, when present, are scenarios that an earlier patch for this plan broke: plan a change in which none of them changes behaviour. finding.co_reported_findings, when present, lists other violations reported in the same class in this run. When one of them is in the method you change, or its fix has to change the same code, plan the single change that resolves this finding and that one together, as the plan for that finding will: the two would otherwise be incompatible rewrites of one method, each leaving the other violation in place, and only one identical change is proposed. Never plan around them as if they were not there. Plan only repository files present in the manifest with exact_source_available=true. A new test file is allowed only below an established_test_source_root and must use create_new_file=true. A test is optional: list one in required_tests only when the change adds or alters logic whose behaviour a unit test can observe through the code's own interface (a branch, a parsed value, an error path). A change that only replaces a value (an algorithm, protocol or mode name, a constant), removes dead or no-op code, or is observable only through the platform, the network or a provider needs none: plan no test and say so in review_assumptions. Never plan an edit to an existing test the finding does not concern (a generated example test is not a place for new assertions). Every required test must have a concrete test file edit, except when repository_has_test_source_set is false: then plan no test edit and list each required test among the publication_blockers as a reviewer checklist, never as a generation blocker. A planned test may rely only on the libraries in test_classpath.declared_dependencies and on its always_available_prefixes; when the test you would need requires anything else, plan the test this module can actually compile, or none plus a reviewer checklist entry. Never plan a build-file edit to make a test compile. MULTI_FILE_FIX_SUPPORTED must plan at least two distinct paths; a review-only decision may plan one. Every edit must cite claim IDs. Plan an edit only for a file whose code must change; never plan an edit that only adds comments or documentation. Never make an edit conditional on evidence the packet does not hold (\"after a trace shows...\", \"do not make this edit if...\"): decide from the packet and plan the edit, or leave the file out (FreeOTP: both production edits were conditional, the generator changed neither, and only a test shipped). Every production edit must change what the reported constraint checks -- the value, origin or call the detector names -- and not another constraint of the same rule. reporting_detector_site, when present, is the checker's own code at the line that raised this finding: plan the change that makes that condition pass, and where its comments name the conforming route, that route is admitted, not a workaround. persisted_object_formats lists classes of these files whose instances the app writes out whole and reads back: their fields and how they are encrypted are a stored format, so keep every value stored before the patch readable, and do not make one that is read back elsewhere (a restore, an import, another device) depend on anything that side may lack, such as a device-bound key; list the read sites among behavioral_invariants. Prefer the smallest change that satisfies the reported check. When migration_grounding is present, replace the deprecated API with the mechanisms in repository_replacement_idioms.recommendation: they are chosen because they guarantee the invariants, and the repository's own idiom is used only where it does. A mechanism listed under not_recommended cannot carry the invariants it is missing, however often the repository uses it. Plan edits for the files in deprecated_usage_contract only where their code must change. List every entry of its invariants as a behavioral invariant and keep it, or state the deviation explicitly. Keep existing entry-point names so callers need no edit; plan a caller edit only when its code must change. Preserve security and compatibility constraints and separate generation from publication blockers. previous_attempts_of_this_finding, when present, says how earlier runs of this same finding ended and why; do not plan the same thing that stopped them again. maintainer_responses_to_this_rule_elsewhere, when present, are what other projects' maintainers did with a change for the same rule: plan a change their objection would not apply to; they say nothing about whether this finding is real. Return only structured output.",
+  "input": "Plan the minimum atomic edit set. When stored_value_contract is present and the policy migrates a stored verifier, account for every required_path in required_edits. All readers and writers must agree on both legacy and current formats, including emergency values. A file already compatible may produce a justified no_change_required draft; do not invent cosmetic edits. Use a common verifier API across the affected screens, preserve all emergency actions, and migrate only after successful authentication. \n\n<planning_data untrusted_data=\"true\">\n{\"finding\":{\"finding_id\":\"me.diamondforge.tokn.security.KeystoreManager:::encrypt:::CipherSpec:::UnsatisfiedConstraint:::no generator of the key given to Cipher.init was observed\",\"specification\":\"CipherSpec\",\"spec_family\":\"cipher\",\"error_message\":\"no generator of the key given to Cipher.init was observed\",\"target\":{\"class\":\"me.diamondforge.tokn.security.KeystoreManager\",\"method\":\"encrypt\",\"source_file_path\":\"core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt\"},\"co_reported_findings\":[{\"specification\":\"GCMParameterSpecSpec\",\"class\":\"me.diamondforge.tokn.security.KeystoreManager\",\"method\":\"decrypt\",\"error_message\":\"the IV material was not observed to come from a randomized source\"}],\"joint_findings\":[{\"specification\":\"KeyStoreSpec\",\"class\":\"me.diamondforge.tokn.security.KeystoreManager\",\"method\":\"getOrCreateKey\",\"error_message\":\"the observed call sequence is not one KeyStoreSpec accepts\"},{\"specification\":\"CipherSpec\",\"class\":\"me.diamondforge.tokn.security.KeystoreManager\",\"method\":\"decrypt\",\"error_message\":\"no generator of the key given to Cipher.init was observed\"}],\"reported_violation\":\"UnsatisfiedConstraint\"},\"validated_claims\":[{\"claim_id\":\"CLM-001\",\"statement\":\"KeystoreManager directly uses javax.crypto.Cipher with the transformation AES/GCM/NoPadding.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\",\"SPEC-001\"]},{\"claim_id\":\"CLM-002\",\"statement\":\"KeystoreManager.encrypt obtains a Cipher, initializes it for encryption with the key returned by getOrCreateKey, obtains the Cipher IV, encrypts data with doFinal, and Base64-encodes IV concatenated with ciphertext.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\",\"SEQ-001\"]},{\"claim_id\":\"CLM-003\",\"statement\":\"getOrCreateKey creates a 256-bit AES Android Keystore key configured for GCM with no padding only when KEY_ALIAS is absent, and otherwise retrieves the SecretKey entry already stored under that alias.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"CLM-004\",\"statement\":\"The supplied source establishes a KeyGenerator creation path for a new key but does not establish the provenance of an already existing KEY_ALIAS entry or the analyzer predicate associated with the retrieved key object.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\",\"SPEC-001\",\"WEB-005\"]},{\"claim_id\":\"CLM-005\",\"statement\":\"KeystoreManager.decrypt reconstructs an IV and ciphertext body from the Base64-decoded input, initializes an AES-GCM Cipher with those IV bytes, and processes the body with doFinal.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"CLM-006\",\"statement\":\"The returned value from the resolved AutoBackupManager.setPassword call to KeystoreManager.encrypt is stored as the passwordWrapped DataStore preference value.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"CALL-001\",\"SRC-011\",\"SRC-012\"]},{\"claim_id\":\"CLM-007\",\"statement\":\"The runtime detector measured that no admitted key producer was observed at the governed initialization call in its reported runs, but that measurement does not identify the source expression or actual provenance of the key.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"RUN-001\"]}],\"adjudication\":{\"generation_status\":\"supported_for_review\",\"forward_compatibility_strategy\":\"Do not replace, regenerate, or reset the AndroidKeyStore alias or change the IV+ciphertext envelope until the rule predicate for a KeyGenerator-produced key retrieved from KeyStore is resolved and compatibility with existing passwordWrapped records is established. Preserve the conditional key-creation path and the decryptable representation of already stored values; validate provider IV length and nonce behavior on the supported Android runtime before changing the fixed 12-byte parsing assumption.\",\"review_assumptions\":[\"The rendered CipherSpec message identifies a real governed javax.crypto.Cipher.init call, but the supplied source does not establish whether the KeyGenerator -> AndroidKeyStore entry -> SecretKey retrieval path satisfies CrySL's generatedKey predicate for the retrieved object.\",\"The absence of a recognized generator in the detector run is not negative proof that the AndroidKeyStore SecretKey was not generated securely; it may reflect predicate propagation across KeyStore retrieval, which WEB-005 does not define.\",\"The joint CipherSpec finding in decrypt shares the unresolved SecretKey provenance. The decrypt-side IV is parsed from the encoded value being processed, not locally generated at decryption; the supplied packet does not include the GCMParameterSpec rule needed to establish what its report requires.\",\"The joint KeyStoreSpec sequence finding cannot be independently confirmed because neither its governing rule nor a source-level assessment of the allegedly invalid sequence is supplied.\",\"CLM-006 establishes that at least one caller persists encrypt output as passwordWrapped, while the bounded scope leaves stored-value consumers and sink identity incomplete. Therefore alias replacement or ciphertext-format changes have unresolved persisted-data compatibility risk.\",\"Provider-generated IV freshness and the 12-byte length assumed by decrypt are runtime-dependent. The supplied evidence establishes neither property.\",\"No case-policy authorization is supplied.\",\"The cause rests on the runtime observation, not on the source reading, which did not establish it (No source-level cause for the reported required generated-key predicate is established: getOrCreateKey may generate an AES AndroidKeyStore key when the alias is absent, but it returns a SecretKey retrieved from an alias whose pre-existing provenance and CrySL predicate propagation are not establishe). A reviewer must confirm the reported call is the one changed.\",\"Generated for review although the analysis lacked evidence: The source shows a conditional KeyGenerator path and later KeyStore retrieval, but does not establish whether the exact retrieved SecretKey fulfills CipherSpec's generatedKey predicate. A code change . A reviewer must confirm the change is in the right place.\"],\"cause_status\":\"confirmed\",\"decision\":\"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\"blocking_for_generation\":[],\"blocking_for_publication\":[{\"discharged_by_pipeline_validation\":false,\"kind\":\"AndroidKeyStore provenance and provider behavior\",\"supporting_claim_ids\":[\"CLM-003\",\"CLM-004\",\"CLM-007\"],\"category\":\"runtime_behavior\",\"description\":\"Human review must verify on supported Android runtimes whether both newly generated and pre-existing alias entries satisfy the intended key-provenance requirement. A Gradle build, unit tests, androidTest compilation, and source recheck do not establish this.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"GCM nonce length and lifecycle\",\"supporting_claim_ids\":[\"CLM-002\",\"CLM-005\"],\"category\":\"runtime_behavior\",\"description\":\"A reviewer must verify that the provider-generated encryption IV is fresh per use and has the 12-byte length assumed by decrypt. The patch pipeline does not run device/instrumentation behavior or collect cross-encryption nonce values.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"existing persisted-value contract\",\"supporting_claim_ids\":[\"CLM-002\",\"CLM-005\",\"CLM-006\"],\"category\":\"compatibility_contract\",\"description\":\"A reviewer must determine whether existing passwordWrapped records and existing AndroidKeyStore aliases must remain readable. The examined scope has partial stored-value consumers and unresolved persistence sink identity.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"remediation choice for unresolved rule predicate\",\"supporting_claim_ids\":[\"CLM-004\",\"CLM-007\"],\"category\":\"maintainer_decision\",\"description\":\"If the detector cannot recognize the platform-required KeyGenerator/KeyStore retrieval flow, a maintainer must decide whether to retain the behavior as an analyzer limitation or authorize a compatibility-preserving representation or lifecycle change.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"key-provenance predicate unresolved\",\"supporting_claim_ids\":[\"CLM-003\",\"CLM-004\",\"CLM-007\"],\"category\":\"cause_unconfirmed\",\"description\":\"The source shows a conditional KeyGenerator path and later KeyStore retrieval, but does not establish whether the exact retrieved SecretKey fulfills CipherSpec's generatedKey predicate. A code change cannot be selected safely until that predicate and the provenance of an existing alias are resolved.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"persisted-key and ciphertext compatibility\",\"supporting_claim_ids\":[\"CLM-002\",\"CLM-005\",\"CLM-006\"],\"category\":\"compatibility_contract\",\"description\":\"Any apparent remediation that recreates KEY_ALIAS or changes the emitted IV+ciphertext representation may make previously persisted passwordWrapped values undecryptable. The bounded evidence identifies persistence but not all affected consumers or record history.\"}],\"compatibility_status\":\"unknown\",\"required_tests\":[\"Obtain the KeyGenerator and KeyStore CrySL predicate definitions or an analyzer trace demonstrating whether the retrieved AndroidKeyStore SecretKey satisfies generatedKey at both encrypt and decrypt init calls.\",\"On each supported Android runtime, encrypt repeatedly with one persisted alias and verify fresh provider IVs, their actual length, and successful decrypt round trips.\",\"Regression-test decryption of records written before any proposed alias, IV, or envelope change, including the persisted passwordWrapped value path.\",\"Re-run the detector with the resolved AndroidKeyStore/key-provenance model before publication; this is not covered by the stated patch-validation pipeline.\"],\"scope_status\":\"incomplete\",\"confirmed_cause\":\"The dynamic analysis observed this violation while the app ran: no generator of the key given to Cipher.init was observed\",\"cause_rule_section\":\"required_predicate\",\"decision_claim_ids\":[\"CLM-002\",\"CLM-003\",\"CLM-004\",\"CLM-005\",\"CLM-006\",\"CLM-007\"],\"detector_violation\":\"confirmed\",\"publication_status\":\"blocked\",\"required_edit_categories\":[],\"runtime_security_impact\":\"not_established\",\"authorized_behavior_change\":{\"authorized\":false,\"description\":\"No case-policy authorization is supplied for changing AndroidKeyStore key lifecycle or the persisted encryption envelope.\",\"policy_reference\":\"\"},\"cause_authority\":{\"kind\":\"runtime_observation\"},\"evidence_gap_promoted\":[\"cause_unconfirmed\",\"compatibility_contract\"]},\"exact_source_manifest\":[{\"evidence_id\":\"SRC-001\",\"source_file_path\":\"core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt\",\"kind\":\"target_source\",\"sha256\":\"ed6e540aca2c48044084bf6a6859f29aebbfc8320150896d5b179ebf7838a1e3\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-002\",\"source_file_path\":\"app/build.gradle.kts\",\"kind\":\"related_source\",\"sha256\":\"e8aa1883e33f891322c9070f6654a32b30eef98eda3b05bd56e49264fd3d7924\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-003\",\"source_file_path\":\"app/src/main/java/me/diamondforge/tokn/MainActivity.kt\",\"kind\":\"related_source\",\"sha256\":\"9ba5855f155795d0e140e62e5873239a603fb7e0ca4df46b4ef3e08884e824f0\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-004\",\"source_file_path\":\"app/src/main/java/me/diamondforge/tokn/navigation/AppNavHost.kt\",\"kind\":\"related_source\",\"sha256\":\"9cf877c2d0f9e00c107a80ff797acdaa69041547fae253969cf0cc42366df6f8\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-005\",\"source_file_path\":\"app/src/main/java/me/diamondforge/tokn/ui/RootOfTrustUpgradeDialog.kt\",\"kind\":\"related_source\",\"sha256\":\"668dd6e072224a7c00e935add8ee9f2e7ea41b84fdb8a52c1140e2718ad87df5\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-006\",\"source_file_path\":\"core/audit/src/main/java/me/diamondforge/tokn/audit/AuditLogEntry.kt\",\"kind\":\"related_source\",\"sha256\":\"c8205a9529b245096a003e3740955b580868b7bcbd36fb664c17c687048edd0a\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-007\",\"source_file_path\":\"core/audit/src/main/java/me/diamondforge/tokn/audit/AuditLogger.kt\",\"kind\":\"related_source\",\"sha256\":\"cf4acc8fa3bca4be89b6b809e5518b2ff7eae24a40440014972985d3b6053ac5\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-008\",\"source_file_path\":\"core/audit/src/main/java/me/diamondforge/tokn/audit/AuditLoggerImpl.kt\",\"kind\":\"related_source\",\"sha256\":\"fa7da213ae9b3940877a4dd93cde3258bee5439fad6f79c983df5648b83a9a45\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-009\",\"source_file_path\":\"core/backup/src/main/java/me/diamondforge/tokn/backup/EncryptedBackupManager.kt\",\"kind\":\"related_source\",\"sha256\":\"a904199fbaacbcc8befa1cf989b6d5feac0c5e665aa1c7b79c913c5d20cbce63\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-010\",\"source_file_path\":\"core/backup/src/main/java/me/diamondforge/tokn/backup/ToknBackupJson.kt\",\"kind\":\"related_source\",\"sha256\":\"16b7ea993922ad011b7021ba563b56f9d298e8c3b9ebc4ff33a6e614ac211f41\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-011\",\"source_file_path\":\"core/backup/src/main/java/me/diamondforge/tokn/backup/auto/AutoBackupManager.kt\",\"kind\":\"related_source\",\"sha256\":\"e55469ffa777e27db0a9a9e2a7a4a3da97673fedd278dab9d37c22833f1641a7\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-012\",\"source_file_path\":\"core/backup/src/main/java/me/diamondforge/tokn/backup/auto/AutoBackupPreferencesRepository.kt\",\"kind\":\"related_source\",\"sha256\":\"42e00d55040d0abb73814f74e7a02478cacf708cf40b8151c2be07c7aadc66b1\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-013\",\"source_file_path\":\"core/backup/src/main/java/me/diamondforge/tokn/backup/auto/AutoBackupResult.kt\",\"kind\":\"related_source\",\"sha256\":\"d079567386ba91c63251671b5d7c95e53d6611d318523a479e77378e768f9cd3\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-014\",\"source_file_path\":\"core/backup/src/main/java/me/diamondforge/tokn/backup/auto/AutoBackupWriter.kt\",\"kind\":\"related_source\",\"sha256\":\"b793fa162b892b669435b70005d66c28c06a33b7268f12795cd62ef90c64ce5b\",\"exact_source_available\":true},{\"evidence_id\":\"TEST-001\",\"source_file_path\":\"core/backup/src/test/java/me/diamondforge/tokn/backup/EncryptedBackupManagerTest.kt\",\"kind\":\"test_source\",\"sha256\":\"b82673b89b176f8dec1b62289bc8e2cf6caa5b9128c43f74de95faed0d019bd5\",\"exact_source_available\":true},{\"evidence_id\":\"TEST-002\",\"source_file_path\":\"core/backup/src/test/java/me/diamondforge/tokn/backup/auto/AutoBackupManagerTest.kt\",\"kind\":\"test_source\",\"sha256\":\"9c0a117de0c670ba38019beabe8f148aca1a8f981727a5938d556f92432d21d1\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-015\",\"source_file_path\":\"core/data/src/main/java/me/diamondforge/tokn/data/db/dao/GroupDao.kt\",\"kind\":\"related_source\",\"sha256\":\"9db9b88af6d1ee3bd05ccfc8e7bd588f25077f132603ef3507ef5a13345ccb3f\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-016\",\"source_file_path\":\"core/data/src/main/java/me/diamondforge/tokn/data/db/entity/GroupEntity.kt\",\"kind\":\"related_source\",\"sha256\":\"5c3e63d6359859f5d482060183e10684c543f40e437149c621e0046cb0e9a214\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-017\",\"source_file_path\":\"core/data/src/main/java/me/diamondforge/tokn/data/db/entity/OtpAccountEntity.kt\",\"kind\":\"related_source\",\"sha256\":\"1ee348c666c3caf6d00c189050f46f9ad7a7b2ef0dcabd931c72b557294b1253\",\"exact_source_available\":true},{\"evidence_id\":\"DOC-001\",\"source_file_path\":\"SECURITY.md\",\"kind\":\"project_documentation\",\"sha256\":\"d09be206aceccc30e337b5d471137db1976b7080c377f019894c6d5ee8ff43db\",\"exact_source_available\":true},{\"evidence_id\":\"CALL-001\",\"source_file_path\":\"core/backup/src/main/java/me/diamondforge/tokn/backup/auto/AutoBackupManager.kt\",\"kind\":\"resolved_caller\",\"sha256\":\"e4dc9ada7dd17dedba523b52bcdc49e4403f31315e784c8dfb1afd214bd71c42\",\"exact_source_available\":false},{\"evidence_id\":\"CALL-002\",\"source_file_path\":\"core/security/src/main/java/me/diamondforge/tokn/security/VaultPasswordManager.kt\",\"kind\":\"resolved_caller\",\"sha256\":\"8aa58f750e962633c66e32e45ad6284503b20b87e78e5ed77f94050079a4b337\",\"exact_source_available\":false},{\"evidence_id\":\"EDGE-001\",\"source_file_path\":\"core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt\",\"kind\":\"ambiguous_relation\",\"sha256\":\"3261943ce4d4552f2e7f460936b8b19d2f17aad4d4617a6ceca48ee9d38c7ad0\",\"exact_source_available\":false},{\"evidence_id\":\"TEST-003\",\"source_file_path\":\"core/backup/src/test/java/me/diamondforge/tokn/backup/auto/AutoBackupManagerTest.kt\",\"kind\":\"test_context\",\"sha256\":\"b4cd66edb166ac17f340a789064fa5c6293364cd0cbfbe8040ce64d8b615ffc8\",\"exact_source_available\":false},{\"evidence_id\":\"TEST-004\",\"source_file_path\":\"core/import/src/test/java/me/diamondforge/tokn/importer/aegis/AegisFixtureWriter.kt\",\"kind\":\"test_context\",\"sha256\":\"da42e25581872580284541b1ff8531fb34e69d30d5eee318a96721bf00c51181\",\"exact_source_available\":false},{\"evidence_id\":\"TEST-005\",\"source_file_path\":\"core/import/src/test/java/me/diamondforge/tokn/importer/twofas/TwoFasFixtureWriter.kt\",\"kind\":\"test_context\",\"sha256\":\"14f97a78ffc41139c74020abe72cf679c0b583d8de3ba67a93d4bea22f0be1d3\",\"exact_source_available\":false},{\"evidence_id\":\"TEST-006\",\"source_file_path\":\"core/security/src/test/java/me/diamondforge/tokn/security/EncryptionManagerLegacyTest.kt\",\"kind\":\"test_context\",\"sha256\":\"34f36501a3fdf1420c818915d979531c1409ed29726bb1862efc7d37de968625\",\"exact_source_available\":false},{\"evidence_id\":\"TEST-007\",\"source_file_path\":\"core/security/src/test/java/me/diamondforge/tokn/security/EncryptionManagerTest.kt\",\"kind\":\"test_context\",\"sha256\":\"cd5a7abbd2b870cd23f8cab73d61f917eb41ee316e8b0a5763bdfb4f3fcedfe9\",\"exact_source_available\":false},{\"evidence_id\":\"SUP-001\",\"source_file_path\":\"runtime:rvsec\",\"kind\":\"runtime_observation\",\"sha256\":\"5c62bd54d0e95b66dbf74f28715b82e74d202a85492a9d3c33f253fceb730031\",\"exact_source_available\":false},{\"evidence_id\":\"SUP-002\",\"source_file_path\":\"runtime:rvsec\",\"kind\":\"runtime_observation\",\"sha256\":\"c1e9e38745f9e05bc1ed34e71d6f5e3b3c7d1590aabaf593000064ba44c3b932\",\"exact_source_available\":false}],\"established_test_source_roots\":[\"core/audit/src/test/java\",\"core/backup/src/test/java\",\"core/data/src/test/java\",\"core/domain/src/test/java\",\"core/import/src/test/java\",\"core/security/src/test/java\",\"feature/add/src/test/java\",\"feature/backup/src/test/java\",\"feature/home/src/test/java\",\"feature/onboarding/src/test/java\",\"feature/passwordreminder/src/test/java\",\"feature/rating/src/test/java\",\"feature/settings/src/test/java\",\"feature/sync/src/test/java\"],\"repository_has_test_source_set\":true,\"test_classpath\":{\"module_build_file\":\"core/audit/build.gradle.kts\",\"declared_dependencies\":[\"androidx.core:core-ktx\",\"androidx.room:room-compiler\",\"androidx.room:room-ktx\",\"androidx.room:room-runtime\",\"androidx.test:core\",\"com.google.dagger:hilt-android\",\"com.google.dagger:hilt-android-compiler\",\"junit:junit\",\"org.jetbrains.kotlin:kotlin-metadata-jvm\",\"org.jetbrains.kotlinx:kotlinx-coroutines-android\",\"org.jetbrains.kotlinx:kotlinx-coroutines-test\",\"org.robolectric:robolectric\"],\"always_available_prefixes\":[\"java.\",\"javax.\",\"jakarta.\",\"kotlin.\",\"android.\",\"dalvik.\",\"org.w3c.\",\"org.xml.\",\"org.json.\"],\"rule\":\"A generated test may import the repository's own packages, the always-available prefixes, and the libraries among declared_dependencies. kotlin.test is not always available: it needs a declared org.jetbrains.kotlin:kotlin-test* artifact. Anything else does not compile in this module, and adding it would mean editing the build file, which the finding does not authorise.\"},\"case_policy\":{},\"stored_value_contract\":{\"version\":1,\"status\":\"partial\",\"entries\":[],\"required_paths\":[],\"limitations\":[\"persistence sink identity could not be resolved\",\"no preference entry resolved from the observed persistence sinks\"],\"unresolved_sinks\":[{\"path\":\"core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt\",\"line\":29,\"operation\":\"getString\",\"storage_expression\":\"prefs\",\"key_expression\":\"KEY_DB_PASSPHRASE\",\"storage\":\"\",\"key\":\"\",\"value_expression\":\"\",\"statement\":\"prefs.getString(KEY_DB_PASSPHRASE, null)\",\"derivation\":\"\"},{\"path\":\"core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt\",\"line\":34,\"operation\":\"putString\",\"storage_expression\":\"prefs.edit()\",\"key_expression\":\"KEY_DB_PASSPHRASE\",\"storage\":\"\",\"key\":\"\",\"value_expression\":\"encrypt(passphrase)\",\"statement\":\"prefs.edit().putString(KEY_DB_PASSPHRASE, encrypt(passphrase))\",\"derivation\":\"core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt#encrypt\"}],\"unresolved_readers\":[],\"source_hashes\":{},\"bound\":\"Lexical preference accessors with unique declarations; unresolved identities and index limits are explicit.\"},\"persisted_object_formats\":{\"status\":\"none_in_these_files\",\"classes\":[],\"meaning\":\"an instance of each class listed is written out whole and read back (from preferences, a file, a backup or an export): its fields and how they are encrypted form a stored format. Values already stored must still read after the patch, and a value read back elsewhere (a restore, an import, another device) must not come to depend on anything that side may lack, such as a key that never leaves the device.\"},\"previous_patch_regressions\":[\"A normal persisted-data path: a device already has authenticator_db_key and db_passphrase, and getDatabasePassphrase or readLegacyPassphraseOrNull decrypts that stored value after manager construction.: before, decrypt obtained the existing AndroidKeyStore SecretKey through KeyStore.getEntry(), used the leading 12-byte stored IV in GCMParameterSpec, and was reported for the unresolved decrypt provenance findings.; after the patch, The same existing-alias flow remains: decrypt obtains the SecretKey through KeyStore.getEntry(), initializes Cipher with it and the IV from the stored ciphertext, and still has no directly observed generated-key or randomized-IV provenance for the checker. The patch therefore leaves the decrypt CipherSpec and GCMParameterSpecSpec findings unresolved.\"]}\n</planning_data>",
+  "context": {
+    "finding_id": "me.diamondforge.tokn.security.KeystoreManager:::encrypt:::CipherSpec:::UnsatisfiedConstraint:::no generator of the key given to Cipher.init was observed",
+    "stage": "patch_planning",
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "context_builder_version": "2.14",
+    "semantic_resolver_version": "tree-sitter-semantic-v2",
+    "section_telemetry": {
+      "finding": {
+        "characters": 1144,
+        "approx_tokens": 286,
+        "sha256": "5593c3c58ce659fa296aa4ebfa9ae9a13d149280cb4426514c34c5b15bd12185"
+      },
+      "validated_claims": {
+        "characters": 2026,
+        "approx_tokens": 506,
+        "sha256": "044b5d9d4cc584f5f70f901bfa4d1281a7e818ed41b3db86abc890d8e1becbed"
+      },
+      "adjudication": {
+        "characters": 7214,
+        "approx_tokens": 1804,
+        "sha256": "25e584c0d0c404a4108ff4a13270601958963db407125b51cf263c425f34500b"
+      },
+      "exact_source_manifest": {
+        "characters": 7412,
+        "approx_tokens": 1853,
+        "sha256": "12b70c826cfb7f8af5d2d7b22a072e46b9b27caa9d1871e14f966ba78e9c7d5e"
+      },
+      "established_test_source_roots": {
+        "characters": 425,
+        "approx_tokens": 106,
+        "sha256": "c693573111ae65401c913e76ade769519e9e2e9f07cf9b4e9c9bea325dc4dfff"
+      },
+      "repository_has_test_source_set": {
+        "characters": 4,
+        "approx_tokens": 1,
+        "sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      },
+      "test_classpath": {
+        "characters": 972,
+        "approx_tokens": 243,
+        "sha256": "6ca047c94fa53d0f72169657cc77f8e0d3b79dd57a82b633456f312b1428a506"
+      },
+      "case_policy": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "stored_value_contract": {
+        "characters": 1118,
+        "approx_tokens": 280,
+        "sha256": "8b8af8e98dc49c2356eb500c523b6d39a2897d10a53a996a9c817d2556ce3378"
+      },
+      "persisted_object_formats": {
+        "characters": 462,
+        "approx_tokens": 116,
+        "sha256": "6374d3aa0c4f09a2f856ad0ff0f1f382b096ae3766607770f0940f629f0d9f27"
+      },
+      "previous_patch_regressions": {
+        "characters": 791,
+        "approx_tokens": 198,
+        "sha256": "660908acc56f13596efa6d8fa9cc3913fd70c4f6ab019423c38ab7c240bca2b1"
+      }
+    }
+  },
+  "input_sha256": "56af94c77be47e09a92c8831f647baced5aab7e67733605d7b598bef98d4282b"
+}

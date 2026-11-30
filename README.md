@@ -13,7 +13,7 @@ Brasília, 2026). The library itself is at
 | `00_method_and_sample/` | Case-study inventory and the runs behind the method section |
 | `01_RQ1_adjudication/` | October 2026 snapshot: per-finding evidence, adjudications, plans, prompt traces; `outputs/exp_final_20261019/<run>/` holds the direct output of each of the 11 case-study runs (adjudications, plans, drafts, pull-request and issue previews, statistics) |
 | `02_RQ2_build/` | Generated fixes, application at the branch tip, build reports and logs of the case-study runs |
-| `03_RQ3_pull_requests_and_issues/` | Pull requests, issues, and maintainer responses collected on November 18, 2026, and `pr_states_20261123.csv`, the state of the 49 RVSec pull requests on November 23, 2026, the date the paper reports |
+| `03_RQ3_pull_requests_and_issues/` | Pull requests, issues, and maintainer responses collected on November 18, 2026, and `pr_states_20261123.csv`, the state of the 49 RVSec pull requests on November 23, 2026, the date the paper reports; `outputs/` holds the run folders (RVSec reports and Cognalys output) that produced 47 of the 49 pull requests, matched through `data/paper_data/prs_publicados_49.csv` (HTTP Shortcuts #576 has no finding identity, and Nextcloud Cookbook #204 comes from the case study in `01_RQ1_adjudication/`) |
 | `04_RQ4_false_positives/` | False positives and violations without security impact |
 | `05_RQ5_cost/` | Prompt traces of the 11 case-study runs and the cost computation |
 | `06_RQ6_agent_comparison/` | Comparison units, agent runs, judged cards, the final answer key, judge readings (full and patch-only), tabulation scripts; `frozen_runs_20261113/` holds Cognalys's own run folders for every unit and replicate |

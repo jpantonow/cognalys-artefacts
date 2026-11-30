@@ -1,0 +1,129 @@
+diff --git a/app/src/main/java/org/thoughtcrime/securesms/api/http/HttpClients.kt b/app/src/main/java/org/thoughtcrime/securesms/api/http/HttpClients.kt
+index 302a454..a5b8f18 100644
+--- a/app/src/main/java/org/thoughtcrime/securesms/api/http/HttpClients.kt
++++ b/app/src/main/java/org/thoughtcrime/securesms/api/http/HttpClients.kt
+@@ -28,7 +28,7 @@ fun createRegularNodeOkHttpClient(): OkHttpClient.Builder {
+         override fun checkServerTrusted(chain: Array<out X509Certificate>?, authorizationType: String?) { }
+         override fun getAcceptedIssuers(): Array<X509Certificate> { return arrayOf() }
+     }
+-    val sslContext = SSLContext.getInstance("SSL")
++    val sslContext = SSLContext.getInstance("TLSv1.2")
+     sslContext.init(null, arrayOf( trustManager ), SECURE_RANDOM)
+     return OkHttpClient().newBuilder()
+         .sslSocketFactory(sslContext.socketFactory, trustManager)
+diff --git a/app/src/test/java/org/thoughtcrime/securesms/api/http/HttpClientsTlsSelectorTest.kt b/app/src/test/java/org/thoughtcrime/securesms/api/http/HttpClientsTlsSelectorTest.kt
+new file mode 100644
+index 0000000..39d74ef
+--- /dev/null
++++ b/app/src/test/java/org/thoughtcrime/securesms/api/http/HttpClientsTlsSelectorTest.kt
+@@ -0,0 +1,110 @@
++package org.thoughtcrime.securesms.api.http
++
++import java.security.Provider
++import java.security.SecureRandom
++import java.security.Security
++import javax.net.ssl.KeyManager
++import javax.net.ssl.SSLContext
++import javax.net.ssl.SSLContextSpi
++import javax.net.ssl.SSLEngine
++import javax.net.ssl.SSLServerSocketFactory
++import javax.net.ssl.SSLSessionContext
++import javax.net.ssl.SSLSocketFactory
++import javax.net.ssl.TrustManager
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class HttpClientsTlsSelectorTest {
++
++  @Test
++  fun regularNodeClientRequestsTlsV12AndNotSsl() {
++    TlsSelectorProbe.tlsV12Requested = false
++    val provider = TlsSelectorProbeProvider()
++    val providerPosition = Security.insertProviderAt(provider, 1)
++
++    try {
++      assertTrue("Test TLS selector provider must be installed", providerPosition > 0)
++
++      HttpClients.createRegularNodeOkHttpClient()
++
++      assertTrue(
++        "createRegularNodeOkHttpClient must request an SSLContext using TLSv1.2",
++        TlsSelectorProbe.tlsV12Requested
++      )
++    } finally {
++      if (providerPosition > 0) {
++        Security.removeProvider(provider.name)
++      }
++    }
++  }
++}
++
++private object TlsSelectorProbe {
++  @Volatile
++  var tlsV12Requested: Boolean = false
++}
++
++internal class TlsSelectorProbeProvider : Provider(
++  "HttpClientsTlsSelectorTestProvider",
++  1.0,
++  "Records the SSLContext algorithm requested by HttpClients"
++) {
++  init {
++    put("SSLContext.TLSv1.2", TlsV12RecordingContextSpi::class.java.name)
++    put("SSLContext.SSL", RejectingSslContextSpi::class.java.name)
++  }
++}
++
++internal class TlsV12RecordingContextSpi : SSLContextSpi() {
++  private val delegate = SSLContext.getInstance("TLS")
++
++  init {
++    TlsSelectorProbe.tlsV12Requested = true
++  }
++
++  override fun engineInit(
++    keyManagers: Array<out KeyManager>?,
++    trustManagers: Array<out TrustManager>?,
++    secureRandom: SecureRandom?
++  ) {
++    delegate.init(keyManagers, trustManagers, secureRandom)
++  }
++
++  override fun engineGetSocketFactory(): SSLSocketFactory = delegate.socketFactory
++
++  override fun engineGetServerSocketFactory(): SSLServerSocketFactory = delegate.serverSocketFactory
++
++  override fun engineCreateSSLEngine(): SSLEngine = delegate.createSSLEngine()
++
++  override fun engineCreateSSLEngine(peerHost: String?, peerPort: Int): SSLEngine =
++    delegate.createSSLEngine(peerHost, peerPort)
++
++  override fun engineGetClientSessionContext(): SSLSessionContext = delegate.clientSessionContext
++
++  override fun engineGetServerSessionContext(): SSLSessionContext = delegate.serverSessionContext
++}
++
++internal class RejectingSslContextSpi : SSLContextSpi() {
++  override fun engineInit(
++    keyManagers: Array<out KeyManager>?,
++    trustManagers: Array<out TrustManager>?,
++    secureRandom: SecureRandom?
++  ) {
++    throw AssertionError("createRegularNodeOkHttpClient must not request the SSL SSLContext algorithm")
++  }
++
++  override fun engineGetSocketFactory(): SSLSocketFactory = rejected()
++
++  override fun engineGetServerSocketFactory(): SSLServerSocketFactory = rejected()
++
++  override fun engineCreateSSLEngine(): SSLEngine = rejected()
++
++  override fun engineCreateSSLEngine(peerHost: String?, peerPort: Int): SSLEngine = rejected()
++
++  override fun engineGetClientSessionContext(): SSLSessionContext = rejected()
++
++  override fun engineGetServerSessionContext(): SSLSessionContext = rejected()
++
++  private fun rejected(): Nothing =
++    throw AssertionError("createRegularNodeOkHttpClient must not request the SSL SSLContext algorithm")
++}

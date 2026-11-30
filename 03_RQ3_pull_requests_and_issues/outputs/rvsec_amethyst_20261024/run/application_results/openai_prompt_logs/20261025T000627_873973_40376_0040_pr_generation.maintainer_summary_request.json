@@ -1,0 +1,39 @@
+{
+  "trace_version": 2,
+  "call_id": "20261025T000627_873973_40376_0040_pr_generation.maintainer_summary",
+  "parent_call_id": "",
+  "stage": "pr_generation.maintainer_summary",
+  "recorded_at": "2026-10-25T00:06:27",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "pr_maintainer_summary",
+  "json_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "summary": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "title",
+      "summary"
+    ]
+  },
+  "instructions": "You write the title and a short, first-person Markdown summary (2-3 short paragraphs, no headings, under 150 words) for a pull request that a human contributor is opening after personally reviewing this code. Lead with what the code does today, explain the rule it violates in plain language, then say what changed and why it is safe. Do not call it a vulnerability unless the supplied evidence confirms real impact, do not invent impact, and do not describe the work as automated or produced by a pipeline -- write as the person who did the review. Use the words a developer of this app would use: no evidence or claim ids, and none of the words governed, predicate, adjudication, coordinated, finalized, deterministic or fail-closed. The title says what the change does, in the imperative and under 70 characters (e.g. 'Disallow mixed content in the WebViews'), never just 'Fix <method>'.",
+  "input": "Write the pull request summary for this finalized, evidence-grounded fix. Use only the supplied facts; do not add claims unsupported by them. Describe the code in coordinated_edits (original_code -> corrected_code): that is what is published. When rule_accepts is not empty, those are exactly the values the rule accepts: never say it accepts only some of them. stated_after_summary is printed right after your summary; do not repeat it, and when it is not empty keep your summary under 100 words. planned_strategy was written before the edits were validated and may have been revised; where it and the edits differ, the edits are right. The rule is the analysis tool's usage rule named by spec, not something the app or its project requires: never call it the app's requirement or policy. also_resolves lists violations of the same rule in methods this one calls that the same change resolves; say so in a sentence. When problems_with_previous_text is not empty, an earlier text had those problems: write one that has none of them.\n\n{\"error_message\":\"the IV material was not observed to come from a randomized source\",\"tool\":\"rvsec\",\"spec\":\"GCMParameterSpecSpec\",\"method_name\":\"decrypt\",\"csv_class\":\"com.vitorpamplona.amethyst.commons.model.preferences.SecretEncryption\",\"confirmed_cause\":\"The dynamic analysis observed this violation while the app ran: the IV material was not observed to come from a randomized source\",\"planned_strategy\":\"Do not alter decryption to generate or substitute an IV: decrypt must continue using the IV carried in its input framing. First establish the producer and persistence/caller contract for that framed value, the encryption-side IV lifecycle and length, and the source-level basis for both CipherSpec re-initialization reports. If the IV is confirmed to be record-carried encryption metadata, treat the randomized-source requirement on this decryption constructor as a rule-policy issue rather than changing the ciphertext format.\",\"rule_accepts\":[],\"stated_after_summary\":[],\"problems_with_previous_text\":[],\"also_resolves\":[],\"coordinated_edits\":[{\"source_file_path\":\"commons/src/jvmMain/kotlin/com/vitorpamplona/amethyst/commons/model/preferences/SecretEncryption.jvm.kt\",\"reason\":\"Cipher instances retain operation state and must not be reused. Each encryption or decryption operation now creates its own Cipher immediately before initialization.\",\"original_code\":\"    // A Cipher holds the state of the operation in progress, so two coroutines\\n    // encrypting through one instance would corrupt each other's output. One\\n    // per thread, matching the Android actual.\\n    private val ciphers = ThreadLocal.withInitial { Cipher.getInstance(TRANSFORMATION) }\\n\\n\",\"corrected_code\":\"\"},{\"source_file_path\":\"commons/src/jvmMain/kotlin/com/vitorpamplona/amethyst/commons/model/preferences/SecretEncryption.jvm.kt\",\"reason\":\"Use one newly constructed Cipher per operation, explicitly generate a random 12-byte encryption IV, and initialize AES-GCM with the same 128-bit tag parameters used for retained-format decryption. The public entry points, exception behavior, and [12-byte IV || encrypted payload] framing remain unchanged.\",\"original_code\":\"    actual fun encrypt(bytes: ByteArray): ByteArray {\\n        try {\\n            val cipher = ciphers.get()\\n            cipher.init(Cipher.ENCRYPT_MODE, getKey())\\n            return cipher.iv + cipher.doFinal(bytes)\\n        } catch (e: Exception) {\\n            cachedKey = null\\n            Log.e(TAG, \\\"encrypt() failed: ${e.message}\\\", e)\\n            throw e\\n        }\\n    }\\n\\n    actual fun decrypt(bytes: ByteArray): ByteArray? {\\n        try {\\n            val iv = bytes.copyOfRange(0, GCM_IV_LENGTH)\\n            val data = bytes.copyOfRange(GCM_IV_LENGTH, bytes.size)\\n            val cipher = ciphers.get()\\n            cipher.init(Cipher.DECRYPT_MODE, getKey(), GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))\\n            return cipher.doFinal(data)\\n        } catch (e: Exception) {\\n            cachedKey = null\\n            Log.e(TAG, \\\"decrypt() failed (input ${bytes.size} bytes): ${e.message}\\\", e)\\n            throw e\\n        }\\n    }\\n\",\"corrected_code\":\"    actual fun encrypt(bytes: ByteArray): ByteArray {\\n        try {\\n            val iv = ByteArray(GCM_IV_LENGTH).also { SecureRandom().nextBytes(it) }\\n            val cipher = Cipher.getInstance(TRANSFORMATION)\\n            cipher.init(Cipher.ENCRYPT_MODE, getKey(), GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))\\n            return iv + cipher.doFinal(bytes)\\n        } catch (e: Exception) {\\n            cachedKey = null\\n            Log.e(TAG, \\\"encrypt() failed: ${e.message}\\\", e)\\n            throw e\\n        }\\n    }\\n\\n    actual fun decrypt(bytes: ByteArray): ByteArray? {\\n        try {\\n            val iv = bytes.copyOfRange(0, GCM_IV_LENGTH)\\n            val data = bytes.copyOfRange(GCM_IV_LENGTH, bytes.size)\\n            val cipher = Cipher.getInstance(TRANSFORMATION)\\n            cipher.init(Cipher.DECRYPT_MODE, getKey(), GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv))\\n            return cipher.doFinal(data)\\n        } catch (e: Exception) {\\n            cachedKey = null\\n            Log.e(TAG, \\\"decrypt() failed (input ${bytes.size} bytes): ${e.message}\\\", e)\\n            throw e\\n        }\\n    }\\n\"}]}",
+  "context": {
+    "finding_id": "com.vitorpamplona.amethyst.commons.model.preferences.SecretEncryption:::decrypt:::GCMParameterSpecSpec:::UnsatisfiedConstraint:::the IV material was not observed to come from a randomized source",
+    "prompt_version": "pr-maintainer-summary-v2"
+  },
+  "input_sha256": "306096bffcf832d2fe548ccf11829b8df2f17e7a119d3b7b28c3b02f693c2025"
+}

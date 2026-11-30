@@ -1,0 +1,6 @@
+#!/bin/bash
+cd /mnt/c/Users/Antonow/Documents/tcc_v3
+source ~/venv/bin/activate
+set -a; source .env.openai; source .env.github; set +a
+cognalys run outputs/rvsec_readyou_20261018/run2.toml > outputs/rvsec_readyou_20261018/run2.log 2>&1
+echo "PIPELINE_EXIT=$?"

@@ -1,0 +1,195 @@
+{
+  "trace_version": 2,
+  "call_id": "20261023T230609_443292_132058_0009_patch_planning",
+  "parent_call_id": "",
+  "stage": "patch_planning",
+  "recorded_at": "2026-10-23T23:06:09",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "patch_plan_v2",
+  "json_schema": {
+    "type": "object",
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "FIX_SUPPORTED",
+          "MULTI_FILE_FIX_SUPPORTED",
+          "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+          "NO_SAFE_FIX",
+          "SAFE_INTERNAL_DIGEST_MIGRATION",
+          "NON_SECURITY_HASH_USAGE",
+          "CONFIRMED_SPEC_VIOLATION_NON_SECURITY_USAGE",
+          "BACKEND_MIGRATION_REQUIRED_REVIEW_ONLY",
+          "MULTI_REPOSITORY_MIGRATION_SUPPORTED",
+          "EXTERNAL_DIGEST_CONTRACT_NO_CLIENT_ONLY_FIX",
+          "DEPENDENCY_FIX_SUPPORTED",
+          "DEPENDENCY_REPLACEMENT_SUPPORTED",
+          "DEPENDENCY_FIX_REQUIRES_POLICY",
+          "UPSTREAM_FIX_REQUIRES_POLICY",
+          "MULTI_FILE_FIX_REQUIRES_POLICY"
+        ]
+      },
+      "required_edits": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source_file_path": {
+              "type": "string"
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "create_new_file": {
+              "type": "boolean"
+            },
+            "edit_category": {
+              "type": "string"
+            },
+            "supporting_claim_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "source_file_path",
+            "symbol",
+            "reason",
+            "create_new_file",
+            "edit_category",
+            "supporting_claim_ids"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required_tests": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "behavioral_invariants": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "allowed_apis": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "forbidden_changes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "generation_blockers": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "publication_blockers": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "decision",
+      "required_edits",
+      "required_tests",
+      "behavioral_invariants",
+      "allowed_apis",
+      "forbidden_changes",
+      "generation_blockers",
+      "publication_blockers"
+    ],
+    "additionalProperties": false
+  },
+  "instructions": "You create an exact patch plan after adjudication. Do not write code or reopen the finding decision. finding.co_reported_findings, when present, lists other violations reported in the same class in this run. When one of them is in the method you change, or its fix has to change the same code, plan the single change that resolves this finding and that one together, as the plan for that finding will: the two would otherwise be incompatible rewrites of one method, each leaving the other violation in place, and only one identical change is proposed. Never plan around them as if they were not there. Plan only repository files present in the manifest with exact_source_available=true. A new test file is allowed only below an established_test_source_root and must use create_new_file=true. A test is optional: list one in required_tests only when the change adds or alters logic whose behaviour a unit test can observe through the code's own interface (a branch, a parsed value, an error path). A change that only replaces a value (an algorithm, protocol or mode name, a constant), removes dead or no-op code, or is observable only through the platform, the network or a provider needs none: plan no test and say so in review_assumptions. Never plan an edit to an existing test the finding does not concern (a generated example test is not a place for new assertions). Every required test must have a concrete test file edit, except when repository_has_test_source_set is false: then plan no test edit and list each required test among the publication_blockers as a reviewer checklist, never as a generation blocker. A planned test may rely only on the libraries in test_classpath.declared_dependencies and on its always_available_prefixes; when the test you would need requires anything else, plan the test this module can actually compile, or none plus a reviewer checklist entry. Never plan a build-file edit to make a test compile. MULTI_FILE_FIX_SUPPORTED must plan at least two distinct paths; a review-only decision may plan one. Every edit must cite claim IDs. Plan an edit only for a file whose code must change; never plan an edit that only adds comments or documentation. When migration_grounding is present, replace the deprecated API with the mechanisms in repository_replacement_idioms.recommendation: they are chosen because they guarantee the invariants, and the repository's own idiom is used only where it does. A mechanism listed under not_recommended cannot carry the invariants it is missing, however often the repository uses it. Plan edits for the files in deprecated_usage_contract only where their code must change. List every entry of its invariants as a behavioral invariant and keep it, or state the deviation explicitly. Keep existing entry-point names so callers need no edit; plan a caller edit only when its code must change. Preserve security and compatibility constraints and separate generation from publication blockers. previous_attempts_of_this_finding, when present, says how earlier runs of this same finding ended and why; do not plan the same thing that stopped them again. maintainer_responses_to_this_rule_elsewhere, when present, are what other projects' maintainers did with a change for the same rule: plan a change their objection would not apply to; they say nothing about whether this finding is real. Return only structured output.",
+  "input": "Plan the minimum atomic edit set. When stored_value_contract is present and the policy migrates a stored verifier, account for every required_path in required_edits. All readers and writers must agree on both legacy and current formats, including emergency values. A file already compatible may produce a justified no_change_required draft; do not invent cosmetic edits. Use a common verifier API across the affected screens, preserve all emergency actions, and migrate only after successful authentication. \n\n<planning_data untrusted_data=\"true\">\n{\"finding\":{\"finding_id\":\"xyz.zedler.patrick.grocy.ssl.ikm.X509KeyStoreFile:::load:::KeyStoreSpec:::InvalidSequenceOfMethodCalls:::the observed call sequence is not one KeyStoreSpec accepts\",\"specification\":\"KeyStoreSpec\",\"spec_family\":\"generic\",\"error_message\":\"the observed call sequence is not one KeyStoreSpec accepts\",\"target\":{\"class\":\"xyz.zedler.patrick.grocy.ssl.ikm.X509KeyStoreFile\",\"method\":\"load\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java\"},\"co_reported_findings\":[{\"specification\":\"KeyStoreSpec\",\"class\":\"xyz.zedler.patrick.grocy.ssl.ikm.X509KeyStoreFile\",\"method\":\"save\",\"error_message\":\"the observed call sequence is not one KeyStoreSpec accepts\"}],\"reported_violation\":\"InvalidSequenceOfMethodCalls\",\"reported_violation_section\":\"order\"},\"validated_claims\":[{\"claim_id\":\"C-001\",\"statement\":\"KeyStoreSpec governs java.security.KeyStore and defines the accepted protocol as Get, Load, followed by zero or more read or write branches consisting of optional GetEntry then GetKey, or SetEntry then Store.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SPEC-001\"]},{\"claim_id\":\"C-002\",\"statement\":\"X509KeyStoreFile.load(boolean) resolves its factory and two Load invocations to java.security.KeyStore and performs Get, Load, Load on the keyStore field in source order.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\",\"SEQ-002\"]},{\"claim_id\":\"C-003\",\"statement\":\"The source-level Get, Load, Load path in X509KeyStoreFile.load(boolean) does not conform to the KeyStoreSpec order expression.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\",\"SPEC-001\",\"SEQ-002\"]},{\"claim_id\":\"C-004\",\"statement\":\"The reviewed factory uses the BKS type string, which does not satisfy the KeyStoreSpec allowlist constraint.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\",\"SPEC-001\"]},{\"claim_id\":\"C-005\",\"statement\":\"At least one X509KeyStoreFile construction and load path uses a hard-coded password value: CTOR-002 passes the literal \\\"password\\\" to the constructor before invoking load(false).\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"CTOR-002\",\"SRC-001\"]},{\"claim_id\":\"C-006\",\"statement\":\"The supplied runtime measurement reports a sequence label at the second Load source location in two runs, but it does not establish provider support, normal return, the source value that reached the call, or security impact.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"RUN-001\",\"SUP-001\",\"SUP-002\"]}],\"adjudication\":{\"generation_status\":\"supported_for_review\",\"forward_compatibility_strategy\":\"Remove only the preliminary KeyStore.load(null, null) call from X509KeyStoreFile.load(boolean), retaining KeyStore.getInstance(\\\"BKS\\\"), the file-backed load, and the char[] password conversion. Do not replace BKS or alter the persisted keystore representation as part of this order-only correction.\",\"review_assumptions\":[\"The detector rendered a sequence message, and the reported order predicate is corroborated by source: the same resolved java.security.KeyStore field receives Get, Load, Load in load(boolean). [C-002, C-003]\",\"No source use of the field-held keystore occurs between the preliminary load(null, null) and the retained file-backed load in the established intra-method sequence. [C-002, C-003]\",\"The BKS factory argument separately violates the KeyStoreSpec allowlist constraint; this is not the cause of the reported order violation and is not changed by the proposed order correction. [C-004]\",\"A separate construction path supplies the literal \\\"password\\\" to this class and reaches the file-backed load password. This is an independent passwordIn constraint violation, outside this order-only correction. [C-005]\",\"Cross-method ordering involving getPrivateKey, storeKey, and save remains unresolved and is not relied upon to establish the reported intra-method Get, Load, Load violation.\",\"No validated evidence establishes whether removing the preliminary load preserves behavior for all supported Android/provider combinations or existing BKS material; this is a publication-review concern rather than a source-generation blocker. [C-006]\",\"No non-security shape applies to this Get, Load, Load sequence, and the supplied evidence does not establish the runtime security impact of the order violation.\"],\"cause_status\":\"confirmed\",\"decision\":\"FIX_SUPPORTED\",\"blocking_for_generation\":[],\"blocking_for_publication\":[{\"discharged_by_pipeline_validation\":false,\"kind\":\"Supported Android/provider behavior validation\",\"supporting_claim_ids\":[\"C-002\",\"C-003\",\"C-006\"],\"category\":\"runtime_behavior\",\"description\":\"The patch must preserve successful loading of existing BKS material when the preliminary load(null, null) call is absent. The pipeline does not run instrumentation or exercise deployed Android providers.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"Reviewer authorization of behavior change\",\"supporting_claim_ids\":[\"C-002\",\"C-003\"],\"category\":\"maintainer_decision\",\"description\":\"No applicable case_policy authorizes removal of the preliminary initialization call. A reviewer must decide that removing this call is acceptable while preserving the retained BKS type, file-backed load, password conversion, and persisted representation.\"}],\"compatibility_status\":\"regression_risk\",\"required_tests\":[\"Run the patched module's Gradle build, unit-test task, and androidTest-source compilation.\",\"Perform the deterministic source-level recheck that the field-held Get, Load, Load sequence no longer exists in the patched file.\",\"Add or run a regression test, where a BKS-capable test provider is available, that loads an existing BKS keystore through X509KeyStoreFile without a preliminary empty initialization.\",\"Before publication, validate loading an existing BKS keystore on supported Android/provider environments; this is not discharged by the automated pipeline.\"],\"scope_status\":\"incomplete\",\"confirmed_cause\":\"The reported order violation is caused by X509KeyStoreFile.load(boolean) assigning the result of KeyStore.getInstance(\\\"BKS\\\") to the keyStore field and then invoking keyStore.load(null, null) followed by keyStore.load(is, password.toCharArray()) on that same field. KeyStoreSpec permits Get followed by one Load before its read/write repetitions, not a second Load.\",\"cause_rule_section\":\"order\",\"decision_claim_ids\":[\"C-001\",\"C-002\",\"C-003\"],\"detector_violation\":\"confirmed\",\"publication_status\":\"blocked\",\"required_edit_categories\":[\"source_protocol_order_correction\",\"regression_coverage\",\"reviewed_provider_compatibility_validation\"],\"runtime_security_impact\":\"unknown\",\"authorized_behavior_change\":{\"authorized\":false,\"description\":\"No applicable case_policy authorizes the behavior-affecting removal of the preliminary load call. The correction can be generated for review, but publication requires reviewer approval that the retained BKS loading behavior and persisted representation are preserved.\",\"policy_reference\":\"No applicable case_policy supplied.\"}},\"exact_source_manifest\":[{\"evidence_id\":\"SRC-001\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java\",\"kind\":\"target_source\",\"sha256\":\"b9066fbad47e13c717a67a36aa2cb9a41730cf316702eb36eeb11515a6f2800c\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-002\",\"source_file_path\":\"app/src/main/java/com/google/android/material/bottomsheet/CustomBottomSheetDialog.java\",\"kind\":\"related_source\",\"sha256\":\"e498ba073128e6f8657b363b02cde4fa260fbde6e5f55e667a53d1ca1b1b8ca7\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-003\",\"source_file_path\":\"app/src/main/java/com/google/android/material/bottomsheet/CustomBottomSheetDialogFragment.java\",\"kind\":\"related_source\",\"sha256\":\"b6b03ed04a4ec8b762f86f056f257e7336c896e81b8d47dd7918d5574ebb5a45\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-004\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/Constants.java\",\"kind\":\"related_source\",\"sha256\":\"656d52167de610ed8dc5e885083ecdfa9b858827bf38e3ca567d0893f46261ff\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-005\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/activity/MainActivity.java\",\"kind\":\"related_source\",\"sha256\":\"74e62811e929b923e7dffcd3f8918d64e1ba7c20e831967e6986700427da6326\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-006\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/activity/SplashActivity.java\",\"kind\":\"related_source\",\"sha256\":\"2e7e5167e33f2e2d651f523e1e5abef7bec8135f6917024fb8b6772583d133a9\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-007\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/adapter/ChooseProductAdapter.java\",\"kind\":\"related_source\",\"sha256\":\"0825c4e1a8a6fdb9dc937221232f91e123c30a2079f994c8e8a07df12d5ca006\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-008\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/adapter/LanguageAdapter.java\",\"kind\":\"related_source\",\"sha256\":\"be7efa9e1980dd10e51d20deb5d1f31b9d80a6e9095d75e8704c00c93910cd66\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-009\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/adapter/MasterPlaceholderAdapter.java\",\"kind\":\"related_source\",\"sha256\":\"50c6bb9741793a3f5b9b3168f5fb239e9d18fec615e32c0c20c2eedc2fd5ec55\",\"exact_source_available\":true},{\"evidence_id\":\"CTOR-001\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/InteractiveKeyManager.java\",\"kind\":\"class_construction_site\",\"sha256\":\"9412e0c7f3eac67f7c2807a8f7db66062177e1aaff898748308aed7791293079\",\"exact_source_available\":true},{\"evidence_id\":\"CTOR-002\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/InteractiveKeyManager.java\",\"kind\":\"class_construction_site\",\"sha256\":\"a84a000d668541a0cd805eca2b3ef8c8e9ad665455e2e95f30d5d354257785bb\",\"exact_source_available\":true},{\"evidence_id\":\"CALL-001\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java\",\"kind\":\"resolved_caller\",\"sha256\":\"1071f38b0af5b662bb66a99c5a52738a2c4e3bb6e87447e83dfa25aec2f8ee08\",\"exact_source_available\":false},{\"evidence_id\":\"CALL-002\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java\",\"kind\":\"resolved_caller\",\"sha256\":\"500c3d52025b033cba7b896b24b47eecbea2bd09636fac05ec5170531f9f5d36\",\"exact_source_available\":false},{\"evidence_id\":\"CALL-003\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java\",\"kind\":\"resolved_caller\",\"sha256\":\"635ba58b03ab24222c05d4bf4c5df0df871ebd10ef4501021c5620262fbd00bd\",\"exact_source_available\":false},{\"evidence_id\":\"CALL-004\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java\",\"kind\":\"resolved_caller\",\"sha256\":\"8e6064b80e727934c1d89dcbef02dbb9f1800565a36b96147f70a898df5ef2c8\",\"exact_source_available\":false},{\"evidence_id\":\"CALL-005\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java\",\"kind\":\"resolved_caller\",\"sha256\":\"a49a59e7de79d434bb2364d0050cbd377372d52a3ea1a40eea82f1910c9e618c\",\"exact_source_available\":false},{\"evidence_id\":\"CALL-006\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java\",\"kind\":\"resolved_caller\",\"sha256\":\"a8cc50d99ae5be5b59d2bd70de0bdba9e01b6ace5985cb654f5943ff324f2c45\",\"exact_source_available\":false},{\"evidence_id\":\"CALLEE-001\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/view/InputChip.java\",\"kind\":\"callee_definition\",\"sha256\":\"194a159401daecd3bf90fea2079ddbf18d026cb69536fb2c3f1253eae096bdbb\",\"exact_source_available\":true},{\"evidence_id\":\"CALLEE-002\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/web/RequestQueueSingleton.java\",\"kind\":\"callee_definition\",\"sha256\":\"c4219207e020519f0db31675bec63e935832dd4944d6969c50bcb0333c79a904\",\"exact_source_available\":true},{\"evidence_id\":\"EDGE-001\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/fragment/MasterLocationFragment.java\",\"kind\":\"ambiguous_relation\",\"sha256\":\"f0f7ab256df3ba865fa2627e9c2a5e30495ac29f3711c2845cd900ec4874694b\",\"exact_source_available\":false},{\"evidence_id\":\"EDGE-002\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/fragment/MasterProductGroupFragment.java\",\"kind\":\"ambiguous_relation\",\"sha256\":\"47d59dbc401a9581b45c02247c3cfc80793178c57ee12b2691ad58126e17a8c4\",\"exact_source_available\":false},{\"evidence_id\":\"EDGE-003\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/fragment/MasterQuantityUnitFragment.java\",\"kind\":\"ambiguous_relation\",\"sha256\":\"c0a3d753b82d24cc3996e22a54f6f0875603960e6fa1cd9cb4d664508d85fe52\",\"exact_source_available\":false},{\"evidence_id\":\"EDGE-004\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/fragment/MasterStoreFragment.java\",\"kind\":\"ambiguous_relation\",\"sha256\":\"11264c12631fe8f1039c4a4830b160f1faca5f1b09913d6959f7286f61a6b9a0\",\"exact_source_available\":false},{\"evidence_id\":\"EDGE-005\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/fragment/MasterTaskCategoryFragment.java\",\"kind\":\"ambiguous_relation\",\"sha256\":\"9c46dd0337b8d1a335f7e5e34d530759c97830a6f94ed1b647deb70cc8ae7d7e\",\"exact_source_available\":false},{\"evidence_id\":\"EDGE-006\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/InteractiveKeyManager.java\",\"kind\":\"ambiguous_relation\",\"sha256\":\"3639f493eadcba9f85880b7eb6c9ec4f57051413d96160c2d504411297eb8ddf\",\"exact_source_available\":false},{\"evidence_id\":\"EDGE-007\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/InteractiveKeyManager.java\",\"kind\":\"ambiguous_relation\",\"sha256\":\"dc717eefef43f6aab579b616c944daf9f4620fbd010aa96cf106f547248b65de\",\"exact_source_available\":false},{\"evidence_id\":\"EDGE-008\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/ssl/mtm/MemorizingTrustManager.java\",\"kind\":\"ambiguous_relation\",\"sha256\":\"2632ea50f45684c25f7ec85168c05d5f66246b4ce0576417c9fe3ed68a4edf76\",\"exact_source_available\":false},{\"evidence_id\":\"EDGE-009\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/ssl/mtm/MemorizingTrustManager.java\",\"kind\":\"ambiguous_relation\",\"sha256\":\"6ac495a7f758ea7174fe359117a2aaf6d6b4c9b63fb59bcfe150cb3ffdab18ce\",\"exact_source_available\":false},{\"evidence_id\":\"EDGE-010\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/util/PictureUtil.java\",\"kind\":\"ambiguous_relation\",\"sha256\":\"4c082cfaee13e897065288967f6b6ef8082cb47d5c6625fd838adcb7114177f1\",\"exact_source_available\":false},{\"evidence_id\":\"EDGE-011\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/util/PictureUtil.java\",\"kind\":\"ambiguous_relation\",\"sha256\":\"9bf70be0cf26bf4439e0475b47b0e6b3c0b35ec703f7eec3d377655c65a686a2\",\"exact_source_available\":false},{\"evidence_id\":\"SUP-001\",\"source_file_path\":\"runtime:rvsec\",\"kind\":\"runtime_observation\",\"sha256\":\"7e3dd5669ff89799ee465bdbfa070b1b390d3bfeb59c54968af57301f00600fb\",\"exact_source_available\":false},{\"evidence_id\":\"SUP-002\",\"source_file_path\":\"runtime:rvsec\",\"kind\":\"runtime_observation\",\"sha256\":\"42325d4d44f404c1617217f785071ecf9a73120cd697ef8275cbf6127bf31a66\",\"exact_source_available\":false},{\"evidence_id\":\"SUP-003\",\"source_file_path\":\"app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java\",\"kind\":\"resolved_caller_contract\",\"sha256\":\"9ed16a8ec1d45cdff1884b210350cec23a270b49efcb894ded162aa08677a797\",\"exact_source_available\":false}],\"established_test_source_roots\":[],\"repository_has_test_source_set\":false,\"test_classpath\":{},\"case_policy\":{},\"stored_value_contract\":{\"version\":1,\"status\":\"partial\",\"entries\":[],\"required_paths\":[],\"limitations\":[\"no preference entry resolved from the observed persistence sinks\"],\"unresolved_sinks\":[],\"unresolved_readers\":[],\"source_hashes\":{},\"bound\":\"Lexical preference accessors with unique declarations; unresolved identities and index limits are explicit.\"},\"previous_attempts_of_this_finding\":[{\"run\":\"run\",\"ended_at\":\"validated\",\"failure_signatures\":[],\"details\":[]},{\"run\":\"run_v2\",\"ended_at\":\"validated\",\"failure_signatures\":[],\"details\":[]},{\"run\":\"run_research_medium\",\"ended_at\":\"generation\",\"failure_signatures\":[\"generation:semantic:unintended_behavior_change\"],\"details\":[{\"signature\":\"generation:semantic:unintended_behavior_change\",\"detail\":\"\"},{\"signature\":\"generation:semantic:unintended_behavior_change\",\"detail\":\"\"},{\"signature\":\"generation:semantic:unintended_behavior_change\",\"detail\":\"\"}]}],\"maintainer_responses_to_this_rule_elsewhere\":[{\"repository\":\"nextcloud/news-android\",\"outcome\":\"merged\",\"proposal\":\"Fix loadAppKeyStore\",\"maintainer_said\":\"\"}]}\n</planning_data>",
+  "context": {
+    "finding_id": "xyz.zedler.patrick.grocy.ssl.ikm.X509KeyStoreFile:::load:::KeyStoreSpec:::InvalidSequenceOfMethodCalls:::the observed call sequence is not one KeyStoreSpec accepts",
+    "stage": "patch_planning",
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "context_builder_version": "2.14",
+    "semantic_resolver_version": "tree-sitter-semantic-v2",
+    "section_telemetry": {
+      "finding": {
+        "characters": 793,
+        "approx_tokens": 198,
+        "sha256": "ec22e5dc04ac6ce98b504b80c84553f0b4e70953b77ce55c50e631bb3ffac773"
+      },
+      "validated_claims": {
+        "characters": 1654,
+        "approx_tokens": 414,
+        "sha256": "7647374628e5fbe1a89ff7ea143df647adf77cc8467b596dc4e0c80f5d2b4c5f"
+      },
+      "adjudication": {
+        "characters": 4500,
+        "approx_tokens": 1125,
+        "sha256": "764ba60d17ccc66c3862459894f1e36119a83d9c20281231a917347551e1bdaf"
+      },
+      "exact_source_manifest": {
+        "characters": 8350,
+        "approx_tokens": 2088,
+        "sha256": "679f3068c40926f5695ef6ad25beb07fd318f101d8ef1e70209ef323ee6ed6db"
+      },
+      "established_test_source_roots": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "repository_has_test_source_set": {
+        "characters": 5,
+        "approx_tokens": 1,
+        "sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
+      },
+      "test_classpath": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "case_policy": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "stored_value_contract": {
+        "characters": 331,
+        "approx_tokens": 83,
+        "sha256": "22b9c41e9e5695dd0df4ee2078543a4de11d6812061498dbe9f314a5004269b8"
+      },
+      "previous_attempts_of_this_finding": {
+        "characters": 515,
+        "approx_tokens": 129,
+        "sha256": "1e469dbb9b6360a2f8eb471f31a2fcc71e8c47accc5455fb828c1a049d1f4ad6"
+      },
+      "maintainer_responses_to_this_rule_elsewhere": {
+        "characters": 114,
+        "approx_tokens": 28,
+        "sha256": "8a707e36008f590eabfd7344ced55a50f491802b272c761f0f46e6024f7d7ed1"
+      }
+    }
+  },
+  "input_sha256": "95544f894cd69fa93dfb3d211089b0eb5f9f0f804095d434fef8cc1cc9904eb5"
+}

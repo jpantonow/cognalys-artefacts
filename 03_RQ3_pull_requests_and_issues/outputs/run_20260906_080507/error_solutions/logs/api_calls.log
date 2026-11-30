@@ -1,0 +1,529 @@
+2026-09-06 08:10:51,140 - INFO - Evidence analysis for hashCode:
+{
+  "architecture_version": "v2",
+  "versions": {
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "spec_version": "2",
+    "context_builder_version": "2.1",
+    "semantic_resolver_version": "tree-sitter-semantic-v2"
+  },
+  "input_hashes": {
+    "finding_sha256": "fcf8b09abe899167f8021f41f280be449d816b50df0b8ad41930050f3f4d38a2",
+    "diagnostic_evidence_sha256": "6e586c250a0cec6ff74187763744d09de2fe0fbf09b0dcedd931e476148f5a78",
+    "policy_sha256": "e0101f0c3986b51dbd3b20043394b01b610e2fc3b049eeb3205e4a498a902137",
+    "evidence_sha256": "e987b22d4e158a6b0b43d29a4b2d78076bbf10c4f695b6bb35a2ce6f8a6961bd",
+    "packet_sha256": "d42066195824cddfe972d0ed666f6df0ed0633347e03295418588b2daa3bcb12",
+    "external_research_sha256": "f130c767ebbaae089da36df2b8c7d078378b3aca624ff64852f2db337bef0f5b"
+  },
+  "diagnostic_evidence": {
+    "evidence_id": "DET-001",
+    "kind": "detector_diagnostic",
+    "trust_level": "reported_detector_output",
+    "informational_only": true,
+    "decision_authority": "none",
+    "sha256": "56f3747525f08dadfa43fad0db1eee687237ef79e171598689e3af2769a72ca7",
+    "data": {
+      "finding_id": "net.gaast.giggity.Schedule$Item:::hashCode:::MessageDigestSpec:::UnsafeAlgorithm:::expecting one of {SHA-256, SHA-384, SHA-512} but found MD5.",
+      "tool": "ape",
+      "specification": "MessageDigestSpec",
+      "message": "expecting one of {SHA-256, SHA-384, SHA-512} but found MD5.",
+      "reported_class": "net.gaast.giggity.Schedule$Item",
+      "reported_method": "hashCode",
+      "source_file_path": "app/src/main/java/net/gaast/giggity/Schedule.java"
+    }
+  },
+  "cause_status": "confirmed",
+  "detector_violation": "confirmed",
+  "runtime_security_impact": "not_established",
+  "generation_status": "supported_for_review",
+  "publication_status": "blocked",
+  "evidence_status": {
+    "cause_status": "confirmed",
+    "detector_violation": "confirmed",
+    "runtime_security_impact": "not_established",
+    "scope_status": "incomplete",
+    "generation_status": "supported_for_review",
+    "publication_status": "blocked"
+  },
+  "external_sources": [
+    {
+      "title": "primary",
+      "url": "https://raw.githubusercontent.com/Wilm0r/giggity/master/app/src/main/java/net/gaast/giggity/Schedule.java",
+      "supported_claim": "The current upstream source explicitly imports java.security.MessageDigest. Schedule.Item.hashCode() calls MessageDigest.getInstance(\"MD5\"), updates it with getUrl().getBytes(), and returns an int assembled from the first four bytes of the resulting digest. getUrl() constructs a value from the schedule URL, '#', and guid (or id if guid is null). The source also invokes hashCode() from Item.compareTo(Item) when compared items have equal start times and titles."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/reference/java/security/MessageDigest",
+      "supported_claim": "Android documents java.security.MessageDigest and lists MD5 as available from Android API level 1."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Object.html",
+      "supported_claim": "The Object.hashCode contract requires equal objects to have equal hash codes, permits unequal objects to share a hash code, and does not require stability across separate application executions."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/io/Serializable.html",
+      "supported_claim": "Implementing Serializable enables Java serialization; serialization compatibility depends on serialization form and serial-version rules."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/reference/android/app/NotificationManager.html",
+      "supported_claim": "Android notification posting uses notification identity such that posting another notification with the same ID replaces the prior notification."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/reference/android/app/PendingIntent",
+      "supported_claim": "PendingIntent factory APIs accept an int requestCode, and matching pending intents may resolve to the same operation, including across a killed process."
+    }
+  ],
+  "observed_events": [
+    "Get: MessageDigest.getInstance(\"MD5\") is invoked in Schedule.Item.hashCode(). [SRC-001]",
+    "Update: the MessageDigest receiver is passed getUrl().getBytes() through update(byte[]). [SRC-001]",
+    "DigestAfterUpdate: digest() is invoked on the same local digest receiver after update(byte[]). [SRC-001]",
+    "Fallback: NoSuchAlgorithmException is caught and causes super.hashCode() to be returned. [SRC-001]"
+  ],
+  "predicate_assessment": [
+    {
+      "event": "Factory receiver resolves to java.security.MessageDigest.",
+      "status": "confirmed",
+      "evidence": "MessageDigest.getInstance(\"MD5\"). Evidence IDs: SRC-001. Schedule.java explicitly imports java.security.MessageDigest, and the target method calls MessageDigest.getInstance(\"MD5\")."
+    },
+    {
+      "event": "algorithm in {\"SHA-256\", \"SHA-384\", \"SHA-512\"}.",
+      "status": "violated",
+      "evidence": "MessageDigest.getInstance(\"MD5\"). Evidence IDs: SRC-001, SPEC-001. The source supplies the literal \"MD5\", while the verified specification defines the listed three allowed algorithm values."
+    },
+    {
+      "event": "Modeled event order is Get followed by update+ and digest().",
+      "status": "confirmed",
+      "evidence": "MessageDigest.getInstance(\"MD5\"). Evidence IDs: SRC-001, SPEC-001. The source orders getInstance(\"MD5\"), update(byte[]), and digest() on the local md5 receiver; this matches the specification's update-then-digest branch."
+    },
+    {
+      "event": "Offset/length range and positivity predicates for update(byte[], offset, len).",
+      "status": "confirmed",
+      "evidence": "MessageDigest.getInstance(\"MD5\"). Evidence IDs: SRC-001. The target invokes the one-argument update(byte[]) overload, so the specification's offset/length predicates are not used by this call."
+    },
+    {
+      "event": "Output-buffer range and positivity predicates for digest(byte[], offset, len).",
+      "status": "confirmed",
+      "evidence": "MessageDigest.getInstance(\"MD5\"). Evidence IDs: SRC-001. The target invokes no-argument digest(), so the output-buffer offset/length predicates are not used by this call."
+    },
+    {
+      "event": "The target method is reachable in a deployed runtime with the reported algorithm value.",
+      "status": "unknown",
+      "evidence": "MessageDigest.getInstance(\"MD5\"). Evidence IDs: SRC-001, WEB-002. The source provides executable call paths and Android documents MD5 availability, but no runtime trace or deployment reproduction was supplied."
+    },
+    {
+      "event": "The derived int is used for authentication, integrity verification, password storage, signature verification, or key derivation.",
+      "status": "unknown",
+      "evidence": "MessageDigest.getInstance(\"MD5\"). Evidence IDs: SRC-001, SPEC-001. No such use appears in the examined target implementation, but the supplied consumer inventory is incomplete and the specification does not classify digest purpose."
+    },
+    {
+      "event": "hashCode() is consistent with the application's equality semantics.",
+      "status": "unknown",
+      "evidence": "MessageDigest.getInstance(\"MD5\"). Evidence IDs: SRC-001, WEB-003. The examined class overrides hashCode() but does not declare an equals(Object) override in the supplied source. The general Object contract does not establish application-specific behavior or all state-change conditions."
+    }
+  ],
+  "confirmed_facts": [
+    "net.gaast.giggity.Schedule.Item.hashCode() explicitly constructs a java.security.MessageDigest using the literal algorithm name \"MD5\".",
+    "hashCode() feeds getUrl().getBytes() to the digest via update(byte[]), completes the digest with digest(), takes bytes 0 through 3 of the resulting byte array with ByteBuffer.wrap(raw, 0, 4).getInt(), and returns that int.",
+    "Schedule.Item.getUrl() constructs its string from the enclosing Schedule URL, a \"#\" separator, and getGuid(); getGuid() returns guid when non-null and otherwise returns id.",
+    "The target method has a receiver-specific source sequence of MessageDigest.getInstance(\"MD5\"), update(byte[]), then digest().",
+    "The target method catches NoSuchAlgorithmException and returns super.hashCode() on that exception path.",
+    "Schedule.Item.compareTo(Item) invokes hashCode() on both compared items only after their start times and titles compare equal.",
+    "The verified MessageDigest specification applies to java.security.MessageDigest and permits only SHA-256, SHA-384, or SHA-512 for its factory-algorithm predicate.",
+    "The MD5 algorithm literal violates the verified specification's factory-algorithm allow-list.",
+    "The returned value is a 32-bit value derived from four bytes of digest output, not the complete MD5 digest.",
+    "Schedule.Item implements Serializable, but the supplied evidence does not establish that Item instances or this computed hash value are serialized or persisted."
+  ],
+  "unsupported_hypotheses": [
+    "A lexical caller snippet assigns item.hashCode() << 1 to an int and passes that int both as an Intent extra and as the requestCode to PendingIntent.getBroadcast; the supplied caller evidence does not resolve item to Schedule.Item or resolve the invocation target."
+  ],
+  "missing_evidence": [
+    "Whether the supplied repository revision is the exact revision analyzed by the detector and which exact CrySL rule revision and scanner version produced the report.",
+    "Whether hashCode() executes in production, the concrete URL/guid-or-id values and byte encoding used at runtime, and the returned values for relevant items.",
+    "Whether the lexical Reminder.java calls resolve to Schedule.Item.hashCode() and whether their values reach notification, alarm, PendingIntent, cancellation, or update operations in active paths.",
+    "Whether any current or previous release persists, serializes, transmits, exports, or otherwise relies on the MD5-derived int as a stable identifier.",
+    "Whether Schedule.Item has equality behavior or relevant mutable state elsewhere that affects the required hashCode/equals relationship.",
+    "Whether schedule URL, guid, or id inputs are attacker-controlled and whether an identifier collision has an attacker-relevant consequence."
+  ],
+  "confirmed_cause": "Schedule.Item.hashCode() invokes java.security.MessageDigest.getInstance(\"MD5\"), and MD5 is outside the verified MessageDigestSpec allow-list.",
+  "forward_compatibility_assessment": {
+    "status": "regression_risk",
+    "dimensions_checked": [
+      "Replace the MessageDigest-based implementation inside the hashCode() override with the policy-authorized idiomatic non-cryptographic hash computation.",
+      "Remove MessageDigest-specific exception handling and digest-byte folding from hashCode().",
+      "Preserve the int return type, method signature, and participation of the Schedule URL plus guid-or-id data represented by getUrl().",
+      "Add or update tests for equal hashed fields and hashCode/equals consistency.",
+      "Review resolved consumers and persistence or external-value paths before publication."
+    ],
+    "evidence": "Claim IDs: C-001, C-002, C-003, C-005, C-007, C-008, C-009, C-011",
+    "strategy": "Apply the authorized hashCode-override migration: eliminate MessageDigest rather than substituting another governed digest, and use an idiomatic non-cryptographic int hash over the same live data currently represented by getUrl() (Schedule URL and guid-or-id). Preserve the override signature and int result while treating any changed exact integer values as a compatibility item requiring the specified consumer and persistence review."
+  },
+  "migration_assessment": {
+    "usage_kind": "runtime_discriminator",
+    "evidence": [
+      "net.gaast.giggity.Schedule.Item.hashCode() explicitly constructs a java.security.MessageDigest using the literal algorithm name \"MD5\".",
+      "hashCode() feeds getUrl().getBytes() to the digest via update(byte[]), completes the digest with digest(), takes bytes 0 through 3 of the resulting byte array with ByteBuffer.wrap(raw, 0, 4).getInt(), and returns that int.",
+      "Schedule.Item.getUrl() constructs its string from the enclosing Schedule URL, a \"#\" separator, and getGuid(); getGuid() returns guid when non-null and otherwise returns id.",
+      "The target method catches NoSuchAlgorithmException and returns super.hashCode() on that exception path.",
+      "The verified MessageDigest specification applies to java.security.MessageDigest and permits only SHA-256, SHA-384, or SHA-512 for its factory-algorithm predicate.",
+      "The MD5 algorithm literal violates the verified specification's factory-algorithm allow-list.",
+      "The returned value is a 32-bit value derived from four bytes of digest output, not the complete MD5 digest.",
+      "Schedule.Item implements Serializable, but the supplied evidence does not establish that Item instances or this computed hash value are serialized or persisted."
+    ],
+    "legacy_compatibility_required": true,
+    "safe_strategy": "Apply the authorized hashCode-override migration: eliminate MessageDigest rather than substituting another governed digest, and use an idiomatic non-cryptographic int hash over the same live data currently represented by getUrl() (Schedule URL and guid-or-id). Preserve the override signature and int result while treating any changed exact integer values as a compatibility item requiring the specified consumer and persistence review.",
+    "policy_authorized": true
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "not_established",
+    "contract_kind": "unknown",
+    "expected_digest_source": "Evidence IDs: SRC-001",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [
+      "Schedule.Item.hashCode()",
+      "ScheduleHashCodeTest"
+    ],
+    "required_edits": [
+      {
+        "source_file_path": "app/src/main/java/net/gaast/giggity/Schedule.java",
+        "symbol": "Schedule.Item.hashCode()",
+        "reason": "Replace the MD5 MessageDigest/update/digest/ByteBuffer implementation with the idiomatic non-cryptographic String.hashCode() result for getUrl(). Remove the MessageDigest-specific NoSuchAlgorithmException fallback and digest-byte folding. Preserve the override signature and int return type, and continue deriving the value exclusively from getUrl(), which represents the enclosing Schedule URL plus the guid-or-id discriminator.",
+        "create_new_file": false,
+        "edit_category": "hashcode_override_migration",
+        "supporting_claim_ids": [
+          "C-001",
+          "C-002",
+          "C-003",
+          "C-005",
+          "C-007",
+          "C-008",
+          "C-009"
+        ]
+      },
+      {
+        "source_file_path": "app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java",
+        "symbol": "ScheduleHashCodeTest",
+        "reason": "Add focused unit coverage using Schedule.Item instances constructed with the existing testable Schedule/Item setup: verify items with the same Schedule URL and same guid-or-id discriminator produce identical hashCode values, and verify equality implies identical hashCode values for those same participating fields. The test must not assert preservation of the former MD5-derived integer.",
+        "create_new_file": true,
+        "edit_category": "unit_test_addition",
+        "supporting_claim_ids": [
+          "C-002",
+          "C-003",
+          "C-009"
+        ]
+      }
+    ],
+    "required_tests": [
+      "Edit app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java to assert that two Schedule.Item instances with equal Schedule URL and equal guid-or-id hashed data return equal hashCode values.",
+      "Edit app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java to assert that Schedule.Item instances which are equal for the applicable equality fields have identical hashCode values.",
+      "Run the relevant JVM unit-test target containing app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java."
+    ],
+    "compatibility_policy_required": false,
+    "scope_evidence": [
+      "Claim IDs: C-001, C-002, C-003, C-005, C-007, C-008, C-009, C-011"
+    ]
+  },
+  "scope_assessment": {
+    "status": "incomplete",
+    "local_code_scope": "incomplete",
+    "external_contract_scope": "unresolved",
+    "multi_file_change_required": true,
+    "reviewed_files": [
+      {
+        "source_file_path": "app/src/main/java/net/gaast/giggity/Schedule.java",
+        "action": "edit",
+        "symbols": [
+          "Schedule.Item.hashCode()"
+        ],
+        "evidence": "Planned from v2 claims: C-001, C-002, C-003, C-005, C-007, C-008, C-009"
+      },
+      {
+        "source_file_path": "app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java",
+        "action": "required_test",
+        "symbols": [
+          "ScheduleHashCodeTest"
+        ],
+        "evidence": "Planned from v2 claims: C-002, C-003, C-009"
+      }
+    ],
+    "unresolved_relations": [
+      {
+        "kind": "other",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The examined evidence does not establish whether the returned int is persisted, serialized, transmitted, or subject to an external or cross-release exact-value contract. The policy authorizes a review-only multi-file migration for this unresolved-contract situation rather than treating the bounded scope as proof of a universal absence."
+      },
+      {
+        "kind": "other",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The replacement must be validated to remain consistent with the applicable equality behavior and to retain the same participating data fields; the required equality-oriented tests are not established by the supplied evidence."
+      }
+    ],
+    "unreviewed_coverage_files": [
+      "app/src/main/java/net/gaast/giggity/Db.java",
+      "app/src/main/java/net/gaast/giggity/EventDialog.java",
+      "app/src/main/java/net/gaast/giggity/Giggity.java",
+      "app/src/main/java/net/gaast/giggity/MyItemsView.java",
+      "app/src/main/java/net/gaast/giggity/Reminder.java",
+      "app/src/main/java/net/gaast/giggity/ScheduleItemView.java",
+      "app/src/main/java/net/gaast/giggity/TimeTable.java"
+    ]
+  },
+  "issue_candidate": {
+    "eligible": false,
+    "title": "",
+    "finding_summary": "",
+    "why_no_pr": "",
+    "maintainer_question": "",
+    "proposed_next_step": ""
+  },
+  "v2": {
+    "evidence_packet_sha256": "d42066195824cddfe972d0ed666f6df0ed0633347e03295418588b2daa3bcb12",
+    "claims": [
+      {
+        "claim_id": "C-001",
+        "statement": "net.gaast.giggity.Schedule.Item.hashCode() explicitly constructs a java.security.MessageDigest using the literal algorithm name \"MD5\".",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C-002",
+        "statement": "hashCode() feeds getUrl().getBytes() to the digest via update(byte[]), completes the digest with digest(), takes bytes 0 through 3 of the resulting byte array with ByteBuffer.wrap(raw, 0, 4).getInt(), and returns that int.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C-003",
+        "statement": "Schedule.Item.getUrl() constructs its string from the enclosing Schedule URL, a \"#\" separator, and getGuid(); getGuid() returns guid when non-null and otherwise returns id.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C-004",
+        "statement": "The target method has a receiver-specific source sequence of MessageDigest.getInstance(\"MD5\"), update(byte[]), then digest().",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C-005",
+        "statement": "The target method catches NoSuchAlgorithmException and returns super.hashCode() on that exception path.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C-006",
+        "statement": "Schedule.Item.compareTo(Item) invokes hashCode() on both compared items only after their start times and titles compare equal.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C-007",
+        "statement": "The verified MessageDigest specification applies to java.security.MessageDigest and permits only SHA-256, SHA-384, or SHA-512 for its factory-algorithm predicate.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SPEC-001"
+        ]
+      },
+      {
+        "claim_id": "C-008",
+        "statement": "The MD5 algorithm literal violates the verified specification's factory-algorithm allow-list.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "SPEC-001"
+        ]
+      },
+      {
+        "claim_id": "C-009",
+        "statement": "The returned value is a 32-bit value derived from four bytes of digest output, not the complete MD5 digest.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C-010",
+        "statement": "A lexical caller snippet assigns item.hashCode() << 1 to an int and passes that int both as an Intent extra and as the requestCode to PendingIntent.getBroadcast; the supplied caller evidence does not resolve item to Schedule.Item or resolve the invocation target.",
+        "epistemic_status": "hypothesis",
+        "evidence_ids": [
+          "CALL-002"
+        ]
+      },
+      {
+        "claim_id": "C-011",
+        "statement": "Schedule.Item implements Serializable, but the supplied evidence does not establish that Item instances or this computed hash value are serialized or persisted.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "WEB-004"
+        ]
+      }
+    ],
+    "adjudication": {
+      "cause_status": "confirmed",
+      "confirmed_cause": "Schedule.Item.hashCode() invokes java.security.MessageDigest.getInstance(\"MD5\"), and MD5 is outside the verified MessageDigestSpec allow-list.",
+      "detector_violation": "confirmed",
+      "runtime_security_impact": "not_established",
+      "compatibility_status": "regression_risk",
+      "scope_status": "incomplete",
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "decision_claim_ids": [
+        "C-001",
+        "C-002",
+        "C-003",
+        "C-005",
+        "C-007",
+        "C-008",
+        "C-009",
+        "C-011"
+      ],
+      "blocking_for_generation": [],
+      "blocking_for_publication": [
+        {
+          "kind": "unresolved_value_consumer_and_persistence_contract",
+          "description": "The examined evidence does not establish whether the returned int is persisted, serialized, transmitted, or subject to an external or cross-release exact-value contract. The policy authorizes a review-only multi-file migration for this unresolved-contract situation rather than treating the bounded scope as proof of a universal absence.",
+          "supporting_claim_ids": [
+            "C-005",
+            "C-011"
+          ]
+        },
+        {
+          "kind": "hashcode_equality_validation_required",
+          "description": "The replacement must be validated to remain consistent with the applicable equality behavior and to retain the same participating data fields; the required equality-oriented tests are not established by the supplied evidence.",
+          "supporting_claim_ids": [
+            "C-002",
+            "C-003"
+          ]
+        }
+      ],
+      "generation_status": "supported_for_review",
+      "publication_status": "blocked",
+      "required_edit_categories": [
+        "Replace the MessageDigest-based implementation inside the hashCode() override with the policy-authorized idiomatic non-cryptographic hash computation.",
+        "Remove MessageDigest-specific exception handling and digest-byte folding from hashCode().",
+        "Preserve the int return type, method signature, and participation of the Schedule URL plus guid-or-id data represented by getUrl().",
+        "Add or update tests for equal hashed fields and hashCode/equals consistency.",
+        "Review resolved consumers and persistence or external-value paths before publication."
+      ],
+      "required_tests": [
+        "Two items with equal hashed fields produce equal hashCode values.",
+        "hashCode stays consistent with equals for the same fields."
+      ],
+      "forward_compatibility_strategy": "Apply the authorized hashCode-override migration: eliminate MessageDigest rather than substituting another governed digest, and use an idiomatic non-cryptographic int hash over the same live data currently represented by getUrl() (Schedule URL and guid-or-id). Preserve the override signature and int result while treating any changed exact integer values as a compatibility item requiring the specified consumer and persistence review.",
+      "authorized_behavior_change": {
+        "authorized": true,
+        "description": "The policy conditionally authorizes replacing this locally computed hashCode digest with a non-cryptographic hash for review. The implementation derives its value from in-repository live data and has no identified external expected-digest comparison in the examined target; unresolved consumer, persistence, and cross-release inventory requires the policy's review fallback before publication.",
+        "policy_reference": "case_policy: hashcode_override strategy and review_fallback"
+      },
+      "review_assumptions": [
+        "The confirmed source flow derives the returned int locally from getUrl(), which is constructed from the enclosing Schedule URL and the item's guid or id.",
+        "The existing NoSuchAlgorithmException path returns super.hashCode(), so the method already permits a non-digest-derived identity-hash result on that path; this supports review of an exact-value change but does not establish all consumer compatibility.",
+        "No runtime security use is established by the supplied evidence; the confirmed governed-algorithm violation remains actionable independently of that missing impact evidence.",
+        "The bounded scope is incomplete for resolved callers and external contracts. This is a publication-review constraint, not a requirement to prove that no unexamined consumer exists."
+      ]
+    },
+    "patch_plan": {
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "required_edits": [
+        {
+          "source_file_path": "app/src/main/java/net/gaast/giggity/Schedule.java",
+          "symbol": "Schedule.Item.hashCode()",
+          "reason": "Replace the MD5 MessageDigest/update/digest/ByteBuffer implementation with the idiomatic non-cryptographic String.hashCode() result for getUrl(). Remove the MessageDigest-specific NoSuchAlgorithmException fallback and digest-byte folding. Preserve the override signature and int return type, and continue deriving the value exclusively from getUrl(), which represents the enclosing Schedule URL plus the guid-or-id discriminator.",
+          "create_new_file": false,
+          "edit_category": "hashcode_override_migration",
+          "supporting_claim_ids": [
+            "C-001",
+            "C-002",
+            "C-003",
+            "C-005",
+            "C-007",
+            "C-008",
+            "C-009"
+          ]
+        },
+        {
+          "source_file_path": "app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java",
+          "symbol": "ScheduleHashCodeTest",
+          "reason": "Add focused unit coverage using Schedule.Item instances constructed with the existing testable Schedule/Item setup: verify items with the same Schedule URL and same guid-or-id discriminator produce identical hashCode values, and verify equality implies identical hashCode values for those same participating fields. The test must not assert preservation of the former MD5-derived integer.",
+          "create_new_file": true,
+          "edit_category": "unit_test_addition",
+          "supporting_claim_ids": [
+            "C-002",
+            "C-003",
+            "C-009"
+          ]
+        }
+      ],
+      "required_tests": [
+        "Edit app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java to assert that two Schedule.Item instances with equal Schedule URL and equal guid-or-id hashed data return equal hashCode values.",
+        "Edit app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java to assert that Schedule.Item instances which are equal for the applicable equality fields have identical hashCode values.",
+        "Run the relevant JVM unit-test target containing app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java."
+      ],
+      "behavioral_invariants": [
+        "Schedule.Item.hashCode() remains an Object.hashCode() override with the existing method signature and int return type.",
+        "The hash input remains getUrl() and therefore continues to represent the Schedule URL, '#' separator, and guid when present or id otherwise.",
+        "No java.security.MessageDigest call, digest exception fallback, or digest-byte folding remains in Schedule.Item.hashCode().",
+        "The migration does not alter Schedule.Item.equals or cause equal Schedule.Item values to produce unequal hash values.",
+        "The change may alter exact hash integer values; tests must validate equality/hash consistency rather than the prior MD5-derived value.",
+        "No persisted, transmitted, exported, or external digest representation is introduced."
+      ],
+      "allowed_apis": [
+        "java.lang.String.hashCode() invoked on the existing getUrl() result"
+      ],
+      "forbidden_changes": [
+        "Do not change Schedule.Item.hashCode() method signature or return type.",
+        "Do not substitute MD5 with SHA-256, SHA-384, SHA-512, or any other java.security.MessageDigest algorithm.",
+        "Do not change the data participating in the hash away from the Schedule URL and guid-or-id data represented by getUrl().",
+        "Do not modify equals solely to accommodate the hash migration.",
+        "Do not retain the MessageDigest exception-handling or four-byte digest-folding logic.",
+        "Do not add persistence, serialization, network transmission, protocol use, or public exposure for the computed hash value.",
+        "Do not claim this non-security usage migration removes an established runtime security vulnerability.",
+        "Do not edit source files whose manifest entry has exact_source_available=false."
+      ],
+      "generation_blockers": [],
+      "publication_blockers": [
+        "Resolve and review actual consumers, persistence/serialization paths, external-value paths, and cross-release contracts for the changed exact int value before publication; the supplied evidence does not establish their absence. (C-005, C-011)",
+        "Review the new equality-oriented tests and confirm that their constructed equal Item cases reflect the applicable Schedule.Item equality behavior while retaining the same hash-participating fields. (C-002, C-003)"
+      ]
+    }
+  }
+}

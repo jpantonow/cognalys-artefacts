@@ -1,0 +1,475 @@
+2026-09-11 14:35:23,410 - INFO - Evidence analysis for loadAppKeyStore:
+{
+  "architecture_version": "v2",
+  "versions": {
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "spec_version": "2",
+    "context_builder_version": "2.2",
+    "semantic_resolver_version": "tree-sitter-semantic-v2"
+  },
+  "input_hashes": {
+    "finding_sha256": "8f7380419b3e1750a7d2cfb350759946aad83783b552d201f6f767d712b6dfda",
+    "diagnostic_evidence_sha256": "b8838776a721bb5a7d866b551e46130afb0adb43c344b75933d894156d39c877",
+    "policy_sha256": "d06437f186a82d59406c8d5013bf781ea97189551da9383ca49559992b816570",
+    "evidence_sha256": "9526e7410c55c3fee70896582bc4871ce537f68c21f019c234edafe2fa7e068e",
+    "packet_sha256": "b9ad8495e796710b3a47572d820194c85d61871b0f39d177d4d316c06eb6da1c",
+    "external_research_sha256": "37e76e0a665afa4677ddc6ed9606adecaaf609c1472dc047513998dfaedeff03"
+  },
+  "diagnostic_evidence": {
+    "evidence_id": "DET-001",
+    "kind": "detector_diagnostic",
+    "trust_level": "reported_detector_output",
+    "informational_only": true,
+    "decision_authority": "none",
+    "sha256": "5ec2d02ff2526b3b0648a32604bc97f6a6111327503b8d8fa1ca9af96bbfd072",
+    "data": {
+      "finding_id": "de.luhmer.owncloudnewsreader.ssl.MemorizingTrustManager:::loadAppKeyStore:::KeyStoreSpec:::InvalidSequenceOfMethodCalls:::unknown",
+      "tool": "ape",
+      "specification": "KeyStoreSpec",
+      "message": "unknown",
+      "reported_class": "de.luhmer.owncloudnewsreader.ssl.MemorizingTrustManager",
+      "reported_method": "loadAppKeyStore",
+      "source_file_path": "News-Android-App/src/main/java/de/luhmer/owncloudnewsreader/ssl/MemorizingTrustManager.java"
+    }
+  },
+  "cause_status": "confirmed",
+  "detector_violation": "source_established",
+  "runtime_security_impact": "not_established",
+  "generation_status": "supported_for_review",
+  "publication_status": "blocked",
+  "evidence_status": {
+    "cause_status": "confirmed",
+    "detector_violation": "source_established",
+    "runtime_security_impact": "not_established",
+    "scope_status": "complete",
+    "generation_status": "supported_for_review",
+    "publication_status": "blocked"
+  },
+  "external_sources": [
+    {
+      "title": "official",
+      "url": "https://developer.android.com/reference/java/security/KeyStore",
+      "supported_claim": "Android documents KeyStore as a storage facility for cryptographic keys and certificates; a keystore created with the ordinary getInstance overloads must be loaded before access; load(null, password) initializes an empty keystore; file-returning getInstance overloads return an already-loaded KeyStore; persistence mechanisms are unspecified; and getDefaultType() obtains the keystore.type security property, with \"jks\" as the documented fallback if that property is absent."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/security/KeyStore.html",
+      "supported_claim": "The Java SE KeyStore API documents provider-selected keystore instances, loading and storing operations, and the getDefaultType() security-property mechanism."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/security/java-cryptography-architecture-jca-reference-guide.html",
+      "supported_claim": "Oracle's JCA guide states that a keystore type defines its storage/data format and protection algorithms, that different keystore types are not compatible, that PKCS12 became the JDK default in JDK 9, and documents JCEKS parsing/conversion of JKS keystores."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/docs/specs/man/keytool.html",
+      "supported_claim": "The keytool documentation defines -importkeystore with source and destination keystore types and notes that entries unsupported by the destination may not be importable."
+    },
+    {
+      "title": "primary",
+      "url": "https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/refs/heads/master/JavaCryptographicArchitecture/src/KeyStore.crysl",
+      "supported_claim": "The KeyStore CrySL rule declares SPEC java.security.KeyStore; models getInstance, load, store, getEntry, setEntry, and getKey event calls; defines an ORDER clause; and constrains the type and password variables in its CONSTRAINTS clause."
+    }
+  ],
+  "observed_events": [
+    "Get: KeyStore.getInstance(KeyStore.getDefaultType()) assigns the returned object to local variable ks in loadAppKeyStore.",
+    "Load: ks.load(null, null) is invoked after Get.",
+    "Load: on the keyStoreFile.canRead() branch, ks.load(new java.io.FileInputStream(keyStoreFile), \"MTM\".toCharArray()) is invoked after the first Load.",
+    "No GetEntry, GetKey, SetEntry, or Store event is shown in the reviewed loadAppKeyStore method body."
+  ],
+  "predicate_assessment": [
+    {
+      "event": "The modeled KeyStore event sequence on the keyStoreFile.canRead() branch conforms to KeyStoreSpec.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The source-level branch sequence is Get, Load, Load on local variable ks. KeyStoreSpec specifies Get, Load, followed only by zero or more (GetEntry?, GetKey) or (SetEntry, Store) repetitions; a second Load is not permitted at that position."
+    },
+    {
+      "event": "The KeyStore object used by each Load in loadAppKeyStore is the object created by the preceding Get event.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The result of KeyStore.getInstance(...) is assigned to ks, and both load calls have ks as their receiver."
+    },
+    {
+      "event": "The requested KeyStore type satisfies the KeyStoreSpec type whitelist.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: . The source passes KeyStore.getDefaultType() rather than a resolved literal. The supplied evidence does not establish the runtime keystore.type property value, selected provider, or resulting type. The specification whitelist is JCEKS, JKS, DKS, PKCS11, and PKCS12."
+    },
+    {
+      "event": "The second load password satisfies the specification's notHardCoded[passwordIn] constraint.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: . The source derives the argument from the literal \"MTM\" using toCharArray(), but the supplied specification does not define the detector's notHardCoded treatment for literal-derived char[] values."
+    },
+    {
+      "event": "The load password arguments are not String-typed at the modeled password positions.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: . The first argument is null and the second is produced by toCharArray(), but the supplied evidence does not provide resolved compile-time argument types or detector-specific null and expression-flow handling."
+    },
+    {
+      "event": "The returned KeyStore is confirmed to have completed initialization before it is consumed by the constructor.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: . The load calls are inside a catch-all exception handler that logs an exception and then returns ks. The evidence does not establish normal return from either load call, the runtime branch outcome, or the resulting initialization state."
+    }
+  ],
+  "confirmed_facts": [
+    "In loadAppKeyStore, the source imports java.security.KeyStore, creates ks with KeyStore.getInstance(KeyStore.getDefaultType()), and invokes ks.load(null, null) followed conditionally by ks.load(new java.io.FileInputStream(keyStoreFile), \"MTM\".toCharArray()).",
+    "The canRead() branch contains the modeled source-level event sequence Get, Load, Load on the same local KeyStore variable ks.",
+    "The KeyStoreSpec protocol permits Get followed by Load, then zero or more read or write repetitions; Load is not a permitted repetition event.",
+    "The constructor invokes loadAppKeyStore(), assigns its return value to appKeyStore, and then passes appKeyStore to getTrustManager(appKeyStore)."
+  ],
+  "unsupported_hypotheses": [],
+  "missing_evidence": [
+    "Which detector implementation, rule revision, classpath, and type-resolution behavior produced the reported InvalidSequenceOfMethodCalls label and unknown value?",
+    "Does the detector analyze the conditional Get, Load, Load source path as a protocol violation, and how does it model exception paths?",
+    "What is the runtime value of the keystore.type security property returned by KeyStore.getDefaultType(), and does an installed provider support it?",
+    "Can keyStoreFile.canRead() evaluate to true in the deployed application, and if so, does the first load complete normally before the second load is reached?",
+    "How does the detector's notHardCoded analysis classify a char[] produced by \"MTM\".toCharArray()?",
+    "Does a persisted file at keyStoreFile exist, and is its data format compatible with the runtime-selected default keystore type?"
+  ],
+  "confirmed_cause": "On the readable keyStoreFile branch, the same java.security.KeyStore local variable ks is used in the source-level sequence Get, Load, Load. KeyStoreSpec permits Get followed by one Load and then only its modeled read/write repetitions; a second Load is not permitted.",
+  "forward_compatibility_assessment": {
+    "status": "preserved",
+    "dimensions_checked": [
+      "KeyStore initialization sequencing that performs exactly one load on each branch: load the readable persisted keystore directly, or initialize an empty keystore only when the file is not readable.",
+      "Regression coverage for readable persisted-keystore, unreadable-or-absent-file fallback, and load-failure behavior while preserving the existing default type, file location, and password inputs.",
+      "Source-level protocol recheck that no Get, Load, Load sequence remains on the same KeyStore receiver in the patched method."
+    ],
+    "evidence": "Claim IDs: CLM-001, CLM-002, CLM-003, CLM-005",
+    "strategy": "Preserve KeyStore.getDefaultType(), the existing persisted-file input, and the existing password values; correct only the lifecycle control flow so future provider/default-type changes do not depend on reloading an already initialized KeyStore instance."
+  },
+  "migration_assessment": {
+    "usage_kind": "unknown",
+    "evidence": [
+      "In loadAppKeyStore, the source imports java.security.KeyStore, creates ks with KeyStore.getInstance(KeyStore.getDefaultType()), and invokes ks.load(null, null) followed conditionally by ks.load(new java.io.FileInputStream(keyStoreFile), \"MTM\".toCharArray()).",
+      "The canRead() branch contains the modeled source-level event sequence Get, Load, Load on the same local KeyStore variable ks.",
+      "The KeyStoreSpec protocol permits Get followed by Load, then zero or more read or write repetitions; Load is not a permitted repetition event.",
+      "The constructor invokes loadAppKeyStore(), assigns its return value to appKeyStore, and then passes appKeyStore to getTrustManager(appKeyStore)."
+    ],
+    "legacy_compatibility_required": true,
+    "safe_strategy": "Preserve KeyStore.getDefaultType(), the existing persisted-file input, and the existing password values; correct only the lifecycle control flow so future provider/default-type changes do not depend on reloading an already initialized KeyStore instance.",
+    "policy_authorized": false
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "false",
+    "contract_kind": "unknown",
+    "expected_digest_source": "",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [
+      "MemorizingTrustManager.loadAppKeyStore",
+      "MemorizingTrustManagerTest"
+    ],
+    "required_edits": [
+      {
+        "source_file_path": "News-Android-App/src/main/java/de/luhmer/owncloudnewsreader/ssl/MemorizingTrustManager.java",
+        "symbol": "MemorizingTrustManager.loadAppKeyStore",
+        "reason": "Restructure KeyStore lifecycle control flow so a readable persisted keystore is loaded directly into a newly obtained KeyStore without first loading it as empty. Retain the empty-keystore initialization for the unreadable-or-absent-file fallback. If the existing caught persisted-load failure path must return an initialized empty keystore, obtain a fresh KeyStore receiver before loading it empty so no receiver has a Get, Load, Load sequence. Preserve the existing default type, persisted file input, password, exception-catching scope, return handling, and constructor-to-getTrustManager flow.",
+        "create_new_file": false,
+        "edit_category": "KeyStore initialization sequencing and load-failure preservation",
+        "supporting_claim_ids": [
+          "CLM-001",
+          "CLM-002",
+          "CLM-003",
+          "CLM-005"
+        ]
+      },
+      {
+        "source_file_path": "News-Android-App/src/androidTest/java/de/luhmer/owncloudnewsreader/ssl/MemorizingTrustManagerTest.java",
+        "symbol": "MemorizingTrustManagerTest",
+        "reason": "Add Android instrumentation regression coverage for loadAppKeyStore behavior: a readable compatible persisted keystore takes the direct persisted-file load path; an absent or unreadable file produces an initialized empty-keystore fallback; and a readable but unloadable persisted file retains the current caught-load-exception and returned initialized-empty-keystore handling. Exercise the class through its supported construction path or narrowly scoped reflection only as needed to observe the private loader result and trust-manager construction behavior.",
+        "create_new_file": true,
+        "edit_category": "Regression tests",
+        "supporting_claim_ids": [
+          "CLM-001",
+          "CLM-003",
+          "CLM-005",
+          "CLM-006"
+        ]
+      }
+    ],
+    "required_tests": [
+      "Edit and run News-Android-App/src/androidTest/java/de/luhmer/owncloudnewsreader/ssl/MemorizingTrustManagerTest.java: readable compatible persisted-keystore case verifies the persisted content is available through the constructed loader/trust-manager path and pairs with the source-level assertion that the receiver was not empty-loaded before file loading.",
+      "Edit and run News-Android-App/src/androidTest/java/de/luhmer/owncloudnewsreader/ssl/MemorizingTrustManagerTest.java: absent-or-unreadable persisted-file case verifies the fallback KeyStore is initialized and usable as an empty store.",
+      "Edit and run News-Android-App/src/androidTest/java/de/luhmer/owncloudnewsreader/ssl/MemorizingTrustManagerTest.java: readable malformed-or-unloadable persisted-file case verifies the existing caught-load-exception behavior remains non-propagating and returns the initialized empty fallback object used by subsequent handling.",
+      "Run the patched module Gradle build and unit-test task, compile androidTest sources, and execute the added Android instrumentation test class.",
+      "Perform a deterministic source-level protocol recheck of MemorizingTrustManager.loadAppKeyStore confirming that no individual KeyStore receiver follows KeyStore.getInstance with two KeyStore.load calls; each obtained receiver is loaded exactly once."
+    ],
+    "compatibility_policy_required": true,
+    "scope_evidence": [
+      "Claim IDs: CLM-001, CLM-002, CLM-003, CLM-005"
+    ]
+  },
+  "scope_assessment": {
+    "status": "complete",
+    "local_code_scope": "complete",
+    "external_contract_scope": "unresolved",
+    "multi_file_change_required": false,
+    "reviewed_files": [
+      {
+        "source_file_path": "News-Android-App/src/main/java/de/luhmer/owncloudnewsreader/ssl/MemorizingTrustManager.java",
+        "action": "edit",
+        "symbols": [
+          "MemorizingTrustManager.loadAppKeyStore"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-001, CLM-002, CLM-003, CLM-005"
+      },
+      {
+        "source_file_path": "News-Android-App/src/androidTest/java/de/luhmer/owncloudnewsreader/ssl/MemorizingTrustManagerTest.java",
+        "action": "required_test",
+        "symbols": [
+          "MemorizingTrustManagerTest"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-001, CLM-003, CLM-005, CLM-006"
+      },
+      {
+        "source_file_path": "News-Android-App/src/main/java/de/luhmer/owncloudnewsreader/LoginDialogActivity.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-002 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "News-Android-App/src/main/java/de/luhmer/owncloudnewsreader/PodcastFragmentActivity.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-003 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "News-Android-App/src/main/java/de/luhmer/owncloudnewsreader/di/ApiModule.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-004 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "News-Android-App/src/main/java/de/luhmer/owncloudnewsreader/di/ApiProvider.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-005 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "News-Android-App/src/main/java/de/luhmer/owncloudnewsreader/ssl/MTMDecision.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-006 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "News-Android-App/src/main/java/de/luhmer/owncloudnewsreader/ssl/MemorizingDialogFragment.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-007 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "News-Android-App/src/main/java/de/luhmer/owncloudnewsreader/ssl/OkHttpSSLClient.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-008 records a related_source relation; it is accounted for but is not automatically an edit target."
+      }
+    ],
+    "unresolved_relations": [
+      {
+        "kind": "other",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The detector rendered no diagnostic message. The source independently establishes the KeyStoreSpec violation, but this unknown-message path is reviewable generation only and cannot be automatically published without a maintainer review decision."
+      }
+    ]
+  },
+  "issue_candidate": {
+    "eligible": false,
+    "title": "",
+    "finding_summary": "",
+    "why_no_pr": "",
+    "maintainer_question": "",
+    "proposed_next_step": ""
+  },
+  "v2": {
+    "evidence_packet_sha256": "b9ad8495e796710b3a47572d820194c85d61871b0f39d177d4d316c06eb6da1c",
+    "claims": [
+      {
+        "claim_id": "CLM-001",
+        "statement": "In loadAppKeyStore, the source imports java.security.KeyStore, creates ks with KeyStore.getInstance(KeyStore.getDefaultType()), and invokes ks.load(null, null) followed conditionally by ks.load(new java.io.FileInputStream(keyStoreFile), \"MTM\".toCharArray()).",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-002",
+        "statement": "The canRead() branch contains the modeled source-level event sequence Get, Load, Load on the same local KeyStore variable ks.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "SPEC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-003",
+        "statement": "The KeyStoreSpec protocol permits Get followed by Load, then zero or more read or write repetitions; Load is not a permitted repetition event.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SPEC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-004",
+        "statement": "The exact runtime value returned by KeyStore.getDefaultType(), provider support for that value, and the selected keystore type are not established by the supplied evidence.",
+        "epistemic_status": "unknown",
+        "evidence_ids": []
+      },
+      {
+        "claim_id": "CLM-005",
+        "statement": "The constructor invokes loadAppKeyStore(), assigns its return value to appKeyStore, and then passes appKeyStore to getTrustManager(appKeyStore).",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "CALL-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-006",
+        "statement": "The supplied evidence does not establish that either load invocation completed normally, that the conditional branch executed at runtime, or that the returned keystore was successfully initialized at runtime.",
+        "epistemic_status": "unknown",
+        "evidence_ids": []
+      }
+    ],
+    "adjudication": {
+      "cause_status": "confirmed",
+      "confirmed_cause": "On the readable keyStoreFile branch, the same java.security.KeyStore local variable ks is used in the source-level sequence Get, Load, Load. KeyStoreSpec permits Get followed by one Load and then only its modeled read/write repetitions; a second Load is not permitted.",
+      "detector_violation": "source_established",
+      "runtime_security_impact": "not_established",
+      "compatibility_status": "preserved",
+      "scope_status": "complete",
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "decision_claim_ids": [
+        "CLM-001",
+        "CLM-002",
+        "CLM-003",
+        "CLM-005"
+      ],
+      "blocking_for_generation": [],
+      "blocking_for_publication": [
+        {
+          "kind": "manual_review_required",
+          "description": "The detector rendered no diagnostic message. The source independently establishes the KeyStoreSpec violation, but this unknown-message path is reviewable generation only and cannot be automatically published without a maintainer review decision.",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-003"
+          ],
+          "discharged_by_pipeline_validation": false
+        }
+      ],
+      "generation_status": "supported_for_review",
+      "publication_status": "blocked",
+      "required_edit_categories": [
+        "KeyStore initialization sequencing that performs exactly one load on each branch: load the readable persisted keystore directly, or initialize an empty keystore only when the file is not readable.",
+        "Regression coverage for readable persisted-keystore, unreadable-or-absent-file fallback, and load-failure behavior while preserving the existing default type, file location, and password inputs.",
+        "Source-level protocol recheck that no Get, Load, Load sequence remains on the same KeyStore receiver in the patched method."
+      ],
+      "required_tests": [
+        "A unit test for a readable compatible keystore file confirming the direct file-load branch constructs the trust-manager path without a prior empty-keystore load.",
+        "A unit test for an unreadable or absent keystore file confirming the empty-keystore fallback remains initialized.",
+        "A unit test preserving the current caught-load-exception behavior and returned-object handling.",
+        "Patched-module Gradle build, unit-test task, androidTest-source compilation, and deterministic source-level predicate recheck."
+      ],
+      "forward_compatibility_strategy": "Preserve KeyStore.getDefaultType(), the existing persisted-file input, and the existing password values; correct only the lifecycle control flow so future provider/default-type changes do not depend on reloading an already initialized KeyStore instance.",
+      "authorized_behavior_change": {
+        "authorized": false,
+        "description": "No non-empty case_policy supplies authorization for an automatic behavior-changing publication. The bounded source-level protocol correction is supported only for review.",
+        "policy_reference": "none"
+      },
+      "review_assumptions": [
+        "The detector's own rendered report could not be corroborated because error_message is \"unknown\"; source evidence and the verified rule establish the violated protocol predicate instead.",
+        "CLM-005 establishes transfer of the returned keystore to getTrustManager, but no FLOW evidence establishes a security-relevant sink or runtime exploitation path. The readable branch and normal completion of either load remain runtime-contingent, so security impact is not established rather than negated.",
+        "The examined target, callers, tests, and build scope are complete. The unknown deployed default keystore type, provider support, and persisted-file format do not require a type or format migration because the proposed correction preserves those inputs.",
+        "Compatibility is assessed as preserved for the bounded change because the readable branch retains the same file/type/password load and the non-readable branch retains empty initialization; this does not establish behavior for unexamined persisted values or external consumers."
+      ]
+    },
+    "patch_plan": {
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "required_edits": [
+        {
+          "source_file_path": "News-Android-App/src/main/java/de/luhmer/owncloudnewsreader/ssl/MemorizingTrustManager.java",
+          "symbol": "MemorizingTrustManager.loadAppKeyStore",
+          "reason": "Restructure KeyStore lifecycle control flow so a readable persisted keystore is loaded directly into a newly obtained KeyStore without first loading it as empty. Retain the empty-keystore initialization for the unreadable-or-absent-file fallback. If the existing caught persisted-load failure path must return an initialized empty keystore, obtain a fresh KeyStore receiver before loading it empty so no receiver has a Get, Load, Load sequence. Preserve the existing default type, persisted file input, password, exception-catching scope, return handling, and constructor-to-getTrustManager flow.",
+          "create_new_file": false,
+          "edit_category": "KeyStore initialization sequencing and load-failure preservation",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-003",
+            "CLM-005"
+          ]
+        },
+        {
+          "source_file_path": "News-Android-App/src/androidTest/java/de/luhmer/owncloudnewsreader/ssl/MemorizingTrustManagerTest.java",
+          "symbol": "MemorizingTrustManagerTest",
+          "reason": "Add Android instrumentation regression coverage for loadAppKeyStore behavior: a readable compatible persisted keystore takes the direct persisted-file load path; an absent or unreadable file produces an initialized empty-keystore fallback; and a readable but unloadable persisted file retains the current caught-load-exception and returned initialized-empty-keystore handling. Exercise the class through its supported construction path or narrowly scoped reflection only as needed to observe the private loader result and trust-manager construction behavior.",
+          "create_new_file": true,
+          "edit_category": "Regression tests",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-003",
+            "CLM-005",
+            "CLM-006"
+          ]
+        }
+      ],
+      "required_tests": [
+        "Edit and run News-Android-App/src/androidTest/java/de/luhmer/owncloudnewsreader/ssl/MemorizingTrustManagerTest.java: readable compatible persisted-keystore case verifies the persisted content is available through the constructed loader/trust-manager path and pairs with the source-level assertion that the receiver was not empty-loaded before file loading.",
+        "Edit and run News-Android-App/src/androidTest/java/de/luhmer/owncloudnewsreader/ssl/MemorizingTrustManagerTest.java: absent-or-unreadable persisted-file case verifies the fallback KeyStore is initialized and usable as an empty store.",
+        "Edit and run News-Android-App/src/androidTest/java/de/luhmer/owncloudnewsreader/ssl/MemorizingTrustManagerTest.java: readable malformed-or-unloadable persisted-file case verifies the existing caught-load-exception behavior remains non-propagating and returns the initialized empty fallback object used by subsequent handling.",
+        "Run the patched module Gradle build and unit-test task, compile androidTest sources, and execute the added Android instrumentation test class.",
+        "Perform a deterministic source-level protocol recheck of MemorizingTrustManager.loadAppKeyStore confirming that no individual KeyStore receiver follows KeyStore.getInstance with two KeyStore.load calls; each obtained receiver is loaded exactly once."
+      ],
+      "behavioral_invariants": [
+        "Continue using KeyStore.getDefaultType(); do not select, hard-code, or migrate a KeyStore provider or type.",
+        "Continue using the existing persisted keystore file location and the existing \"MTM\" password for persisted-file loading.",
+        "For a readable compatible file, preserve loading the persisted keystore before it is passed through the constructor's existing getTrustManager(appKeyStore) path.",
+        "For an unreadable or absent file, preserve an initialized empty KeyStore fallback.",
+        "For a caught persisted-file load failure, preserve the current non-propagating exception behavior and initialized empty returned-keystore handling, while using a fresh receiver for any fallback load.",
+        "Eliminate the confirmed source-level Get, Load, Load protocol sequence on the same KeyStore receiver."
+      ],
+      "allowed_apis": [
+        "java.security.KeyStore.getInstance(KeyStore.getDefaultType())",
+        "java.security.KeyStore.load(java.io.InputStream,char[])",
+        "java.io.File.canRead()",
+        "The existing java.io.FileInputStream persisted-file input",
+        "Existing exception handling already surrounding KeyStore loading",
+        "Android instrumentation test APIs available under News-Android-App/src/androidTest/java"
+      ],
+      "forbidden_changes": [
+        "Do not change KeyStore.getDefaultType(), introduce a hard-coded KeyStore type, or add provider-specific behavior.",
+        "Do not change the persisted keystore path, the \"MTM\" password, or the persisted-file format.",
+        "Do not suppress, remove, or bypass certificate/trust-manager validation behavior outside the bounded loader lifecycle correction.",
+        "Do not modify unrelated construction, DI, UI, SSL-client, or existing test files.",
+        "Do not reuse a KeyStore receiver after it has been loaded when recovering from a persisted-file load failure; create a fresh receiver for the initialized-empty fallback.",
+        "Do not publish automatically; the patch remains review-only."
+      ],
+      "generation_blockers": [],
+      "publication_blockers": [
+        "Maintainer review is required before publication because the detector rendered no diagnostic message. The source independently establishes the KeyStoreSpec violation, but the unknown-message path is supported for review-only generation and cannot be automatically published."
+      ]
+    }
+  }
+}

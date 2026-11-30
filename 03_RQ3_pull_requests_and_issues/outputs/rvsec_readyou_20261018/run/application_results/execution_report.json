@@ -1,0 +1,214 @@
+{
+  "execution_timestamp": "2026-10-18T04:27:11.729165+00:00",
+  "workflow_status": "SUCCESS",
+  "execution_time_seconds": 34.01713,
+  "config": {
+    "error_solutions_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_readyou_20261018/run/error_solutions",
+    "cloned_projects_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_readyou_20261018/clones",
+    "output_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_readyou_20261018/run/application_results",
+    "worktrees_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees",
+    "save_backups": true,
+    "backup_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_readyou_20261018/run/application_results/method_backups",
+    "dry_run": false,
+    "max_solutions": 0,
+    "git_user_name": "jpantonow",
+    "git_user_email": "jpantonow@gmail.com"
+  },
+  "total_solutions": 1,
+  "results": {
+    "successfully_applied": 1,
+    "failed": 0,
+    "dry_run": 0,
+    "review_only_not_applied": 0,
+    "not_applicable_to_base_branch": 0
+  },
+  "per_solution_details": [
+    {
+      "apk_name": "me.ash.reader.debug_47.apk",
+      "method_name": "setupSsl",
+      "csv_class": "me.ash.reader.infrastructure.di.OkHttpClientModuleKt",
+      "source_file": "app/src/main/java/me/ash/reader/infrastructure/di/OkHttpClientModule.kt",
+      "spec": "SSLContextSpec",
+      "error_message": "the TrustManager[] given to SSLContext.init holds a manager of a class the application defines and was not observed coming from a TrustManagerFactory",
+      "tool": "rvsec",
+      "repository_guidance": [
+        {
+          "path": "README-de.md",
+          "content": "## Build\n\n> Gerne können Sie einen [Pull Request](https://github.com/ReadYouApp/ReadYou/pulls) öffnen. [GitHub Actions](https://github.com/ReadYouApp/ReadYou/actions) verpackt automatisch alle Varianten an APK Dateien für jeden Commit.\n\n**Read You** ist auf der Android nativen [Jetpack Compose](https://developer.android.com/jetpack/compose) Architektur implementiert.\n\n1. Zuerst müssen Sie sich den Quellcode von **Read You** herunterladen.\n\n    ```shell\n    git clone https://github.com/ReadYouApp/ReadYou.git\n    ```\n\n2. Öffnen Sie es dann mit [Android Studio (neueste Version)] (https://developer.android.com/studio).\n\n3. Wenn Sie auf die Schaltfläche `▶ Run` klicken, wird die App automatisch erstellt und ausgeführt.\n\n    > Falls es zu Schwierigkeiten kommt, wähle bitte die Release version."
+        },
+        {
+          "path": "README.md",
+          "content": "## Build\n\n> Welcome to open a [pull request](https://github.com/ReadYouApp/ReadYou/pulls). [GitHub Actions](https://github.com/ReadYouApp/ReadYou/actions) automatically packages all flavors of apk files for each commit.\n\n**Read You** is based on [Jetpack Compose](https://developer.android.com/jetpack/compose) toolkit for building Android's native UI.\n\n1. First you need to get the source code of **Read You**.\n\n   ```shell\n   git clone https://github.com/ReadYouApp/ReadYou.git\n   ```\n\n2. Then open it via [Android Studio (latest version)](https://developer.android.com/studio).\n\n3. When you click the `▶ Run` button, it will be built and run automatically.\n\n    > In case of lag, please select Release version build."
+        }
+      ],
+      "branch_policy": {},
+      "compatibility_policy": {},
+      "migration_assessment": {
+        "usage_kind": "protocol",
+        "evidence": [
+          "The reviewed calls resolve to the governed javax.net.ssl.SSLContext API: getInstance(\"TLS\") and init(KeyManager[], TrustManager[], SecureRandom).",
+          "The requested SSLContext algorithm literal is \"TLS\", not either of SSLContextSpec's accepted protocol literals.",
+          "The source configures a permissive trust manager and an always-true hostname verifier when trustAllCerts is true.",
+          "The configured SSLContext socket factory and the selected trust manager are supplied to the OkHttpClient builder on normal completion of setupSsl.",
+          "The Hilt-provided OkHttp client reaches setupSsl through cachingHttpClient's default trustAllCerts=true configuration.",
+          "SSLContextSpec compliance is not equivalent to proof of enabled or negotiated TLS protocol versions at runtime.",
+          "A TrustManagerFactory is a documented way to obtain TrustManager[] values, but official JSSE documentation permits concrete X509TrustManager implementations and does not require every such manager to originate from a factory."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Keep the negotiating `SSLContext.getInstance(\"TLS\")` context rather than pinning the context to TLSv1.2, which would exclude TLS 1.3 on Android. Use platform/factory-derived trust managers and normal hostname verification; if protocol restriction is required separately, apply it to enabled socket/SSL-parameter protocols while retaining TLS 1.3.",
+        "policy_authorized": false
+      },
+      "publication_considerations": [
+        {
+          "category": "compatibility_contract",
+          "description": "The patch must preserve connectivity only through certificate validation appropriate to the intended endpoints; the pipeline's build, unit tests, androidTest compilation, and source recheck cannot determine external endpoint certificate and hostname compatibility.",
+          "kind": "External TLS endpoint compatibility must be reviewed: removing permissive trust and hostname verification will correctly reject endpoints with untrusted chains, self-signed certificates, or hostname mismatches. A reviewer must confirm that intended endpoints use valid platform-trusted certificates or provide an explicitly scoped secure trust configuration.",
+          "supporting_claim_ids": [
+            "TLS-CLAIM-003",
+            "TLS-CLAIM-004",
+            "TLS-CLAIM-005"
+          ]
+        },
+        {
+          "category": "maintainer_decision",
+          "description": "The reviewer must decide whether any legitimate development or private-CA use case needs a separately gated, non-production configuration. This is a behavior and release-placement decision not settled by automated validation.",
+          "kind": "Maintainer review is required to authorize removal or isolation of the `trustAllCerts` behavior rather than retaining a production-reachable trust-all mode.",
+          "supporting_claim_ids": [
+            "TLS-CLAIM-003",
+            "TLS-CLAIM-005"
+          ]
+        }
+      ],
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "The retained public trustAllCerts parameters are kept for source compatibility, but their former insecure behavior is intentionally removed: an explicit true value no longer disables certificate or hostname validation.",
+        "Feeds or servers relying on self-signed, privately issued, expired, or hostname-mismatched certificates may cease to connect unless their certificates are trusted by the platform trust store. This compatibility impact requires maintainer review.",
+        "Initializing TrustManagerFactory with a null KeyStore selects the platform default trust store on supported Android runtimes.",
+        "SSLContext.getInstance(\"TLS\") is deliberately retained to preserve negotiated TLS 1.3 support, despite not matching a narrow literal-only TLS rule predicate."
+      ],
+      "review_blockers": [],
+      "required_tests": [],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "fix_scope": "validation_only",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "fun cachingHttpClient(\n    context: Context,\n    cacheDirectory: File? = null,\n    cacheSize: Long = 10L * 1024L * 1024L,\n    trustAllCerts: Boolean = true,\n    connectTimeoutSecs: Long = 30L,\n    readTimeoutSecs: Long = 30L,\n    clientCertificateAlias: String? = null,\n): OkHttpClient {\n    val builder: OkHttpClient.Builder = OkHttpClient.Builder()\n\n    if (cacheDirectory != null) {\n        builder.cache(Cache(cacheDirectory, cacheSize))\n    }\n\n    builder\n        .connectTimeout(connectTimeoutSecs, TimeUnit.SECONDS)\n        .readTimeout(readTimeoutSecs, TimeUnit.SECONDS)\n        .followRedirects(true)\n\n    if (!clientCertificateAlias.isNullOrBlank() || trustAllCerts) {\n        builder.setupSsl(context, clientCertificateAlias, trustAllCerts)\n    }\n\n    return builder.build()\n}\n\nfun OkHttpClient.Builder.setupSsl(\n    context: Context,\n    clientCertificateAlias: String?,\n    trustAllCerts: Boolean\n) {\n    try {\n        val clientKeyManager = clientCertificateAlias?.let { clientAlias ->\n            object : X509KeyManager {\n                override fun getClientAliases(keyType: String?, issuers: Array<Principal>?) =\n                    throw UnsupportedOperationException(\"getClientAliases\")\n\n                override fun chooseClientAlias(\n                    keyType: Array<String>?,\n                    issuers: Array<Principal>?,\n                    socket: Socket?\n                ) = clientCertificateAlias\n\n                override fun getServerAliases(keyType: String?, issuers: Array<Principal>?) =\n                    throw UnsupportedOperationException(\"getServerAliases\")\n\n                override fun chooseServerAlias(\n                    keyType: String?,\n                    issuers: Array<Principal>?,\n                    socket: Socket?\n                ) = throw UnsupportedOperationException(\"chooseServerAlias\")\n\n                override fun getCertificateChain(alias: String?): Array<X509Certificate>? {\n                    return if (alias == clientAlias) KeyChain.getCertificateChain(context, clientAlias) else null\n                }\n\n                override fun getPrivateKey(alias: String?): PrivateKey? {\n                    return if (alias == clientAlias) KeyChain.getPrivateKey(context, clientAlias) else null\n                }\n            }\n        }\n\n        val trustManager = if (trustAllCerts) {\n            hostnameVerifier { _, _ -> true }\n\n            @SuppressLint(\"CustomX509TrustManager\")\n            object : X509TrustManager {\n                override fun checkClientTrusted(\n                    chain: Array<out X509Certificate>?,\n                    authType: String?\n                ) = Unit\n\n                override fun checkServerTrusted(\n                    chain: Array<out X509Certificate>?,\n                    authType: String?\n                ) = Unit\n\n                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()\n            }\n        } else {\n            Platform.get().platformTrustManager()\n        }\n\n        val sslContext = SSLContext.getInstance(\"TLS\")\n        sslContext.init(arrayOf(clientKeyManager), arrayOf(trustManager), null)\n        val sslSocketFactory = sslContext.socketFactory\n\n        sslSocketFactory(sslSocketFactory, trustManager)\n    } catch (e: NoSuchAlgorithmException) {\n        // ignore\n    } catch (e: KeyManagementException) {\n        // ignore\n    }\n}",
+      "corrected_method_body": "fun cachingHttpClient(\n    context: Context,\n    cacheDirectory: File? = null,\n    cacheSize: Long = 10L * 1024L * 1024L,\n    trustAllCerts: Boolean = false,\n    connectTimeoutSecs: Long = 30L,\n    readTimeoutSecs: Long = 30L,\n    clientCertificateAlias: String? = null,\n): OkHttpClient {\n    val builder: OkHttpClient.Builder = OkHttpClient.Builder()\n\n    if (cacheDirectory != null) {\n        builder.cache(Cache(cacheDirectory, cacheSize))\n    }\n\n    builder\n        .connectTimeout(connectTimeoutSecs, TimeUnit.SECONDS)\n        .readTimeout(readTimeoutSecs, TimeUnit.SECONDS)\n        .followRedirects(true)\n\n    if (!clientCertificateAlias.isNullOrBlank()) {\n        builder.setupSsl(context, clientCertificateAlias, trustAllCerts)\n    }\n\n    return builder.build()\n}\n\n@Suppress(\"UNUSED_PARAMETER\")\nfun OkHttpClient.Builder.setupSsl(\n    context: Context,\n    clientCertificateAlias: String?,\n    trustAllCerts: Boolean\n) {\n    try {\n        val clientKeyManager = clientCertificateAlias?.let { clientAlias ->\n            object : X509KeyManager {\n                override fun getClientAliases(keyType: String?, issuers: Array<Principal>?) =\n                    throw UnsupportedOperationException(\"getClientAliases\")\n\n                override fun chooseClientAlias(\n                    keyType: Array<String>?,\n                    issuers: Array<Principal>?,\n                    socket: Socket?\n                ) = clientCertificateAlias\n\n                override fun getServerAliases(keyType: String?, issuers: Array<Principal>?) =\n                    throw UnsupportedOperationException(\"getServerAliases\")\n\n                override fun chooseServerAlias(\n                    keyType: String?,\n                    issuers: Array<Principal>?,\n                    socket: Socket?\n                ) = throw UnsupportedOperationException(\"chooseServerAlias\")\n\n                override fun getCertificateChain(alias: String?): Array<X509Certificate>? {\n                    return if (alias == clientAlias) KeyChain.getCertificateChain(context, clientAlias) else null\n                }\n\n                override fun getPrivateKey(alias: String?): PrivateKey? {\n                    return if (alias == clientAlias) KeyChain.getPrivateKey(context, clientAlias) else null\n                }\n            }\n        }\n\n        val trustManagerFactory = TrustManagerFactory.getInstance(\n            TrustManagerFactory.getDefaultAlgorithm()\n        )\n        trustManagerFactory.init(null as KeyStore?)\n        val trustManagers = trustManagerFactory.trustManagers\n        val trustManager = trustManagers.filterIsInstance<X509TrustManager>().firstOrNull()\n            ?: throw KeyManagementException(\"No X509TrustManager available from the default trust store\")\n\n        val sslContext = SSLContext.getInstance(\"TLS\")\n        sslContext.init(arrayOf(clientKeyManager), trustManagers, SecureRandom())\n        val sslSocketFactory = sslContext.socketFactory\n\n        sslSocketFactory(sslSocketFactory, trustManager)\n    } catch (e: NoSuchAlgorithmException) {\n        // ignore\n    } catch (e: KeyManagementException) {\n        // ignore\n    }\n}",
+      "finding_id": "6d0a3cf73013",
+      "branch": "fix/setupssl-sslcontextspec-6d0a3cf73013-5bfdfce772",
+      "base_branch": "main",
+      "base_commit": "d2b979ccad9a3e54b9499929a9dc2824578b0fd9",
+      "solution_revision": "5bfdfce772",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/me.ash.reader.debug_47.apk/6d0a3cf73013/5bfdfce772",
+      "base_repository_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_readyou_20261018/clones/me.ash.reader.debug_47.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "app/src/main/java/me/ash/reader/infrastructure/di/OkHttpClientModule.kt",
+          "symbol": "TLS imports",
+          "edit_kind": "declaration",
+          "original_code": "import android.annotation.SuppressLint\nimport android.content.Context\nimport android.security.KeyChain\nimport dagger.Module\nimport dagger.Provides\nimport dagger.hilt.InstallIn\nimport dagger.hilt.android.qualifiers.ApplicationContext\nimport dagger.hilt.components.SingletonComponent\nimport me.ash.reader.BuildConfig\nimport okhttp3.Cache\nimport okhttp3.Interceptor\nimport okhttp3.OkHttpClient\nimport okhttp3.Response\nimport okhttp3.internal.platform.Platform\nimport java.io.File\nimport java.net.Socket\nimport java.security.KeyManagementException\nimport java.security.NoSuchAlgorithmException\nimport java.security.Principal\nimport java.security.PrivateKey\nimport java.security.cert.X509Certificate\nimport java.util.concurrent.TimeUnit\nimport javax.inject.Singleton\nimport javax.net.ssl.SSLContext\nimport javax.net.ssl.X509KeyManager\nimport javax.net.ssl.X509TrustManager",
+          "corrected_code": "import android.content.Context\nimport android.security.KeyChain\nimport dagger.Module\nimport dagger.Provides\nimport dagger.hilt.InstallIn\nimport dagger.hilt.android.qualifiers.ApplicationContext\nimport dagger.hilt.components.SingletonComponent\nimport me.ash.reader.BuildConfig\nimport okhttp3.Cache\nimport okhttp3.Interceptor\nimport okhttp3.OkHttpClient\nimport okhttp3.Response\nimport java.io.File\nimport java.net.Socket\nimport java.security.KeyManagementException\nimport java.security.KeyStore\nimport java.security.NoSuchAlgorithmException\nimport java.security.Principal\nimport java.security.PrivateKey\nimport java.security.SecureRandom\nimport java.security.cert.X509Certificate\nimport java.util.concurrent.TimeUnit\nimport javax.inject.Singleton\nimport javax.net.ssl.SSLContext\nimport javax.net.ssl.TrustManagerFactory\nimport javax.net.ssl.X509KeyManager\nimport javax.net.ssl.X509TrustManager",
+          "reason": "Removes imports used solely by the permissive TLS implementation and adds the platform trust-manager factory, KeyStore type disambiguation, and SecureRandom required for secure SSLContext initialization."
+        },
+        {
+          "source_file": "app/src/main/java/me/ash/reader/infrastructure/di/OkHttpClientModule.kt",
+          "symbol": "setupSsl and its in-file cachingHttpClient/default trustAllCerts handoff",
+          "edit_kind": "method",
+          "original_code": "fun cachingHttpClient(\n    context: Context,\n    cacheDirectory: File? = null,\n    cacheSize: Long = 10L * 1024L * 1024L,\n    trustAllCerts: Boolean = true,\n    connectTimeoutSecs: Long = 30L,\n    readTimeoutSecs: Long = 30L,\n    clientCertificateAlias: String? = null,\n): OkHttpClient {\n    val builder: OkHttpClient.Builder = OkHttpClient.Builder()\n\n    if (cacheDirectory != null) {\n        builder.cache(Cache(cacheDirectory, cacheSize))\n    }\n\n    builder\n        .connectTimeout(connectTimeoutSecs, TimeUnit.SECONDS)\n        .readTimeout(readTimeoutSecs, TimeUnit.SECONDS)\n        .followRedirects(true)\n\n    if (!clientCertificateAlias.isNullOrBlank() || trustAllCerts) {\n        builder.setupSsl(context, clientCertificateAlias, trustAllCerts)\n    }\n\n    return builder.build()\n}\n\nfun OkHttpClient.Builder.setupSsl(\n    context: Context,\n    clientCertificateAlias: String?,\n    trustAllCerts: Boolean\n) {\n    try {\n        val clientKeyManager = clientCertificateAlias?.let { clientAlias ->\n            object : X509KeyManager {\n                override fun getClientAliases(keyType: String?, issuers: Array<Principal>?) =\n                    throw UnsupportedOperationException(\"getClientAliases\")\n\n                override fun chooseClientAlias(\n                    keyType: Array<String>?,\n                    issuers: Array<Principal>?,\n                    socket: Socket?\n                ) = clientCertificateAlias\n\n                override fun getServerAliases(keyType: String?, issuers: Array<Principal>?) =\n                    throw UnsupportedOperationException(\"getServerAliases\")\n\n                override fun chooseServerAlias(\n                    keyType: String?,\n                    issuers: Array<Principal>?,\n                    socket: Socket?\n                ) = throw UnsupportedOperationException(\"chooseServerAlias\")\n\n                override fun getCertificateChain(alias: String?): Array<X509Certificate>? {\n                    return if (alias == clientAlias) KeyChain.getCertificateChain(context, clientAlias) else null\n                }\n\n                override fun getPrivateKey(alias: String?): PrivateKey? {\n                    return if (alias == clientAlias) KeyChain.getPrivateKey(context, clientAlias) else null\n                }\n            }\n        }\n\n        val trustManager = if (trustAllCerts) {\n            hostnameVerifier { _, _ -> true }\n\n            @SuppressLint(\"CustomX509TrustManager\")\n            object : X509TrustManager {\n                override fun checkClientTrusted(\n                    chain: Array<out X509Certificate>?,\n                    authType: String?\n                ) = Unit\n\n                override fun checkServerTrusted(\n                    chain: Array<out X509Certificate>?,\n                    authType: String?\n                ) = Unit\n\n                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()\n            }\n        } else {\n            Platform.get().platformTrustManager()\n        }\n\n        val sslContext = SSLContext.getInstance(\"TLS\")\n        sslContext.init(arrayOf(clientKeyManager), arrayOf(trustManager), null)\n        val sslSocketFactory = sslContext.socketFactory\n\n        sslSocketFactory(sslSocketFactory, trustManager)\n    } catch (e: NoSuchAlgorithmException) {\n        // ignore\n    } catch (e: KeyManagementException) {\n        // ignore\n    }\n}",
+          "corrected_code": "fun cachingHttpClient(\n    context: Context,\n    cacheDirectory: File? = null,\n    cacheSize: Long = 10L * 1024L * 1024L,\n    trustAllCerts: Boolean = false,\n    connectTimeoutSecs: Long = 30L,\n    readTimeoutSecs: Long = 30L,\n    clientCertificateAlias: String? = null,\n): OkHttpClient {\n    val builder: OkHttpClient.Builder = OkHttpClient.Builder()\n\n    if (cacheDirectory != null) {\n        builder.cache(Cache(cacheDirectory, cacheSize))\n    }\n\n    builder\n        .connectTimeout(connectTimeoutSecs, TimeUnit.SECONDS)\n        .readTimeout(readTimeoutSecs, TimeUnit.SECONDS)\n        .followRedirects(true)\n\n    if (!clientCertificateAlias.isNullOrBlank()) {\n        builder.setupSsl(context, clientCertificateAlias, trustAllCerts)\n    }\n\n    return builder.build()\n}\n\n@Suppress(\"UNUSED_PARAMETER\")\nfun OkHttpClient.Builder.setupSsl(\n    context: Context,\n    clientCertificateAlias: String?,\n    trustAllCerts: Boolean\n) {\n    try {\n        val clientKeyManager = clientCertificateAlias?.let { clientAlias ->\n            object : X509KeyManager {\n                override fun getClientAliases(keyType: String?, issuers: Array<Principal>?) =\n                    throw UnsupportedOperationException(\"getClientAliases\")\n\n                override fun chooseClientAlias(\n                    keyType: Array<String>?,\n                    issuers: Array<Principal>?,\n                    socket: Socket?\n                ) = clientCertificateAlias\n\n                override fun getServerAliases(keyType: String?, issuers: Array<Principal>?) =\n                    throw UnsupportedOperationException(\"getServerAliases\")\n\n                override fun chooseServerAlias(\n                    keyType: String?,\n                    issuers: Array<Principal>?,\n                    socket: Socket?\n                ) = throw UnsupportedOperationException(\"chooseServerAlias\")\n\n                override fun getCertificateChain(alias: String?): Array<X509Certificate>? {\n                    return if (alias == clientAlias) KeyChain.getCertificateChain(context, clientAlias) else null\n                }\n\n                override fun getPrivateKey(alias: String?): PrivateKey? {\n                    return if (alias == clientAlias) KeyChain.getPrivateKey(context, clientAlias) else null\n                }\n            }\n        }\n\n        val trustManagerFactory = TrustManagerFactory.getInstance(\n            TrustManagerFactory.getDefaultAlgorithm()\n        )\n        trustManagerFactory.init(null as KeyStore?)\n        val trustManagers = trustManagerFactory.trustManagers\n        val trustManager = trustManagers.filterIsInstance<X509TrustManager>().firstOrNull()\n            ?: throw KeyManagementException(\"No X509TrustManager available from the default trust store\")\n\n        val sslContext = SSLContext.getInstance(\"TLS\")\n        sslContext.init(arrayOf(clientKeyManager), trustManagers, SecureRandom())\n        val sslSocketFactory = sslContext.socketFactory\n\n        sslSocketFactory(sslSocketFactory, trustManager)\n    } catch (e: NoSuchAlgorithmException) {\n        // ignore\n    } catch (e: KeyManagementException) {\n        // ignore\n    }\n}",
+          "reason": "Changes the compatibility default to secure validation and prevents the retained flag from bypassing TLS setup. When client-certificate TLS setup is needed, initializes TrustManagerFactory with the platform default trust store, supplies its complete derived array to SSLContext, selects its X509TrustManager for OkHttp, supplies SecureRandom, and leaves OkHttp's default hostname verification installed. The existing public signatures and client-key-manager behavior are retained."
+        }
+      ],
+      "changed_files": [
+        "app/src/main/java/me/ash/reader/infrastructure/di/OkHttpClientModule.kt"
+      ],
+      "quality_score": 100,
+      "explanation": "<!-- pr-title: Use platform trust managers for OkHttp TLS -->\nI found that `cachingHttpClient` defaulted to trusting all certificates, sending an app-defined trust manager that accepted every server chain and an always-true hostname verifier through `setupSsl`. This skipped the platform certificate and hostname checks instead of using trust managers from `TrustManagerFactory`.\n\nI changed the default to secure validation and now run custom TLS setup only for client certificates. That setup initializes `TrustManagerFactory` with the platform default trust store, passes its trust managers to `SSLContext`, uses its X509 manager for OkHttp, and retains normal hostname verification. Client key-manager behavior and public signatures remain unchanged.",
+      "applied_timestamp": "2026-10-18T04:27:11.727605+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": ":app:assembleFdroidDebug",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_readyou_20261018/run/application_results/build_validation/6d0a3cf73013/production/logs/projects/5bfdfce772.log",
+        "finding_id": "6d0a3cf73013",
+        "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/me.ash.reader.debug_47.apk/6d0a3cf73013/5bfdfce772",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "5bfdfce772",
+            "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/me.ash.reader.debug_47.apk/6d0a3cf73013/5bfdfce772",
+            "gradle_root": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/me.ash.reader.debug_47.apk/6d0a3cf73013/5bfdfce772",
+            "task": ":app:assembleFdroidDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 936.81,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_readyou_20261018/run/application_results/build_validation/6d0a3cf73013/production/apks/5bfdfce772/ReadYou-0.16.2-d2b979c.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_readyou_20261018/run/application_results/build_validation/6d0a3cf73013/production/logs/projects/5bfdfce772.log",
+            "reason": ""
+          }
+        },
+        "finding_revalidation": {
+          "status": "not_supported",
+          "validation_level": "source_predicate",
+          "analyzer_rerun_required": true,
+          "reason": "detector message has no literal found/allowlist predicate"
+        },
+        "detector_replay": {
+          "outcome": "no_detector_coverage",
+          "detector": {
+            "tool": "rvsec"
+          },
+          "detail": "no detector adapter re-runs rvsec and its specification has no Semgrep rule; whether the alert still fires was not checked, and any correctness claim has to rest on other evidence"
+        },
+        "patch_correctness": {
+          "verdict": "unverified",
+          "satisfied": [
+            "builds"
+          ],
+          "missing": [
+            "no_executable_oracle_for_this_detector",
+            "regression_suite_not_run"
+          ],
+          "contradicted": []
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "build_validation": {
+    "report_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_readyou_20261018/run/application_results/build_validation/build_report.json",
+    "projects": 1,
+    "solutions_enriched": 1
+  }
+}

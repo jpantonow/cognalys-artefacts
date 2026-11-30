@@ -1,0 +1,160 @@
+{
+  "trace_version": 2,
+  "call_id": "20261010T234334_025580_129123_0200_code_generation.coordinated_file",
+  "parent_call_id": "",
+  "stage": "code_generation.coordinated_file",
+  "recorded_at": "2026-10-10T23:43:34",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "coordinated_file_draft",
+  "json_schema": {
+    "type": "object",
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW"
+        ]
+      },
+      "source_file_path": {
+        "type": "string"
+      },
+      "explanation": {
+        "type": "string"
+      },
+      "edits": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source_file_path": {
+              "type": "string",
+              "description": "The requested repository-relative path."
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "edit_kind": {
+              "type": "string",
+              "enum": [
+                "method",
+                "declaration",
+                "constant",
+                "test",
+                "create",
+                "delete"
+              ]
+            },
+            "original_code": {
+              "type": "string",
+              "description": "Exact existing source block."
+            },
+            "corrected_code": {
+              "type": "string",
+              "description": "Complete replacement source block; empty only for edit_kind=delete."
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source_file_path",
+            "symbol",
+            "edit_kind",
+            "original_code",
+            "corrected_code",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "no_change_required": {
+        "type": "boolean"
+      },
+      "provided_contracts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "required_contracts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "required_tests": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "manual_review_required": {
+        "type": "boolean"
+      },
+      "review_assumptions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "confidence": {
+        "type": "string",
+        "enum": [
+          "high",
+          "medium",
+          "low"
+        ]
+      }
+    },
+    "required": [
+      "decision",
+      "source_file_path",
+      "explanation",
+      "edits",
+      "no_change_required",
+      "provided_contracts",
+      "required_contracts",
+      "required_tests",
+      "manual_review_required",
+      "review_assumptions",
+      "confidence"
+    ],
+    "additionalProperties": false
+  },
+  "instructions": "Generate edits for exactly one file in an atomic coordinated Java/Kotlin fix. Return JSON only. If this file needs no change because its code already fits the contracts the other files provide (for example a caller whose entry point is kept), return edits [] with no_change_required true and say why in explanation; never change a file only to have an edit to return. When test_classpath is present, this file is a test and may import only the repository's own packages, the listed always_available_prefixes, and the libraries in declared_dependencies: a test runner or helper the module does not declare does not compile, and adding it to the build file is outside this change. Write the test the declared libraries support. The reported target file always needs edits, and no_change_required must be false whenever edits is non-empty.For an existing file, copy every original_code verbatim from the supplied target source. For new_file=true, emit exactly one edit_kind=create with an empty original_code and the complete file in corrected_code. Do not edit another path. When the target file is a build file -- a Gradle script, a version catalog or versions.properties -- change only the declaration lines the plan names, copying each original_code line verbatim, and keep the file's own declaration style (catalog alias, constant or literal). Compatibility uncertainty must be recorded in review_assumptions and must not cause abstention for a review-only decision. Preserve every existing public or protected method signature unless the policy explicitly authorizes an API break. Never keep a function name that states a behaviour the patch removes (an algorithm, an encoding, a version): call an existing correctly named declaration instead, or rename the reported method only when rename_safety.allowed is true, updating every one of rename_safety.references in this batch. When replacing a deprecated API, keep every entry of deprecated_api_invariants (execution order, callback thread, cancellation, exception propagation) unless the plan names the deviation; never let a background task's exception disappear into an unread Future. verified_repository_imports are import lines a passing build of this repository contained: use exactly those for their symbols. previous_attempts_of_this_finding says how earlier runs of this finding ended; do not repeat what stopped them. Implement it with recommended_mechanisms; never build a queue, executor or cancellation scheme by hand on top of a mechanism listed under not_recommended. Keep the existing entry-point names so callers need no edit, and do not add a method that only delegates to a renamed one. Keep checked throws/catch contracts compilable across changed callers and callees. Kotlin helpers that are not an intended external API must be declared internal or private; never rely on Kotlin's implicit public visibility for a migration seam. A new declaration's callable scope is fixed by the brace nesting of its original_code anchor, not by how corrected_code is indented. If a new function or property will be called unqualified from another file or from a different class in this same edit batch (including a coordinated test file), the chosen anchor must already sit at file top-level -- outside every class/object/interface body. A helper written with no leading indentation does not become a top-level declaration merely because it looks like one; it inherits the nesting of whatever original_code it replaces. A sibling nested class that is not declared inner has no implicit access to another nested class's or the outer class's instance members. Do not retain a whole owner object merely to replace a retained crypto primitive unless lifecycle evidence and dispose tests require it. Dispose or wipe replaced sensitive wrappers before assignment. Prefer a package-private test seam over reflection. Use edit_kind=delete and corrected_code exactly empty for an intentional deletion such as an obsolete import. Never emit an empty corrected_code for another edit kind. Tamper tests must assert the concrete authentication-failure cause, and lifecycle-changing edits must test dispose behavior. Before adding tests to an existing test source, inspect the entire supplied file for calls to APIs that are absent from the supplied production sources. Never assume a historically stale test container compiles. Prefer another demonstrably compilable test source when the plan permits it; otherwise include only the minimal evidence-backed API migrations required for that edited test source to compile, and describe them explicitly in the edit reasons. When previous_validation_feedback marks verified or preexisting test debt and target_file is one of the diagnosed sources, repair each cited compiler error using only current APIs proven by supplied production declarations. Preserve test intent. Delete a diagnosed test file only if exact source proves it is wholly obsolete or duplicated and it contains no unique valid test behavior; otherwise migrate the failing lines. Do not perform unrelated cleanup. For a runtime discriminator, remove MessageDigest rather than changing its algorithm; preserve every known application-ID to configuration mapping, keep unknown legacy mappings explicit as review assumptions, and add non-reflective tests for known variants and the fallback behavior. Never assert equality between two separately constructed values of a type that does not declare equals(Object): Java compares references, so such an assertion can only fail. Assert on the fields or on the same instance instead.  sibling_files_api_surface lists the declarations of the other files in this batch: their type headers, constructors and member signatures as they exist after the supplied sources. Call only what it shows, with the exact argument count each constructor and method declares. A created test file has no source of its own, so this outline is the only proof of the API it exercises; never assume a constructor, an overload or a nested-class accessor that is absent from it, and never assume a type is an inner class unless its declaration says so. If the API you need is genuinely not there, record that in review_assumptions instead of inventing a signature. Every file in shared_plan is generated separately. Do not claim that another planned file is excluded, omitted, or left as follow-up merely because this call may edit only target_file; use previous_file_contracts and required_contracts to coordinate it. When previous_validation_feedback.semantic_validation_retry is present, this exact target_file was already generated once for this fix and the assembled result failed the listed automated cross-file contract checks; treat every 'code' and its 'details' as a mandatory requirement this new draft must satisfy, not merely a suggestion.",
+  "input": "Generate all edits required for target_file by target_plan. Use previous_file_contracts to keep cross-file APIs consistent. Persisted file-format behavior is outside the authorized change.\n\n{\n  \"decision\": \"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\n  \"target_file\": \"app/src/main/kotlin/com/vrem/wifianalyzer/wifi/accesspoint/AccessPointsAdapterData.kt\",\n  \"target_plan\": [\n    {\n      \"source_file_path\": \"app/src/main/kotlin/com/vrem/wifianalyzer/wifi/accesspoint/AccessPointsAdapterData.kt\",\n      \"symbol\": \"AccessPointsAdapterData.calculateChildType\",\n      \"reason\": \"Replace the governed MessageDigest acquisition literal \\\"MD5\\\" with \\\"SHA-256\\\" while retaining the existing package-name input, digest() call, ByteArray.contentHashCode() derivation shape, TYPE1 failure fallback, method signature, and return type.\",\n      \"create_new_file\": false,\n      \"edit_category\": \"governed_digest_algorithm_substitution\",\n      \"supporting_claim_ids\": [\n        \"C1\",\n        \"C2\",\n        \"C3\",\n        \"C5\"\n      ]\n    }\n  ],\n  \"source\": \"/*\\n * WiFiAnalyzer\\n * Copyright (C) 2015 - 2026 VREM Software Development <VREMSoftwareDevelopment@gmail.com>\\n *\\n * This program is free software: you can redistribute it and/or modify\\n * it under the terms of the GNU General Public License as published by\\n * the Free Software Foundation, either version 3 of the License, or\\n * (at your option) any later version.\\n *\\n * This program is distributed in the hope that it will be useful,\\n * but WITHOUT ANY WARRANTY; without even the implied warranty of\\n * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\\n * GNU General Public License for more details.\\n *\\n * You should have received a copy of the GNU General Public License\\n * along with this program.  If not, see <http://www.gnu.org/licenses/>\\n */\\npackage com.vrem.wifianalyzer.wifi.accesspoint\\n\\nimport android.widget.ExpandableListView\\nimport com.vrem.annotation.OpenClass\\nimport com.vrem.wifianalyzer.MainContext\\nimport com.vrem.wifianalyzer.SIZE_MAX\\nimport com.vrem.wifianalyzer.SIZE_MIN\\nimport com.vrem.wifianalyzer.wifi.graphutils.TYPE1\\nimport com.vrem.wifianalyzer.wifi.graphutils.TYPE2\\nimport com.vrem.wifianalyzer.wifi.graphutils.TYPE3\\nimport com.vrem.wifianalyzer.wifi.model.WiFiData\\nimport com.vrem.wifianalyzer.wifi.model.WiFiDetail\\nimport com.vrem.wifianalyzer.wifi.predicate.makeAccessPointsPredicate\\nimport java.security.MessageDigest\\n\\n@OpenClass\\nclass AccessPointsAdapterData(\\n    private val accessPointsAdapterGroup: AccessPointsAdapterGroup = AccessPointsAdapterGroup(),\\n    val wiFiDetails: MutableList<WiFiDetail> = mutableListOf(),\\n) {\\n    fun update(\\n        wiFiData: WiFiData,\\n        expandableListView: ExpandableListView?,\\n    ) {\\n        MainContext.INSTANCE.configuration.size = type(calculateChildType())\\n        val settings = MainContext.INSTANCE.settings\\n        val predicate = makeAccessPointsPredicate(settings)\\n        wiFiDetails.clear()\\n        wiFiDetails.addAll(wiFiData.wiFiDetails(predicate, settings.sortBy(), settings.groupBy()))\\n        accessPointsAdapterGroup.update(wiFiDetails, expandableListView)\\n    }\\n\\n    fun parentsCount(): Int = wiFiDetails.size\\n\\n    fun parent(index: Int): WiFiDetail = wiFiDetails.getOrNull(index) ?: WiFiDetail.EMPTY\\n\\n    fun childrenCount(index: Int): Int = wiFiDetails.getOrNull(index)?.children?.size ?: 0\\n\\n    fun child(\\n        indexParent: Int,\\n        indexChild: Int,\\n    ): WiFiDetail = wiFiDetails.getOrNull(indexParent)?.children?.getOrNull(indexChild) ?: WiFiDetail.EMPTY\\n\\n    fun onGroupCollapsed(groupPosition: Int) = accessPointsAdapterGroup.onGroupCollapsed(wiFiDetails, groupPosition)\\n\\n    fun onGroupExpanded(groupPosition: Int) = accessPointsAdapterGroup.onGroupExpanded(wiFiDetails, groupPosition)\\n\\n    private fun calculateChildType(): Int =\\n        runCatching {\\n            with(MessageDigest.getInstance(\\\"MD5\\\")) {\\n                update(\\n                    MainContext.INSTANCE.mainActivity.packageName\\n                        .toByteArray(),\\n                )\\n                val digest: ByteArray = digest()\\n                digest.contentHashCode()\\n            }\\n        }.getOrDefault(TYPE1)\\n\\n    private fun type(value: Int): Int = if (value == TYPE1 || value == TYPE2 || value == TYPE3) SIZE_MAX else SIZE_MIN\\n}\\n\",\n  \"new_file\": false,\n  \"rename_safety\": {\n    \"allowed\": true,\n    \"symbol\": \"calculateChildType\",\n    \"declaration\": {\n      \"path\": \"app/src/main/kotlin/com/vrem/wifianalyzer/wifi/accesspoint/AccessPointsAdapterData.kt\",\n      \"line\": 65\n    },\n    \"references\": [\n      {\n        \"path\": \"app/src/main/kotlin/com/vrem/wifianalyzer/wifi/accesspoint/AccessPointsAdapterData.kt\",\n        \"line\": 42\n      }\n    ],\n    \"blocked_by\": [],\n    \"bound\": \"Lexical and deliberately conservative: any condition it cannot verify blocks the rename. Build validation still compiles every reference after the patch is applied.\",\n    \"module_build_file\": \"app/build.gradle\"\n  },\n  \"deprecated_api_invariants\": [],\n  \"recommended_mechanisms\": [],\n  \"previous_attempts_of_this_finding\": [\n    {\n      \"run\": \"run_20261006_223750\",\n      \"ended_at\": \"build\",\n      \"failure_signatures\": [\n        \"build:gradle_return_code_<n>\"\n      ],\n      \"details\": [\n        {\n          \"signature\": \"build:gradle_return_code_<n>\",\n          \"detail\": \"gradle_return_code_1\"\n        }\n      ]\n    },\n    {\n      \"run\": \"run_20261009_012517\",\n      \"ended_at\": \"build\",\n      \"failure_signatures\": [\n        \"build:gradle_return_code_<n>\"\n      ],\n      \"details\": [\n        {\n          \"signature\": \"build:gradle_return_code_<n>\",\n          \"detail\": \"gradle_return_code_1\"\n        }\n      ]\n    }\n  ],\n  \"sibling_files_api_surface\": {\n    \"app/src/main/kotlin/com/vrem/wifianalyzer/wifi/graphutils/GraphConstants.kt\": [],\n    \"app/src/test/kotlin/com/vrem/wifianalyzer/wifi/accesspoint/AccessPointsAdapterDataTest.kt\": [\n      \"class AccessPointsAdapterDataTest\",\n      \"fun tearDown()\",\n      \"fun beforeUpdate()\",\n      \"fun afterUpdateWithGroupByChannel()\",\n      \"fun onGroupCollapsed()\",\n      \"fun onGroupExpanded()\",\n      \"private fun verifySettings()\",\n      \"private fun withSettings()\"\n    ]\n  },\n  \"shared_plan\": {\n    \"affected_symbols\": [\n      \"AccessPointsAdapterData discriminator regression test cases\",\n      \"AccessPointsAdapterData.calculateChildType\",\n      \"TYPE1, TYPE2, TYPE3 discriminator constants\"\n    ],\n    \"required_edits\": [\n      {\n        \"source_file_path\": \"app/src/main/kotlin/com/vrem/wifianalyzer/wifi/accesspoint/AccessPointsAdapterData.kt\",\n        \"symbol\": \"AccessPointsAdapterData.calculateChildType\",\n        \"reason\": \"Replace the governed MessageDigest acquisition literal \\\"MD5\\\" with \\\"SHA-256\\\" while retaining the existing package-name input, digest() call, ByteArray.contentHashCode() derivation shape, TYPE1 failure fallback, method signature, and return type.\",\n        \"create_new_file\": false,\n        \"edit_category\": \"governed_digest_algorithm_substitution\",\n        \"supporting_claim_ids\": [\n          \"C1\",\n          \"C2\",\n          \"C3\",\n          \"C5\"\n        ]\n      },\n      {\n        \"source_file_path\": \"app/src/main/kotlin/com/vrem/wifianalyzer/wifi/graphutils/GraphConstants.kt\",\n        \"symbol\": \"TYPE1, TYPE2, TYPE3 discriminator constants\",\n        \"reason\": \"Recalculate only the repository-owned discriminator expectation values using the unchanged package-name inputs and the SHA-256/contentHashCode derivation used by calculateChildType, so comparisons continue to select the intended configuration.size outcomes after the algorithm migration.\",\n        \"create_new_file\": false,\n        \"edit_category\": \"repository_owned_discriminator_expectation_update\",\n        \"supporting_claim_ids\": [\n          \"C2\",\n          \"C3\",\n          \"C4\",\n          \"C5\"\n        ]\n      },\n      {\n        \"source_file_path\": \"app/src/test/kotlin/com/vrem/wifianalyzer/wifi/accesspoint/AccessPointsAdapterDataTest.kt\",\n        \"symbol\": \"AccessPointsAdapterData discriminator regression test cases\",\n        \"reason\": \"Update or add JUnit-based regression cases in the existing test class, using only the declared test classpath, to verify that the SHA-256-derived repository-owned discriminator expectations select the intended SIZE_MAX/SIZE_MIN configuration outcomes for each supported application identifier/build variant. Cover both required discriminator states: an unmodified value remains classified as unmodified, and a modified value remains classified as modified.\",\n        \"create_new_file\": false,\n        \"edit_category\": \"discriminator_regression_tests\",\n        \"supporting_claim_ids\": [\n          \"C2\",\n          \"C3\",\n          \"C4\",\n          \"C5\"\n        ]\n      }\n    ],\n    \"required_tests\": [\n      \"Edit app/src/test/kotlin/com/vrem/wifianalyzer/wifi/accesspoint/AccessPointsAdapterDataTest.kt to verify the discriminator reports an unmodified value as unmodified.\",\n      \"Edit app/src/test/kotlin/com/vrem/wifianalyzer/wifi/accesspoint/AccessPointsAdapterDataTest.kt to verify the discriminator reports a modified value as modified.\",\n      \"Edit app/src/test/kotlin/com/vrem/wifianalyzer/wifi/accesspoint/AccessPointsAdapterDataTest.kt to regression-test intended SIZE_MAX/SIZE_MIN selection for every supported repository-owned application identifier and build variant.\"\n    ],\n    \"compatibility_policy_required\": false,\n    \"scope_evidence\": [\n      \"Claim IDs: C1, C2, C3, C4, C5, C6\"\n    ]\n  },\n  \"test_classpath\": {},\n  \"case_migration_policy\": {\n    \"authorized\": true,\n    \"usage_classification\": \"pending_evidence\",\n    \"consumer_scope\": \"internal_recomputed_digest_value\",\n    \"scope\": \"This authorization is conditional and applies only to a digest whose value is recomputed from live data and compared against another value produced by the same code path in the same process. It does not authorize changing a digest whose value is persisted, transmitted, exported, or compared against a value produced by any other program or by an earlier release.\",\n    \"authorization_conditions\": [\n      \"The examined scope classifies the usage as a cache or runtime discriminator, not as persistence, protocol, public_api, fingerprint, or password.\",\n      \"The expected value source is internal to this repository.\",\n      \"No persistence, network, protocol, identity, or security sink for the derived value was identified in the examined scope.\"\n    ],\n    \"strategy\": \"Replace the weak algorithm literal with a governed algorithm (SHA-256 preferred) while preserving the surrounding method signature, return type, and value-derivation shape. Both the stored comparison value and the recomputed value come from the same method, so an in-process discriminator stays correct across the change without any value migration.\",\n    \"finding_semantics\": \"A confirmed algorithm-allowlist violation is a real finding even when the digest is not used for security. Do not claim a runtime security impact that the evidence does not establish, and do not treat the absence of a proven security impact as a reason to leave the governed algorithm in place.\",\n    \"absence_of_proof_guidance\": \"A bounded scope analysis can never prove that no unexamined, reflective, packaged, or external consumer exists. When the examined scope is complete for the reachable callers and identified no such consumer, treat that as supporting the internal classification rather than as a compatibility blocker. Requiring proof of a universal negative would make every digest migration permanently unfixable, which is not the intent of this policy.\",\n    \"forbidden_changes\": [\n      \"Do not change the method signature, return type, or the number of digest bytes folded into the returned value; the name may change only under a rename_safety authorization.\",\n      \"Do not make a function whose name states the weak algorithm (sha1, md5) compute a different digest: switch its callers to an existing correctly named function, or rename it under rename_safety.\",\n      \"Do not change a digest whose value names or keys stored data (a file, a database, a preferences entry) or is sent out of the process; derived_value_consumers records where it goes.\",\n      \"Do not migrate a digest whose expected value is produced by an external backend, another repository, or a previous release.\",\n      \"Do not introduce a persisted or transmitted representation of the digest that did not already exist.\",\n      \"Do not claim the change removes a security vulnerability when the evidence classifies the usage as non-security.\"\n    ],\n    \"required_tests\": [\n      \"The discriminator still reports an unmodified value as unmodified.\",\n      \"The discriminator still reports a modified value as modified.\"\n    ],\n    \"review_fallback\": \"Generate MULTI_FILE_FIX_PROPOSED_FOR_REVIEW when the digest usage is internal and recomputed in process but any consumer inventory, persisted representation, or cross-release value contract remains unresolved.\"\n  },\n  \"previous_validation_feedback\": {},\n  \"previous_file_contracts\": [],\n  \"digest_contract_assessment\": {\n    \"security_relevance\": \"not_established\",\n    \"contract_kind\": \"internal\",\n    \"expected_digest_source\": \"Evidence IDs: SRC-001, SRC-003, CALL-001\",\n    \"backend_repository_available\": false,\n    \"backend_change_required\": false,\n    \"client_only_change_safe\": false,\n    \"rollout_strategy\": \"\",\n    \"pull_request_note\": \"\"\n  },\n  \"review_only\": true\n}\n\nREQUIRED JSON SCHEMA:\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"decision\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\"\n      ]\n    },\n    \"source_file_path\": {\n      \"type\": \"string\"\n    },\n    \"explanation\": {\n      \"type\": \"string\"\n    },\n    \"edits\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"source_file_path\": {\n            \"type\": \"string\",\n            \"description\": \"The requested repository-relative path.\"\n          },\n          \"symbol\": {\n            \"type\": \"string\"\n          },\n          \"edit_kind\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"method\",\n              \"declaration\",\n              \"constant\",\n              \"test\",\n              \"create\",\n              \"delete\"\n            ]\n          },\n          \"original_code\": {\n            \"type\": \"string\",\n            \"description\": \"Exact existing source block.\"\n          },\n          \"corrected_code\": {\n            \"type\": \"string\",\n            \"description\": \"Complete replacement source block; empty only for edit_kind=delete.\"\n          },\n          \"reason\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"source_file_path\",\n          \"symbol\",\n          \"edit_kind\",\n          \"original_code\",\n          \"corrected_code\",\n          \"reason\"\n        ],\n        \"additionalProperties\": false\n      }\n    },\n    \"no_change_required\": {\n      \"type\": \"boolean\"\n    },\n    \"provided_contracts\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"required_contracts\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"required_tests\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"manual_review_required\": {\n      \"type\": \"boolean\"\n    },\n    \"review_assumptions\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"confidence\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"high\",\n        \"medium\",\n        \"low\"\n      ]\n    }\n  },\n  \"required\": [\n    \"decision\",\n    \"source_file_path\",\n    \"explanation\",\n    \"edits\",\n    \"no_change_required\",\n    \"provided_contracts\",\n    \"required_contracts\",\n    \"required_tests\",\n    \"manual_review_required\",\n    \"review_assumptions\",\n    \"confidence\"\n  ],\n  \"additionalProperties\": false\n}",
+  "context": {
+    "finding_id": "com.vrem.wifianalyzer.wifi.accesspoint.AccessPointsAdapterData:::calculateChildType:::MessageDigestSpec:::UnsafeAlgorithm:::expecting one of SHA-256,SHA-384,SHA-512,SHA256,SHA384,SHA512 but found MD5",
+    "stage": "code_generation.coordinated_file",
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "context_builder_version": "2.12",
+    "semantic_resolver_version": "tree-sitter-semantic-v2",
+    "section_telemetry": {
+      "patch_plan": {
+        "characters": 2778,
+        "approx_tokens": 694,
+        "sha256": "6c636716ad58e47f179a5d84b7d69f03f214aaf387139f29f648796cfc4efabe"
+      },
+      "target_file": {
+        "characters": 85,
+        "approx_tokens": 21,
+        "sha256": "9ae566adff308cac2d03f06697827730996e4493f0c80d2755af7152a78ffcc3"
+      },
+      "previous_file_contracts": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    }
+  },
+  "input_sha256": "dea020b0c182a9ad7839dbd0ed1b5a07c3bc23cc5ad5e73e046ad5f385c0c41c"
+}

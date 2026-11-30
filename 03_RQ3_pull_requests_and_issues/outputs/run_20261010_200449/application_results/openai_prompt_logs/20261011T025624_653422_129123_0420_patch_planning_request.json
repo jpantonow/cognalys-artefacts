@@ -1,0 +1,185 @@
+{
+  "trace_version": 2,
+  "call_id": "20261011T025624_653422_129123_0420_patch_planning",
+  "parent_call_id": "",
+  "stage": "patch_planning",
+  "recorded_at": "2026-10-11T02:56:24",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "patch_plan_v2",
+  "json_schema": {
+    "type": "object",
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "FIX_SUPPORTED",
+          "MULTI_FILE_FIX_SUPPORTED",
+          "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+          "NO_SAFE_FIX",
+          "SAFE_INTERNAL_DIGEST_MIGRATION",
+          "NON_SECURITY_HASH_USAGE",
+          "CONFIRMED_SPEC_VIOLATION_NON_SECURITY_USAGE",
+          "BACKEND_MIGRATION_REQUIRED_REVIEW_ONLY",
+          "MULTI_REPOSITORY_MIGRATION_SUPPORTED",
+          "EXTERNAL_DIGEST_CONTRACT_NO_CLIENT_ONLY_FIX",
+          "DEPENDENCY_FIX_SUPPORTED",
+          "DEPENDENCY_REPLACEMENT_SUPPORTED",
+          "DEPENDENCY_FIX_REQUIRES_POLICY",
+          "UPSTREAM_FIX_REQUIRES_POLICY",
+          "MULTI_FILE_FIX_REQUIRES_POLICY"
+        ]
+      },
+      "required_edits": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source_file_path": {
+              "type": "string"
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "create_new_file": {
+              "type": "boolean"
+            },
+            "edit_category": {
+              "type": "string"
+            },
+            "supporting_claim_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "source_file_path",
+            "symbol",
+            "reason",
+            "create_new_file",
+            "edit_category",
+            "supporting_claim_ids"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required_tests": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "behavioral_invariants": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "allowed_apis": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "forbidden_changes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "generation_blockers": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "publication_blockers": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "decision",
+      "required_edits",
+      "required_tests",
+      "behavioral_invariants",
+      "allowed_apis",
+      "forbidden_changes",
+      "generation_blockers",
+      "publication_blockers"
+    ],
+    "additionalProperties": false
+  },
+  "instructions": "You create an exact patch plan after adjudication. Do not write code or reopen the finding decision. Plan only repository files present in the manifest with exact_source_available=true. A new test file is allowed only below an established_test_source_root and must use create_new_file=true. Every required test must have a concrete test file edit, except when repository_has_test_source_set is false: then plan no test edit and list each required test among the publication_blockers as a reviewer checklist, never as a generation blocker. A planned test may rely only on the libraries in test_classpath.declared_dependencies and on its always_available_prefixes; when the test you would need requires anything else, plan the test this module can actually compile, or none plus a reviewer checklist entry. Never plan a build-file edit to make a test compile. MULTI_FILE_FIX_SUPPORTED must plan at least two distinct paths; a review-only decision may plan one. Every edit must cite claim IDs. Plan an edit only for a file whose code must change; never plan an edit that only adds comments or documentation. When migration_grounding is present, replace the deprecated API with the mechanisms in repository_replacement_idioms.recommendation: they are chosen because they guarantee the invariants, and the repository's own idiom is used only where it does. A mechanism listed under not_recommended cannot carry the invariants it is missing, however often the repository uses it. Plan edits for the files in deprecated_usage_contract only where their code must change. List every entry of its invariants as a behavioral invariant and keep it, or state the deviation explicitly. Keep existing entry-point names so callers need no edit; plan a caller edit only when its code must change. Preserve security and compatibility constraints and separate generation from publication blockers. previous_attempts_of_this_finding, when present, says how earlier runs of this same finding ended and why; do not plan the same thing that stopped them again. Return only structured output.",
+  "input": "Plan the minimum atomic edit set.\n\n<planning_data untrusted_data=\"true\">\n{\n  \"finding\": {\n    \"finding_id\": \"com.google.android.vending.licensing.AESObfuscator:::<init>:::PBEKeySpecSpec:::UnsatisfiedConstraint:::the third argument should be >= 10000\",\n    \"specification\": \"PBEKeySpecSpec\",\n    \"spec_family\": \"generic\",\n    \"error_message\": \"the third argument should be >= 10000\",\n    \"target\": {\n      \"class\": \"com.google.android.vending.licensing.AESObfuscator\",\n      \"method\": \"<init>\",\n      \"source_file_path\": \"PlayLicensingOrig/src/com/google/android/vending/licensing/AESObfuscator.java\"\n    },\n    \"reported_violation\": \"UnsatisfiedConstraint\"\n  },\n  \"validated_claims\": [\n    {\n      \"claim_id\": \"CLM-001\",\n      \"statement\": \"AESObfuscator imports and constructs javax.crypto.spec.PBEKeySpec with four arguments, using literal values 1024 for iterationCount and 256 for keyLength.\",\n      \"epistemic_status\": \"confirmed\",\n      \"evidence_ids\": [\n        \"SRC-001\"\n      ]\n    },\n    {\n      \"claim_id\": \"CLM-002\",\n      \"statement\": \"The PBEKeySpec CrySL contract requires a four-argument construction with iterationCount at least 10000, randomized salt provenance, a non-String and non-hard-coded password, and a later clearPassword() call.\",\n      \"epistemic_status\": \"confirmed\",\n      \"evidence_ids\": [\n        \"SPEC-001\",\n        \"WEB-004\"\n      ]\n    },\n    {\n      \"claim_id\": \"CLM-003\",\n      \"statement\": \"LicenceModule provides AESObfuscator with a statically fixed 20-byte salt array, the application package name, and a device identifier.\",\n      \"epistemic_status\": \"confirmed\",\n      \"evidence_ids\": [\n        \"SRC-006\",\n        \"CALL-001\"\n      ]\n    },\n    {\n      \"claim_id\": \"CLM-004\",\n      \"statement\": \"The constructed PBEKeySpec is consumed by SecretKeyFactory.generateSecret, whose encoded output is converted to an AES SecretKeySpec used to initialize encryption and decryption ciphers.\",\n      \"epistemic_status\": \"confirmed\",\n      \"evidence_ids\": [\n        \"SRC-001\"\n      ]\n    },\n    {\n      \"claim_id\": \"CLM-005\",\n      \"statement\": \"No clearPassword() invocation occurs in the complete reviewed AESObfuscator constructor after the local PBEKeySpec construction.\",\n      \"epistemic_status\": \"confirmed\",\n      \"evidence_ids\": [\n        \"SRC-001\"\n      ]\n    },\n    {\n      \"claim_id\": \"CLM-006\",\n      \"statement\": \"PreferenceObfuscator stores obfuscated strings in SharedPreferences and recovers stored strings through its configured Obfuscator.\",\n      \"epistemic_status\": \"confirmed\",\n      \"evidence_ids\": [\n        \"SRC-002\",\n        \"SRC-003\"\n      ]\n    },\n    {\n      \"claim_id\": \"CLM-007\",\n      \"statement\": \"The source requests a SecretKeyFactory named PBEWITHSHAAND256BITAES-CBC-BC, but the supplied evidence does not establish the provider selected at runtime or its behavior.\",\n      \"epistemic_status\": \"inferred\",\n      \"evidence_ids\": [\n        \"SRC-001\",\n        \"WEB-002\"\n      ]\n    }\n  ],\n  \"adjudication\": {\n    \"generation_status\": \"supported_for_review\",\n    \"forward_compatibility_strategy\": \"Repair the confirmed PBEKeySpec contract violations together: raise the iteration count to at least 10000, clear the locally constructed PBEKeySpec password in cleanup after key generation, and replace the caller-supplied fixed salt with cryptographically randomized salt material that remains available for later decryption. Because the derived key protects persisted SharedPreferences values, the patch must retain decryption of records written with the legacy fixed-salt/1024-iteration configuration, then write or migrate records using a self-identifying/versioned configuration. The reviewer must approve the legacy-read and migration/retention policy before publication.\",\n    \"review_assumptions\": [\n      \"The detector rendered the threshold message, and the reviewed source independently corroborates the reported constraint violation: the resolved javax.crypto.spec.PBEKeySpec four-argument construction passes literal iterationCount 1024, below the rule's 10000 minimum (CLM-001, CLM-002).\",\n      \"The same reviewed path establishes additional PBEKeySpec contract violations outside the reported constraint: a resolved caller supplies a fixed salt (CLM-003), and the local PBEKeySpec is not cleared after use (CLM-005). These are not folded into the reported iteration-count cause.\",\n      \"The derived PBE key reaches AES cipher initialization, so the weak derivation configuration affects the encryption/decryption behavior rather than being dead local code (CLM-004).\",\n      \"The examined repository scope identifies SharedPreferences persistence through the Obfuscator interface (CLM-006). It is bounded and complete for identified callers, but does not establish the contract for already persisted values or consumers outside that scope.\",\n      \"The password's notHardCoded predicate remains undecided because the supplied rule does not define that predicate's analysis semantics; this does not negate the independently confirmed iteration, salt, and cleanup violations.\",\n      \"The exact SecretKeyFactory provider remains runtime-dependent (CLM-007); the official API documentation supports that provider/KeySpec behavior is provider-specific, not that a particular Android runtime will accept the updated configuration.\"\n    ],\n    \"cause_status\": \"confirmed\",\n    \"decision\": \"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\n    \"blocking_for_generation\": [],\n    \"blocking_for_publication\": [\n      {\n        \"discharged_by_pipeline_validation\": false,\n        \"kind\": \"Persisted-value compatibility and migration review\",\n        \"supporting_claim_ids\": [\n          \"CLM-001\",\n          \"CLM-003\",\n          \"CLM-004\",\n          \"CLM-006\"\n        ],\n        \"category\": \"compatibility_contract\",\n        \"description\": \"Changing the iteration count and fixed salt changes the derived AES key. Existing SharedPreferences values written through PreferenceObfuscator may consequently become undecryptable unless the patch preserves a legacy-read path and safely migrates or version-tags values. The pipeline can build and unit-test a proposed implementation, but cannot establish the contract for persisted values or unexamined consumers.\"\n      },\n      {\n        \"discharged_by_pipeline_validation\": false,\n        \"kind\": \"Supported-runtime provider behavior review\",\n        \"supporting_claim_ids\": [\n          \"CLM-004\",\n          \"CLM-007\"\n        ],\n        \"category\": \"runtime_behavior\",\n        \"description\": \"The patch must preserve operation on supported Android/provider combinations for the requested PBEWITHSHAAND256BITAES-CBC-BC SecretKeyFactory and the updated PBEKeySpec parameters. Compilation and unit tests do not exercise every deployed provider or device runtime.\"\n      },\n      {\n        \"discharged_by_pipeline_validation\": false,\n        \"kind\": \"Legacy-data handling decision\",\n        \"supporting_claim_ids\": [\n          \"CLM-003\",\n          \"CLM-006\"\n        ],\n        \"category\": \"maintainer_decision\",\n        \"description\": \"A reviewer must decide the acceptable legacy-data policy: decrypt and migrate existing values, retain a compatibility window, or deliberately invalidate them. The patch must not silently change this behavior without that decision.\"\n      }\n    ],\n    \"compatibility_status\": \"regression_risk\",\n    \"required_tests\": [\n      \"Add a unit test that verifies the updated constructor uses an iteration count of at least 10000 and clears the PBEKeySpec password after key derivation.\",\n      \"Add tests that verify newly written values round-trip using the randomized, retained salt configuration.\",\n      \"Add fixture-based compatibility tests for values encrypted under the legacy fixed-salt/1024-iteration configuration, covering the approved legacy-read and migration/invalidation policy.\",\n      \"Run the patched module Gradle build, unit-test task, Android test-source compilation, and deterministic source-level recheck of the reported iteration-count predicate.\"\n    ],\n    \"scope_status\": \"complete\",\n    \"confirmed_cause\": \"The reported constraint is violated: AESObfuscator constructs the governed four-argument javax.crypto.spec.PBEKeySpec with literal iterationCount 1024, while the verified PBEKeySpec rule requires iterationCount >= 10000 (CLM-001, CLM-002). Independently, the resolved caller supplies a static salt and the constructor omits the required clearPassword() lifecycle step (CLM-003, CLM-005).\",\n    \"cause_rule_section\": \"constraint\",\n    \"decision_claim_ids\": [\n      \"CLM-001\",\n      \"CLM-002\",\n      \"CLM-003\",\n      \"CLM-004\",\n      \"CLM-005\",\n      \"CLM-006\"\n    ],\n    \"detector_violation\": \"confirmed\",\n    \"publication_status\": \"blocked\",\n    \"required_edit_categories\": [\n      \"Increase the PBEKeySpec iteration-count argument to the verified minimum or stronger approved value.\",\n      \"Replace the resolved fixed caller salt with cryptographically randomized salt material that is retained or encoded so future decryption can select it.\",\n      \"Add PBEKeySpec clearPassword() cleanup after generateSecret, including failure-safe cleanup semantics.\",\n      \"Implement an approved persisted-value compatibility, versioning, and migration strategy across the constructor/caller/storage path.\"\n    ],\n    \"runtime_security_impact\": \"confirmed\",\n    \"authorized_behavior_change\": {\n      \"authorized\": false,\n      \"description\": \"No case policy authorizes the compatibility-affecting choice among legacy decryption, migration, or invalidation. Security remediation is supported for review, but publication requires approval of the persisted-value behavior change.\",\n      \"policy_reference\": \"No case_policy authorization supplied\"\n    }\n  },\n  \"exact_source_manifest\": [\n    {\n      \"evidence_id\": \"SRC-001\",\n      \"source_file_path\": \"PlayLicensingOrig/src/com/google/android/vending/licensing/AESObfuscator.java\",\n      \"kind\": \"target_source\",\n      \"sha256\": \"e6f1fd56e3e1de1f02dabd8666ff60fd1d2762b934b41cf7da17ad2d5b76ab5b\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-002\",\n      \"source_file_path\": \"PlayLicensingOrig/src/com/google/android/vending/licensing/Obfuscator.java\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"8b0c13d6a3a0fa16da4d3537c1facec12dd485789bde1739dc557a0e26c8855d\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-003\",\n      \"source_file_path\": \"PlayLicensingOrig/src/com/google/android/vending/licensing/PreferenceObfuscator.java\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"d4972dca4f7c13fa6237df5255884e737534fbb5fa1077700c5fb1fe5c9de496\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-004\",\n      \"source_file_path\": \"PlayLicensingOrig/src/com/google/android/vending/licensing/ValidationException.java\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"2112931d2582324f32e8cb56feacdb9291d1668736f996a4f50a5ba822c9999b\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-005\",\n      \"source_file_path\": \"myExpenses/src/debug/java/org/totschnig/myexpenses/testutils/MockLicenceModule.kt\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"9624f42bdb0cb7daafeaa73e761178a32c1229056944fdce132a37383007ec41\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-006\",\n      \"source_file_path\": \"myExpenses/src/main/java/org/totschnig/myexpenses/di/LicenceModule.kt\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"e121725de2671d8e40a60960739c23688d2e2d735bf9397ceddb92b2fa213faa\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"CALLEE-001\",\n      \"source_file_path\": \"PlayStoreApi/src/main/java/org/totschnig/playstoreapi/AndroidPublisherHelper.kt\",\n      \"kind\": \"callee_definition\",\n      \"sha256\": \"0aa4a78db322b9e44dcb053d2ec055d51086224660ce5b98b250f9c2516b68e1\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"CALL-001\",\n      \"source_file_path\": \"myExpenses/src/main/java/org/totschnig/myexpenses/di/LicenceModule.kt\",\n      \"kind\": \"resolved_caller\",\n      \"sha256\": \"1a5a718fcdd785f254d1d3c3c1da259335d27bf1eb9636a3cf44a5eec66cfc32\",\n      \"exact_source_available\": false\n    },\n    {\n      \"evidence_id\": \"CALLEE-002\",\n      \"source_file_path\": \"myExpenses/src/main/java/org/totschnig/myexpenses/util/Utils.java\",\n      \"kind\": \"callee_definition\",\n      \"sha256\": \"1594b8742ff646c718e6466745eb54686f946fd315c9903e9fa74413c0fa6613\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"TEST-001\",\n      \"source_file_path\": \"myExpenses/src/androidTest/java/org/totschnig/myexpenses/MyTestRunner.kt\",\n      \"kind\": \"test_source\",\n      \"sha256\": \"8708fb91d2254e2855877b92eb14db848b09c21c41a6c3c6b9cdb1de2c1edf17\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-007\",\n      \"source_file_path\": \"jaxb-patch/src/main/java/com/sun/xml/bind/v2/util/XmlFactory.java\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"faba55e3bf0ea148bac90b5d6672dc0058d4f0d21d9aa5e4c9e91476b8251891\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-008\",\n      \"source_file_path\": \"myExpenses/src/main/java/org/totschnig/myexpenses/activity/SyncBackendSetupActivity.kt\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"fcf36613c1a77217cf77ad73dbf73aed74830a9859deccb139aa3a9bac8d5b01\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-009\",\n      \"source_file_path\": \"myExpenses/src/main/java/org/totschnig/myexpenses/compose/PieChart.kt\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"c42d56d303a5750c75c6540b8f19c2f1479879ef236698ae92f9cca560cd9678\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-010\",\n      \"source_file_path\": \"myExpenses/src/main/java/org/totschnig/myexpenses/preference/PreferenceAccessor.kt\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"80bce15c4a034666320ad860f7d44855598283d8d02b667bd1e2359949c86c60\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-011\",\n      \"source_file_path\": \"myExpenses/src/main/java/org/totschnig/myexpenses/util/ads/BaseAdHandlerImpl.kt\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"9518767ce7b094a9d33191dc5a6a8b2e430b84a7629be000ac39926201b8bdec\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-012\",\n      \"source_file_path\": \"myExpenses/src/main/java/org/totschnig/myexpenses/util/ads/WaterfallAdHandler.kt\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"f7a5ed47561725a39a8a4ba6b265d76052438becffaa69a932817a916a954a9d\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-013\",\n      \"source_file_path\": \"myExpenses/src/main/java/org/totschnig/myexpenses/util/crypt/EncryptionHelper.java\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"75ff0e5a3a288b596d694fa4455f2eec64c7fac4d2a081c04f41526c3641e82a\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-014\",\n      \"source_file_path\": \"myExpenses/src/main/java/org/totschnig/myexpenses/viewmodel/MyExpensesViewModel.kt\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"db69a649814fce726620a69210e84c7145d57742feed681eaab5fcab6e5d5dcf\",\n      \"exact_source_available\": true\n    }\n  ],\n  \"established_test_source_roots\": [\n    \"myExpenses/src/androidTest/java\",\n    \"myExpenses/src/test/java\",\n    \"ocr/src/test/java\",\n    \"preferences/src/androidTest/java\",\n    \"webui/src/androidTest/java\"\n  ],\n  \"repository_has_test_source_set\": true,\n  \"test_classpath\": {\n    \"module_build_file\": \"myExpenses/build.gradle\",\n    \"declared_dependencies\": [\n      \"androidx.activity:activity-compose\",\n      \"androidx.activity:activity-ktx\",\n      \"androidx.appcompat:appcompat\",\n      \"androidx.arch.core:core-testing\",\n      \"androidx.browser:browser\",\n      \"androidx.cardview:cardview\",\n      \"androidx.compose.animation:animation-graphics\",\n      \"androidx.compose.material3.adaptive:adaptive-navigation\",\n      \"androidx.compose.material3:material3\",\n      \"androidx.compose.material3:material3-adaptive-navigation-suite\",\n      \"androidx.compose.material3:material3-window-size-class\",\n      \"androidx.compose.material:material-icons-extended\",\n      \"androidx.compose.runtime:runtime-livedata\",\n      \"androidx.compose.ui:ui\",\n      \"androidx.compose.ui:ui-test-junit4\",\n      \"androidx.compose.ui:ui-tooling\",\n      \"androidx.compose.ui:ui-tooling-preview\",\n      \"androidx.compose:compose-bom\",\n      \"androidx.constraintlayout:constraintlayout\",\n      \"androidx.core:core-ktx\",\n      \"androidx.core:core-remoteviews\",\n      \"androidx.datastore:datastore-preferences\",\n      \"androidx.documentfile:documentfile\",\n      \"androidx.drawerlayout:drawerlayout\",\n      \"androidx.fragment:fragment-ktx\",\n      \"androidx.fragment:fragment-testing\",\n      \"androidx.fragment:fragment-testing-manifest\",\n      \"androidx.gridlayout:gridlayout\",\n      \"androidx.legacy:legacy-support-v4\",\n      \"androidx.lifecycle:lifecycle-common-java8\",\n      \"androidx.lifecycle:lifecycle-extensions\",\n      \"androidx.lifecycle:lifecycle-livedata-ktx\",\n      \"androidx.lifecycle:lifecycle-runtime-compose\",\n      \"androidx.lifecycle:lifecycle-runtime-ktx\",\n      \"androidx.lifecycle:lifecycle-viewmodel-compose\",\n      \"androidx.lifecycle:lifecycle-viewmodel-ktx\",\n      \"androidx.navigation:navigation-compose\",\n      \"androidx.paging:paging-compose\",\n      \"androidx.recyclerview:recyclerview\",\n      \"androidx.security:security-crypto\",\n      \"androidx.sqlite:sqlite-framework\",\n      \"androidx.sqlite:sqlite-ktx\",\n      \"androidx.test.espresso.idling:idling-concurrent\",\n      \"androidx.test.espresso:espresso-contrib\",\n      \"androidx.test.espresso:espresso-core\",\n      \"androidx.test.espresso:espresso-idling-resource\",\n      \"androidx.test.espresso:espresso-intents\",\n      \"androidx.test.ext:junit\",\n      \"androidx.test:core\",\n      \"androidx.test:orchestrator\",\n      \"androidx.test:rules\",\n      \"androidx.test:runner\",\n      \"androidx.viewpager2:viewpager2\",\n      \"androidx.work:work-runtime-ktx\",\n      \"androidx.work:work-testing\",\n      \"app.cash.copper:copper-flow\",\n      \"app.futured.donut:donut\",\n      \"app.futured.donut:donut-compose\",\n      \"ch.acra:acra-core\",\n      \"ch.acra:acra-dialog\",\n      \"ch.acra:acra-mail\",\n      \"com.adevinta.android:barista\",\n      \"com.android.tools:desugar_jdk_libs_nio\",\n      \"com.evernote:android-state\",\n      \"com.evernote:android-state-processor\",\n      \"com.github.adrielcafe:PageIndicatorView\",\n      \"com.github.livefront.sealed-enum:ksp\",\n      \"com.github.livefront.sealed-enum:runtime\",\n      \"com.github.mtotschnig:Android-Image-Cropper\",\n      \"com.github.mtotschnig:Caldroid\",\n      \"com.github.mtotschnig:FontDrawable\",\n      \"com.github.mtotschnig:MPAndroidChart\",\n      \"com.github.mtotschnig:SimpleDialogFragments\",\n      \"com.github.mtotschnig:easypermissions-ktx\",\n      \"com.github.tony19:logback-android\",\n      \"com.google.accompanist:accompanist-drawablepainter\",\n      \"com.google.android.flexbox:flexbox\",\n      \"com.google.android.gms:play-services-base\",\n      \"com.google.android.material:material\",\n      \"com.google.code.gson:gson\",\n      \"com.google.dagger:dagger\",\n      \"com.google.dagger:dagger-compiler\",\n      \"com.google.guava:guava\",\n      \"com.google.mlkit:vision-interfaces\",\n      \"com.google.truth:truth\",\n      \"com.itextpdf:itextpdf\",\n      \"com.jakewharton.hugo:hugo-plugin\",\n      \"com.jakewharton.timber:timber\",\n      \"com.squareup.leakcanary:leakcanary-android\",\n      \"com.squareup.okhttp3:logging-interceptor\",\n      \"com.squareup.phrase:phrase\",\n      \"com.squareup.picasso:picasso\",\n      \"com.squareup.retrofit2:converter-gson\",\n      \"com.squareup.retrofit2:retrofit\",\n      \"de.cketti.mailto:email-intent-builder\",\n      \"io.arrow-kt:arrow-core\",\n      \"junit:junit\",\n      \"org.apache.commons:commons-collections4\",\n      \"org.apache.commons:commons-csv\",\n      \"org.apache.commons:commons-lang3\",\n      \"org.apache.commons:commons-text\",\n      \"org.jetbrains.kotlin:kotlin-reflect\",\n      \"org.jetbrains.kotlin:kotlin-test-junit\",\n      \"org.jetbrains.kotlinx:kotlinx-coroutines-android\",\n      \"org.jetbrains.kotlinx:kotlinx-html\",\n      \"org.jetbrains.kotlinx:kotlinx-serialization-json\",\n      \"org.mockito.kotlin:mockito-kotlin\",\n      \"org.mockito:mockito-android\",\n      \"org.mockito:mockito-core\",\n      \"org.robolectric:robolectric\",\n      \"org.slf4j:slf4j-api\",\n      \"org.yaml:snakeyaml\",\n      \"pl.pragmatists:JUnitParams\",\n      \"sh.calvin.reorderable:reorderable\",\n      \"tools.fastlane:screengrab\"\n    ],\n    \"always_available_prefixes\": [\n      \"java.\",\n      \"javax.\",\n      \"jakarta.\",\n      \"kotlin.\",\n      \"android.\",\n      \"dalvik.\",\n      \"org.w3c.\",\n      \"org.xml.\",\n      \"org.json.\"\n    ],\n    \"rule\": \"A generated test may import the repository's own packages, the always-available prefixes, and the libraries among declared_dependencies. kotlin.test is not always available: it needs a declared org.jetbrains.kotlin:kotlin-test* artifact. Anything else does not compile in this module, and adding it would mean editing the build file, which the finding does not authorise.\"\n  },\n  \"case_policy\": {},\n  \"previous_attempts_of_this_finding\": [\n    {\n      \"run\": \"run_20261006_223750\",\n      \"ended_at\": \"build\",\n      \"failure_signatures\": [\n        \"build:timeout_after_<n>s\"\n      ],\n      \"details\": [\n        {\n          \"signature\": \"build:timeout_after_<n>s\",\n          \"detail\": \"timeout_after_1800s\"\n        }\n      ]\n    },\n    {\n      \"run\": \"run_20261009_012517\",\n      \"ended_at\": \"build\",\n      \"failure_signatures\": [\n        \"build:timeout_after_<n>s\"\n      ],\n      \"details\": [\n        {\n          \"signature\": \"build:timeout_after_<n>s\",\n          \"detail\": \"timeout_after_1800s\"\n        }\n      ]\n    }\n  ]\n}\n</planning_data>",
+  "context": {
+    "finding_id": "com.google.android.vending.licensing.AESObfuscator:::<init>:::PBEKeySpecSpec:::UnsatisfiedConstraint:::the third argument should be >= 10000",
+    "stage": "patch_planning",
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "context_builder_version": "2.12",
+    "semantic_resolver_version": "tree-sitter-semantic-v2",
+    "section_telemetry": {
+      "finding": {
+        "characters": 504,
+        "approx_tokens": 126,
+        "sha256": "2bf1c46d5d5c5e5a91f350e8e4dc8e331917faddc50bf9ab285d0404fdb53c5b"
+      },
+      "validated_claims": {
+        "characters": 1824,
+        "approx_tokens": 456,
+        "sha256": "80163807e3844359d50c3242e186cc5c5b0d8e2d7d6e2c0c1bd0e9ac5b0baa61"
+      },
+      "adjudication": {
+        "characters": 6122,
+        "approx_tokens": 1530,
+        "sha256": "0ef71238d4009be7c25d793f445d5b672b264fb7b3753751a585eff84ba5a617"
+      },
+      "exact_source_manifest": {
+        "characters": 4595,
+        "approx_tokens": 1149,
+        "sha256": "e26096050f2d5298efd9af079a2b922404790f026b5d573ea7c9191325a6c8a5"
+      },
+      "established_test_source_roots": {
+        "characters": 146,
+        "approx_tokens": 36,
+        "sha256": "609e2e819374fcba5aeedc0d1fdd9f5f92e3dec39533da3d26675b20f75367ff"
+      },
+      "repository_has_test_source_set": {
+        "characters": 4,
+        "approx_tokens": 1,
+        "sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      },
+      "test_classpath": {
+        "characters": 4728,
+        "approx_tokens": 1182,
+        "sha256": "61dc2df0dc2d754122668783c1b081384f797ac772e65b86b6bf0e52b9b55b1d"
+      },
+      "case_policy": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "previous_attempts_of_this_finding": {
+        "characters": 367,
+        "approx_tokens": 92,
+        "sha256": "2dd3bb0d34bc360d9ba9481377756e592ee96b66c341823fdbcff5c6309a67f4"
+      }
+    }
+  },
+  "input_sha256": "0cc2e13379f843e7c3b716ba6a4d4ae7ee864bc4f1da043144234eab1dc8c4e7"
+}

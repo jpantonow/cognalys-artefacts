@@ -1,0 +1,128 @@
+{
+  "format_version": 1,
+  "key": "6453f5a989c756b3560c215d737e16730a87840bda0ecd23d802986b399f9daf",
+  "created_at": "2026-09-02T13:57:19.124361-03:00",
+  "request": {
+    "provider": "openai",
+    "endpoint": "https://api.openai.com/v1",
+    "model": "gpt-5.6-terra",
+    "prompt": "Generate all edits required for target_file by target_plan. Use previous_file_contracts to keep cross-file APIs consistent. Persisted file-format behavior is outside the authorized change.\n\n{\n  \"decision\": \"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\n  \"target_file\": \"src/se/bitcraze/crazyfliecontrol/bootloader/TLSSocketFactory.java\",\n  \"target_plan\": [\n    {\n      \"source_file_path\": \"src/se/bitcraze/crazyfliecontrol/bootloader/TLSSocketFactory.java\",\n      \"symbol\": \"TLSSocketFactory.enableTLSOnSocket and a private protocol-filtering helper\",\n      \"reason\": \"Replace the fixed enabled-protocol array with filtering derived from SSLSocket.getEnabledProtocols(). Remove only explicit legacy SSL-family names and TLSv1, TLSv1.0, and TLSv1.1; retain provider-enabled TLSv1.2, TLSv1.3, and unknown future protocol names. Fail closed with an SSL/IO failure when filtering leaves no enabled protocol. Retain SSLContext.getInstance(\\\"TLS\\\"), context initialization, existing socket-factory delegation, and trust/certificate/hostname-verification behavior.\",\n      \"create_new_file\": false,\n      \"edit_category\": \"Socket-layer protocol filtering and fail-closed handling\",\n      \"supporting_claim_ids\": [\n        \"C-001\",\n        \"C-002\",\n        \"C-003\",\n        \"C-004\",\n        \"C-007\",\n        \"C-008\"\n      ]\n    }\n  ],\n  \"source\": \"package se.bitcraze.crazyfliecontrol.bootloader;\\n\\nimport java.io.IOException;\\nimport java.net.InetAddress;\\nimport java.net.Socket;\\nimport java.net.UnknownHostException;\\nimport java.security.KeyManagementException;\\nimport java.security.NoSuchAlgorithmException;\\n\\nimport javax.net.ssl.SSLContext;\\nimport javax.net.ssl.SSLSocket;\\nimport javax.net.ssl.SSLSocketFactory;\\n\\n/**\\n * @author fkrauthan\\n * \\n * https://gist.github.com/fkrauthan/ac8624466a4dee4fd02f#file-tlssocketfactory-java\\n * \\n */\\npublic class TLSSocketFactory extends SSLSocketFactory {\\n\\n    private SSLSocketFactory internalSSLSocketFactory;\\n\\n    public TLSSocketFactory() throws KeyManagementException, NoSuchAlgorithmException {\\n        SSLContext context = SSLContext.getInstance(\\\"TLS\\\");\\n        context.init(null, null, null);\\n        internalSSLSocketFactory = context.getSocketFactory();\\n    }\\n\\n    @Override\\n    public String[] getDefaultCipherSuites() {\\n        return internalSSLSocketFactory.getDefaultCipherSuites();\\n    }\\n\\n    @Override\\n    public String[] getSupportedCipherSuites() {\\n        return internalSSLSocketFactory.getSupportedCipherSuites();\\n    }\\n\\n    @Override\\n    public Socket createSocket() throws IOException {\\n        return enableTLSOnSocket(internalSSLSocketFactory.createSocket());\\n    }\\n\\n    @Override\\n    public Socket createSocket(Socket s, String host, int port, boolean autoClose) throws IOException {\\n        return enableTLSOnSocket(internalSSLSocketFactory.createSocket(s, host, port, autoClose));\\n    }\\n\\n    @Override\\n    public Socket createSocket(String host, int port) throws IOException, UnknownHostException {\\n        return enableTLSOnSocket(internalSSLSocketFactory.createSocket(host, port));\\n    }\\n\\n    @Override\\n    public Socket createSocket(String host, int port, InetAddress localHost, int localPort) throws IOException, UnknownHostException {\\n        return enableTLSOnSocket(internalSSLSocketFactory.createSocket(host, port, localHost, localPort));\\n    }\\n\\n    @Override\\n    public Socket createSocket(InetAddress host, int port) throws IOException {\\n        return enableTLSOnSocket(internalSSLSocketFactory.createSocket(host, port));\\n    }\\n\\n    @Override\\n    public Socket createSocket(InetAddress address, int port, InetAddress localAddress, int localPort) throws IOException {\\n        return enableTLSOnSocket(internalSSLSocketFactory.createSocket(address, port, localAddress, localPort));\\n    }\\n\\n    private Socket enableTLSOnSocket(Socket socket) {\\n        if(socket != null && (socket instanceof SSLSocket)) {\\n            ((SSLSocket) socket).setEnabledProtocols(new String[] {\\\"TLSv1.1\\\", \\\"TLSv1.2\\\"});\\n        }\\n        return socket;\\n    }\\n}\",\n  \"new_file\": false,\n  \"shared_plan\": {\n    \"affected_symbols\": [\n      \"BootloaderActivity.DownloadTask.downloadFile\",\n      \"FirmwareDownloader.downloadUrl\",\n      \"TLSSocketFactory.enableTLSOnSocket and a private protocol-filtering helper\"\n    ],\n    \"required_edits\": [\n      {\n        \"source_file_path\": \"src/se/bitcraze/crazyfliecontrol/bootloader/TLSSocketFactory.java\",\n        \"symbol\": \"TLSSocketFactory.enableTLSOnSocket and a private protocol-filtering helper\",\n        \"reason\": \"Replace the fixed enabled-protocol array with filtering derived from SSLSocket.getEnabledProtocols(). Remove only explicit legacy SSL-family names and TLSv1, TLSv1.0, and TLSv1.1; retain provider-enabled TLSv1.2, TLSv1.3, and unknown future protocol names. Fail closed with an SSL/IO failure when filtering leaves no enabled protocol. Retain SSLContext.getInstance(\\\"TLS\\\"), context initialization, existing socket-factory delegation, and trust/certificate/hostname-verification behavior.\",\n        \"create_new_file\": false,\n        \"edit_category\": \"Socket-layer protocol filtering and fail-closed handling\",\n        \"supporting_claim_ids\": [\n          \"C-001\",\n          \"C-002\",\n          \"C-003\",\n          \"C-004\",\n          \"C-007\",\n          \"C-008\"\n        ]\n      },\n      {\n        \"source_file_path\": \"src/se/bitcraze/crazyfliecontrol/bootloader/BootloaderActivity.java\",\n        \"symbol\": \"BootloaderActivity.DownloadTask.downloadFile\",\n        \"reason\": \"Apply the existing TLSSocketFactory to the affected HttpsURLConnection instance rather than changing trust or verification behavior. Preserve the download flow and ensure the hardened socket-layer behavior is scoped to the release/firmware HTTPS connection that uses this factory.\",\n        \"create_new_file\": false,\n        \"edit_category\": \"Connection-scoped HTTPS socket-factory installation\",\n        \"supporting_claim_ids\": [\n          \"C-003\",\n          \"C-005\",\n          \"C-006\"\n        ]\n      },\n      {\n        \"source_file_path\": \"src/se/bitcraze/crazyfliecontrol/bootloader/FirmwareDownloader.java\",\n        \"symbol\": \"FirmwareDownloader.downloadUrl\",\n        \"reason\": \"Apply the existing TLSSocketFactory to the affected HttpsURLConnection instance, preserving the metadata-download flow while using the hardened socket-layer protocol filtering for this HTTPS connection.\",\n        \"create_new_file\": false,\n        \"edit_category\": \"Connection-scoped HTTPS socket-factory installation\",\n        \"supporting_claim_ids\": [\n          \"C-003\",\n          \"C-005\",\n          \"C-006\"\n        ]\n      }\n    ],\n    \"required_tests\": [],\n    \"compatibility_policy_required\": false,\n    \"scope_evidence\": [\n      \"Claim IDs: C-001, C-003, C-005, C-006\"\n    ]\n  },\n  \"case_migration_policy\": {\n    \"authorized\": true,\n    \"usage_classification\": \"protocol\",\n    \"scope\": \"TLS transport configuration owned by the application; do not weaken certificate or hostname verification.\",\n    \"strategy\": \"Preserve the provider-selected generic TLS context so later protocol versions remain negotiable. Enforce the security property at the connection/socket layer by removing only explicit legacy protocol names (SSL variants, TLSv1, and TLSv1.0/TLSv1.1) from the provider-enabled protocols. Start from the provider's enabled protocols rather than constructing a closed TLSv1.2/TLSv1.3 allowlist, retain unknown future TLS versions, and fail closed if filtering leaves no protocol.\",\n    \"finding_semantics\": \"A literal-only rule may continue to report SSLContext('TLS') even when effective connections reject deprecated versions. Do not claim the detector is silenced unless the generated patch is rerun through the analyzer.\",\n    \"consumer_scope\": \"signature_preserving_internal_transport_change\",\n    \"forbidden_changes\": [\n      \"Do not replace the generic context with TLSv1.2 or TLSv1.3.\",\n      \"Do not create a closed allowlist containing only today's TLS versions.\",\n      \"Do not enable protocols that the provider had disabled by default.\",\n      \"Do not change trust managers, certificate validation, or hostname verification.\"\n    ],\n    \"required_tests\": [\n      \"Legacy SSL, TLSv1, TLSv1.0, and TLSv1.1 names are removed.\",\n      \"TLSv1.2 and TLSv1.3 remain when originally enabled.\",\n      \"An unknown future TLS protocol name remains enabled.\",\n      \"Filtering fails closed when no acceptable protocol remains.\"\n    ],\n    \"review_fallback\": \"Generate MULTI_FILE_FIX_PROPOSED_FOR_REVIEW when the local transport edit and tests are complete but endpoint/runtime validation or analyzer acceptance remains unresolved.\"\n  },\n  \"previous_validation_feedback\": {},\n  \"previous_file_contracts\": [],\n  \"digest_contract_assessment\": {\n    \"security_relevance\": \"false\",\n    \"contract_kind\": \"unknown\",\n    \"expected_digest_source\": \"\",\n    \"backend_repository_available\": false,\n    \"backend_change_required\": false,\n    \"client_only_change_safe\": false,\n    \"rollout_strategy\": \"\",\n    \"pull_request_note\": \"\"\n  },\n  \"review_only\": true\n}\n\nREQUIRED JSON SCHEMA:\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"decision\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\"\n      ]\n    },\n    \"source_file_path\": {\n      \"type\": \"string\"\n    },\n    \"explanation\": {\n      \"type\": \"string\"\n    },\n    \"edits\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"source_file_path\": {\n            \"type\": \"string\",\n            \"description\": \"The requested repository-relative path.\"\n          },\n          \"symbol\": {\n            \"type\": \"string\"\n          },\n          \"edit_kind\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"method\",\n              \"declaration\",\n              \"constant\",\n              \"test\",\n              \"create\",\n              \"delete\"\n            ]\n          },\n          \"original_code\": {\n            \"type\": \"string\",\n            \"description\": \"Exact existing source block.\"\n          },\n          \"corrected_code\": {\n            \"type\": \"string\",\n            \"description\": \"Complete replacement source block; empty only for edit_kind=delete.\"\n          },\n          \"reason\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"source_file_path\",\n          \"symbol\",\n          \"edit_kind\",\n          \"original_code\",\n          \"corrected_code\",\n          \"reason\"\n        ],\n        \"additionalProperties\": false\n      }\n    },\n    \"provided_contracts\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"required_contracts\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"required_tests\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"manual_review_required\": {\n      \"type\": \"boolean\"\n    },\n    \"review_assumptions\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"confidence\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"high\",\n        \"medium\",\n        \"low\"\n      ]\n    }\n  },\n  \"required\": [\n    \"decision\",\n    \"source_file_path\",\n    \"explanation\",\n    \"edits\",\n    \"provided_contracts\",\n    \"required_contracts\",\n    \"required_tests\",\n    \"manual_review_required\",\n    \"review_assumptions\",\n    \"confidence\"\n  ],\n  \"additionalProperties\": false\n}",
+    "system_prompt": "Generate edits for exactly one file in an atomic coordinated Java/Kotlin fix. Return JSON only. For an existing file, copy every original_code verbatim from the supplied target source. For new_file=true, emit exactly one edit_kind=create with an empty original_code and the complete file in corrected_code. Do not edit another path. Compatibility uncertainty must be recorded in review_assumptions and must not cause abstention for a review-only decision. Preserve every existing public or protected method signature unless the policy explicitly authorizes an API break. Keep checked throws/catch contracts compilable across changed callers and callees. Kotlin helpers that are not an intended external API must be declared internal or private; never rely on Kotlin's implicit public visibility for a migration seam. A new declaration's callable scope is fixed by the brace nesting of its original_code anchor, not by how corrected_code is indented. If a new function or property will be called unqualified from another file or from a different class in this same edit batch (including a coordinated test file), the chosen anchor must already sit at file top-level -- outside every class/object/interface body. A helper written with no leading indentation does not become a top-level declaration merely because it looks like one; it inherits the nesting of whatever original_code it replaces. A sibling nested class that is not declared inner has no implicit access to another nested class's or the outer class's instance members. Do not retain a whole owner object merely to replace a retained crypto primitive unless lifecycle evidence and dispose tests require it. Dispose or wipe replaced sensitive wrappers before assignment. Prefer a package-private test seam over reflection. Use edit_kind=delete and corrected_code exactly empty for an intentional deletion such as an obsolete import. Never emit an empty corrected_code for another edit kind. Tamper tests must assert the concrete authentication-failure cause, and lifecycle-changing edits must test dispose behavior. Before adding tests to an existing test source, inspect the entire supplied file for calls to APIs that are absent from the supplied production sources. Never assume a historically stale test container compiles. Prefer another demonstrably compilable test source when the plan permits it; otherwise include only the minimal evidence-backed API migrations required for that edited test source to compile, and describe them explicitly in the edit reasons. When previous_validation_feedback marks verified or preexisting test debt and target_file is one of the diagnosed sources, repair each cited compiler error using only current APIs proven by supplied production declarations. Preserve test intent. Delete a diagnosed test file only if exact source proves it is wholly obsolete or duplicated and it contains no unique valid test behavior; otherwise migrate the failing lines. Do not perform unrelated cleanup. For a runtime discriminator, remove MessageDigest rather than changing its algorithm; preserve every known application-ID to configuration mapping, keep unknown legacy mappings explicit as review assumptions, and add non-reflective tests for known variants and the fallback behavior. Every file in shared_plan is generated separately. Do not claim that another planned file is excluded, omitted, or left as follow-up merely because this call may edit only target_file; use previous_file_contracts and required_contracts to coordinate it. When previous_validation_feedback.semantic_validation_retry is present, this exact target_file was already generated once for this fix and the assembled result failed the listed automated cross-file contract checks; treat every 'code' and its 'details' as a mandatory requirement this new draft must satisfy, not merely a suggestion.",
+    "json_mode": true,
+    "json_schema": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "enum": [
+            "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW"
+          ]
+        },
+        "source_file_path": {
+          "type": "string"
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "edits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source_file_path": {
+                "type": "string",
+                "description": "The requested repository-relative path."
+              },
+              "symbol": {
+                "type": "string"
+              },
+              "edit_kind": {
+                "type": "string",
+                "enum": [
+                  "method",
+                  "declaration",
+                  "constant",
+                  "test",
+                  "create",
+                  "delete"
+                ]
+              },
+              "original_code": {
+                "type": "string",
+                "description": "Exact existing source block."
+              },
+              "corrected_code": {
+                "type": "string",
+                "description": "Complete replacement source block; empty only for edit_kind=delete."
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "source_file_path",
+              "symbol",
+              "edit_kind",
+              "original_code",
+              "corrected_code",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "provided_contracts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "required_contracts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "required_tests": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "manual_review_required": {
+          "type": "boolean"
+        },
+        "review_assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "confidence": {
+          "type": "string",
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        }
+      },
+      "required": [
+        "decision",
+        "source_file_path",
+        "explanation",
+        "edits",
+        "provided_contracts",
+        "required_contracts",
+        "required_tests",
+        "manual_review_required",
+        "review_assumptions",
+        "confidence"
+      ],
+      "additionalProperties": false
+    },
+    "schema_name": "coordinated_file_draft",
+    "reasoning_effort": "high",
+    "max_output_tokens": 32768
+  },
+  "response": "{\"decision\":\"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\"source_file_path\":\"src/se/bitcraze/crazyfliecontrol/bootloader/TLSSocketFactory.java\",\"explanation\":\"The socket factory continues to use the provider-selected generic TLS SSLContext and existing factory delegation, but now derives enabled protocols from each provider-created SSLSocket. Legacy SSL-family protocols and TLSv1 through TLSv1.1 are removed while TLSv1.2, TLSv1.3, and unrecognized future protocol names remain available. An IOException prevents connection use when no acceptable enabled protocol remains.\",\"edits\":[{\"source_file_path\":\"src/se/bitcraze/crazyfliecontrol/bootloader/TLSSocketFactory.java\",\"symbol\":\"TLSSocketFactory.enableTLSOnSocket and private protocol-filtering helpers\",\"edit_kind\":\"method\",\"original_code\":\"    private Socket enableTLSOnSocket(Socket socket) {\\n        if(socket != null && (socket instanceof SSLSocket)) {\\n            ((SSLSocket) socket).setEnabledProtocols(new String[] {\\\"TLSv1.1\\\", \\\"TLSv1.2\\\"});\\n        }\\n        return socket;\\n    }\",\"corrected_code\":\"    private Socket enableTLSOnSocket(Socket socket) throws IOException {\\n        if(socket != null && (socket instanceof SSLSocket)) {\\n            SSLSocket sslSocket = (SSLSocket) socket;\\n            sslSocket.setEnabledProtocols(filterEnabledProtocols(sslSocket.getEnabledProtocols()));\\n        }\\n        return socket;\\n    }\\n\\n    private String[] filterEnabledProtocols(String[] enabledProtocols) throws IOException {\\n        int secureProtocolCount = 0;\\n        for (String protocol : enabledProtocols) {\\n            if (protocol != null && !isLegacyProtocol(protocol)) {\\n                secureProtocolCount++;\\n            }\\n        }\\n\\n        if (secureProtocolCount == 0) {\\n            throw new IOException(\\\"No secure TLS protocols are enabled\\\");\\n        }\\n\\n        String[] secureProtocols = new String[secureProtocolCount];\\n        int secureProtocolIndex = 0;\\n        for (String protocol : enabledProtocols) {\\n            if (protocol != null && !isLegacyProtocol(protocol)) {\\n                secureProtocols[secureProtocolIndex++] = protocol;\\n            }\\n        }\\n        return secureProtocols;\\n    }\\n\\n    private boolean isLegacyProtocol(String protocol) {\\n        return protocol.startsWith(\\\"SSL\\\")\\n                || \\\"TLSv1\\\".equals(protocol)\\n                || \\\"TLSv1.0\\\".equals(protocol)\\n                || \\\"TLSv1.1\\\".equals(protocol);\\n    }\",\"reason\":\"Replaces the fixed TLSv1.1/TLSv1.2 array with provider-derived filtering. The helper preserves every non-legacy provider-enabled protocol, including TLSv1.2, TLSv1.3, and future names, and throws IOException before setEnabledProtocols when no acceptable protocol remains. The private checked-throw change remains compilable because all existing createSocket overrides already declare IOException.\"}],\"provided_contracts\":[\"All TLSSocketFactory createSocket overloads retain their existing public signatures and configure returned SSLSocket instances with only provider-enabled, non-legacy protocols.\",\"TLSSocketFactory fails closed with IOException when an SSLSocket has no enabled protocol remaining after legacy-protocol filtering.\",\"The factory retains SSLContext.getInstance(\\\"TLS\\\"), default context initialization, and delegated cipher-suite/socket creation behavior.\"],\"required_contracts\":[\"BootloaderActivity and FirmwareDownloader must install this existing TLSSocketFactory only on their intended HttpsURLConnection instances without changing trust managers, certificate validation, or hostname verification.\",\"Connection callers must continue to handle the existing IOException contract from SSLSocketFactory socket creation.\"],\"required_tests\":[\"Verify SSL-family names, TLSv1, TLSv1.0, and TLSv1.1 are excluded from a provider-enabled protocol list.\",\"Verify TLSv1.2, TLSv1.3, and an unknown future protocol name remain after filtering.\",\"Verify a socket with only filtered legacy protocols causes an IOException before connection use.\",\"Verify the affected HTTPS download connections install TLSSocketFactory without changing hostname-verification or trust behavior.\"],\"manual_review_required\":true,\"review_assumptions\":[\"Provider protocol names use the standard uppercase SSL prefix and exact TLSv1, TLSv1.0, and TLSv1.1 spellings; unknown nonmatching protocol names must remain enabled by policy.\",\"The supplied target contains no existing test source suitable for adding the required protocol-filtering tests within this one-file edit; those tests must be supplied by the coordinated test validation.\",\"Endpoint compatibility and analyzer acceptance remain runtime validation concerns, including whether target Android TLS providers expose an acceptable protocol by default.\"],\"confidence\":\"high\"}"
+}

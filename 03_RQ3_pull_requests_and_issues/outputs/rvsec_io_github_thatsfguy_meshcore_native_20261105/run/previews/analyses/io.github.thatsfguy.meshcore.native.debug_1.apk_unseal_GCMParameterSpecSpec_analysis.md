@@ -1,0 +1,130 @@
+<!-- LOCAL LLM ANALYSIS PREVIEW: not intended for publication. -->
+
+# LLM analysis: `unseal`
+
+**Project:** `io.github.thatsfguy.meshcore.native.debug_1.apk`  
+**Class:** `io.github.thatsfguy.meshcore.android.storage.KeystoreSecretVault`  
+**Specification:** `GCMParameterSpecSpec`  
+**Decision:** `NO_SAFE_FIX`  
+**Review status:** `UNCONFIRMED_FINDING`
+
+## Interpretation
+
+No root cause was confirmed. This may be a false positive, but it can also mean that required runtime or source evidence is missing.
+
+## Evidence status
+
+- **Cause:** `unknown`
+- **Detector violation:** `unknown`
+- **Runtime security impact:** `not_established`
+- **Scope:** `incomplete`
+- **Generation:** `blocked`
+- **Publication:** `blocked`
+- **Diagnostic evidence:** `DET-001`
+- **Diagnostic authority:** `informational_only`
+
+## Reported finding
+
+the IV material was not observed to come from a randomized source
+
+## Confirmed cause
+
+No violation cause is established. The detector did not observe an IV producer; the source shows a provider-generated IV for intact vault-produced blobs, but the reported inputs are not tied to that path [C3, C5, SRC-001].
+
+## Confirmed facts
+
+- The reviewed transformation is AES/GCM/NoPadding, with a 128-bit tag and a checked 12-byte IV.
+- The CrySL rule requires randomized IV source material but does not define its operational provenance test. It does not model Cipher initialization or IV reuse.
+- The governed IV material had two distinct fingerprints across two reporting runs; the measurement alone does not identify its source or establish randomness.
+- GCM provides authentication for this transformation, and unseal passes the ciphertext and tag to decrypt-mode doFinal.
+- The reported lack of an observed producer does not by itself establish that the IV is constant or that the reviewed code is defective.
+- unseal's strict size check rejects a 29-byte blob, including the documented layout for an empty plaintext with a 12-byte IV and 16-byte tag.
+- The supplied test uses fake SecretVault implementations rather than exercising KeystoreSecretVault's GCM operations.
+
+## Unsupported hypotheses
+
+None reported.
+
+## Missing evidence
+
+- Do all production inputs to unseal originate as intact outputs of this vault, including inputs forwarded through unsealPsk?
+- Is IV uniqueness maintained across every encryption under the same persistent key?
+- What is the provenance of an already existing key loaded under the alias?
+- How are the rule's unbound offset and len constraints evaluated for c1?
+
+## Predicate assessment
+
+### `The governed constructor follows the rule's modeled constructor sequence.` — confirmed (the requirement holds)
+
+Evidence IDs: SRC-001, SPEC-001. unseal invokes the imported two-argument javax.crypto.spec.GCMParameterSpec constructor, matching event c1.
+
+### `The authentication tag length is one of the rule's permitted values.` — confirmed (the requirement holds)
+
+Evidence IDs: SRC-001, SPEC-001. GCM_TAG_LEN is 128 bits, which is in the rule's allow-list.
+
+### `The IV recovered from an unmodified blob produced by KeystoreSecretVault.seal has randomized provenance.` — confirmed (the requirement holds)
+
+Evidence IDs: SRC-001. seal initializes encryption without supplying an IV, reads the cipher's provider-generated IV, and stores it in the returned blob. unseal extracts that IV for decryption.
+
+### `Every IV reaching the constructor has randomized provenance.` — unknown (the evidence does not decide)
+
+Evidence IDs: SRC-001, SRC-004, RUN-001. unseal takes its IV from its sealed input, and unsealPsk forwards a supplied byte array. The supplied evidence does not establish the origin or integrity of every possible input. Two distinct runtime fingerprints do not establish randomness.
+
+### `The rule's global offset and length constraints are satisfied for the two-argument constructor.` — unknown (the evidence does not decide)
+
+Evidence IDs: SPEC-001, SRC-001. The c1 event does not bind offset or len, and the rule does not define how those global constraints are evaluated for c1.
+
+### `The constructed specification satisfies the rule's preparedGCM postcondition.` — unknown (the evidence does not decide)
+
+Evidence IDs: SPEC-001, SRC-001, SRC-004. The rule ensures preparedGCM after a conforming constructor event, but the provenance of every possible input and c1's treatment of unbound range variables remain unresolved.
+
+### `The cipher is initialized for the appropriate operation before doFinal.` — confirmed (the requirement holds)
+
+Evidence IDs: SRC-001. seal initializes in encrypt mode and unseal initializes in decrypt mode before their respective doFinal calls.
+
+### `Each encryption uses an IV unique for the lifetime of its key.` — unknown (the evidence does not decide)
+
+Evidence IDs: SRC-001, WEB-002. seal obtains an IV from a newly initialized cipher for each invocation, but the evidence does not establish uniqueness across all encryptions and the full key lifetime.
+
+### `The encryption key is generated by the Android Keystore when no existing key is found.` — confirmed (the requirement holds)
+
+Evidence IDs: SRC-001. getOrCreateKey initializes an AndroidKeyStore AES KeyGenerator with a 256-bit GCM specification and calls generateKey; an existing alias is loaded instead.
+
+### `The sealed blob passes length and IV-length checks before its IV is extracted.` — confirmed (the requirement holds)
+
+Evidence IDs: SRC-001. unseal requires a blob larger than 29 bytes and requires the encoded IV length to equal 12 before copying the IV.
+
+### `The selected runtime provider accepts the configured GCM parameters.` — unknown (the evidence does not decide)
+
+Evidence IDs: SRC-001, SPEC-001, RUN-001. The source requests AES/GCM/NoPadding with a 128-bit tag and a 12-byte IV; the supplied measurements do not establish successful initialization for every deployed provider.
+
+## Migration assessment
+
+**Usage kind:** `unknown`  
+**Legacy compatibility required:** `True`  
+**Policy authorized:** `False`
+
+**Safe strategy:** Preserve the serialized IV and ciphertext format and use the stored IV for decryption. Do not replace the provider-generated encryption IV with a caller-supplied IV.
+
+- The reviewed transformation is AES/GCM/NoPadding, with a 128-bit tag and a checked 12-byte IV.
+- The CrySL rule requires randomized IV source material but does not define its operational provenance test. It does not model Cipher initialization or IV reuse.
+- The governed IV material had two distinct fingerprints across two reporting runs; the measurement alone does not identify its source or establish randomness.
+- GCM provides authentication for this transformation, and unseal passes the ciphertext and tag to decrypt-mode doFinal.
+- The reported lack of an observed producer does not by itself establish that the IV is constant or that the reviewed code is defective.
+
+## Forward compatibility
+
+**Status:** `unknown`
+
+Claim IDs: C1, C2, C3, C4, C5
+
+**Strategy:** Preserve the serialized IV and ciphertext format and use the stored IV for decryption. Do not replace the provider-generated encryption IV with a caller-supplied IV.
+
+## External sources
+
+- [official](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/javax/crypto/spec/GCMParameterSpec.html) — GCMParameterSpec supplies an IV and tag length and copies constructor IV material.
+- [official](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/javax/crypto/Cipher.html) — GCM encryption must not reuse a key–IV combination; reinitialize with a different IV for each encryption.
+- [official](https://nvlpubs.nist.gov/nistpubs/legacy/sp/nistspecialpublication800-38d.pdf) — GCM supports specified deterministic and random-bit-generator-based IV constructions.
+- [official](https://docs.oracle.com/en/java/javase/16/security/java-cryptography-architecture-jca-reference-guide.html) — The example uses the same GCM parameters and AAD for decryption as for encryption.
+- [official](https://developer.android.com/reference/javax/crypto/spec/GCMParameterSpec) — Android documents GCMParameterSpec since API level 19.
+- [primary](https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/refs/heads/master/JavaCryptographicArchitecture/src/GCMParameterSpec.crysl) — The rule models two GCMParameterSpec constructor events and requires randomized[src].

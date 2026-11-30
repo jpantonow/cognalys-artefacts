@@ -1,0 +1,160 @@
+{
+  "trace_version": 2,
+  "call_id": "20261028T051458_005650_985_0015_code_generation.coordinated_file",
+  "parent_call_id": "",
+  "stage": "code_generation.coordinated_file",
+  "recorded_at": "2026-10-28T05:14:58",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "coordinated_file_draft",
+  "json_schema": {
+    "type": "object",
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW"
+        ]
+      },
+      "source_file_path": {
+        "type": "string"
+      },
+      "explanation": {
+        "type": "string"
+      },
+      "edits": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source_file_path": {
+              "type": "string",
+              "description": "The requested repository-relative path."
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "edit_kind": {
+              "type": "string",
+              "enum": [
+                "method",
+                "declaration",
+                "constant",
+                "test",
+                "create",
+                "delete"
+              ]
+            },
+            "original_code": {
+              "type": "string",
+              "description": "Exact existing source block."
+            },
+            "corrected_code": {
+              "type": "string",
+              "description": "Complete replacement source block; empty only for edit_kind=delete."
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source_file_path",
+            "symbol",
+            "edit_kind",
+            "original_code",
+            "corrected_code",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "no_change_required": {
+        "type": "boolean"
+      },
+      "provided_contracts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "required_contracts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "required_tests": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "manual_review_required": {
+        "type": "boolean"
+      },
+      "review_assumptions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "confidence": {
+        "type": "string",
+        "enum": [
+          "high",
+          "medium",
+          "low"
+        ]
+      }
+    },
+    "required": [
+      "decision",
+      "source_file_path",
+      "explanation",
+      "edits",
+      "no_change_required",
+      "provided_contracts",
+      "required_contracts",
+      "required_tests",
+      "manual_review_required",
+      "review_assumptions",
+      "confidence"
+    ],
+    "additionalProperties": false
+  },
+  "instructions": "Generate edits for exactly one file in an atomic coordinated Java/Kotlin fix. Return JSON only. If this file needs no change because its code already fits the contracts the other files provide (for example a caller whose entry point is kept), return edits [] with no_change_required true and say why in explanation; never change a file only to have an edit to return. When test_classpath is present, this file is a test and may import only the repository's own packages, the listed always_available_prefixes, and the libraries in declared_dependencies: a test runner or helper the module does not declare does not compile, and adding it to the build file is outside this change. Write the test the declared libraries support. The reported target file always needs edits, and no_change_required must be false whenever edits is non-empty.For an existing file, copy every original_code verbatim from the supplied target source. For new_file=true, emit exactly one edit_kind=create with an empty original_code and the complete file in corrected_code. Do not edit another path. When the target file is a build file -- a Gradle script, a version catalog or versions.properties -- change only the declaration lines the plan names, copying each original_code line verbatim, and keep the file's own declaration style (catalog alias, constant or literal). Compatibility uncertainty must be recorded in review_assumptions and must not cause abstention for a review-only decision. Preserve every existing public or protected method signature unless the policy explicitly authorizes an API break. Never keep a function name that states a behaviour the patch removes (an algorithm, an encoding, a version): call an existing correctly named declaration instead, or rename the reported method only when rename_safety.allowed is true, updating every one of rename_safety.references in this batch. When replacing a deprecated API, keep every entry of deprecated_api_invariants (execution order, callback thread, cancellation, exception propagation) unless the plan names the deviation; never let a background task's exception disappear into an unread Future. verified_repository_imports are import lines a passing build of this repository contained: use exactly those for their symbols. previous_attempts_of_this_finding says how earlier runs of this finding ended; do not repeat what stopped them. maintainer_responses_to_this_rule_elsewhere are what other projects' maintainers did with a change for the same rule: shape this change so the objection they raised does not apply (keep a deliberate behaviour behind a setting or a debug-only condition, do not change a value used as a checksum); they say nothing about whether this finding is real. Implement it with recommended_mechanisms; never build a queue, executor or cancellation scheme by hand on top of a mechanism listed under not_recommended. Keep the existing entry-point names so callers need no edit, and do not add a method that only delegates to a renamed one. Keep checked throws/catch contracts compilable across changed callers and callees. Kotlin helpers that are not an intended external API must be declared internal or private; never rely on Kotlin's implicit public visibility for a migration seam. A new declaration's callable scope is fixed by the brace nesting of its original_code anchor, not by how corrected_code is indented. If a new function or property will be called unqualified from another file or from a different class in this same edit batch (including a coordinated test file), the chosen anchor must already sit at file top-level -- outside every class/object/interface body. A helper written with no leading indentation does not become a top-level declaration merely because it looks like one; it inherits the nesting of whatever original_code it replaces. A sibling nested class that is not declared inner has no implicit access to another nested class's or the outer class's instance members. Do not retain a whole owner object merely to replace a retained crypto primitive unless lifecycle evidence and dispose tests require it. Dispose or wipe replaced sensitive wrappers before assignment. Prefer a package-private test seam over reflection. Use edit_kind=delete and corrected_code exactly empty for an intentional deletion such as an obsolete import. Never emit an empty corrected_code for another edit kind. Tamper tests must assert the concrete authentication-failure cause, and lifecycle-changing edits must test dispose behavior. Before adding tests to an existing test source, inspect the entire supplied file for calls to APIs that are absent from the supplied production sources. Never assume a historically stale test container compiles. Prefer another demonstrably compilable test source when the plan permits it; otherwise include only the minimal evidence-backed API migrations required for that edited test source to compile, and describe them explicitly in the edit reasons. When previous_validation_feedback marks verified or preexisting test debt and target_file is one of the diagnosed sources, repair each cited compiler error using only current APIs proven by supplied production declarations. Preserve test intent. Delete a diagnosed test file only if exact source proves it is wholly obsolete or duplicated and it contains no unique valid test behavior; otherwise migrate the failing lines. Do not perform unrelated cleanup. For a runtime discriminator, remove MessageDigest rather than changing its algorithm; preserve every known application-ID to configuration mapping, keep unknown legacy mappings explicit as review assumptions, and add non-reflective tests for known variants and the fallback behavior. Never assert equality between two separately constructed values of a type that does not declare equals(Object): Java compares references, so such an assertion can only fail. Assert on the fields or on the same instance instead.  sibling_files_api_surface lists the declarations of the other files in this batch: their type headers, constructors and member signatures as they exist after the supplied sources. Call only what it shows, with the exact argument count each constructor and method declares. A created test file has no source of its own, so this outline is the only proof of the API it exercises; never assume a constructor, an overload or a nested-class accessor that is absent from it, and never assume a type is an inner class unless its declaration says so. If the API you need is genuinely not there, record that in review_assumptions instead of inventing a signature. Every file in shared_plan is generated separately. Do not claim that another planned file is excluded, omitted, or left as follow-up merely because this call may edit only target_file; use previous_file_contracts and required_contracts to coordinate it. When previous_validation_feedback.semantic_validation_retry is present, this exact target_file was already generated once for this fix and the assembled result failed the listed automated cross-file contract checks; treat every 'code' and its 'details' as a mandatory requirement this new draft must satisfy, not merely a suggestion.",
+  "input": "Generate all edits required for target_file by target_plan. Use previous_file_contracts to keep cross-file APIs consistent. Persisted file-format behavior is outside the authorized change.\n\n{\"decision\":\"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\"target_file\":\"core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt\",\"target_plan\":[{\"source_file_path\":\"core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt\",\"symbol\":\"KeystoreManager.encrypt, KeystoreManager.decrypt, and the key retrieval/creation path used by decrypt\",\"reason\":\"Make encryption explicitly allocate a fresh 12-byte nonce from SecureRandom, initialize AES/GCM/NoPadding encryption with a 128-bit GCMParameterSpec containing that nonce, and serialize that same nonce before the ciphertext. Keep decrypt reading the serialized nonce and using it in its GCMParameterSpec so both pre-existing and newly written IV-prefixed records remain decryptable. Make the get-or-create key path explicit: return the existing AndroidKeyStore key for the configured alias, and create a key only when that alias is absent through the AndroidKeyStore-backed KeyGenerator path. Decrypt must continue to pass that returned key to Cipher.init; this preserves existing keys while giving the key supplied to Cipher.init an explicit generator-backed creation origin.\",\"create_new_file\":false,\"edit_category\":\"cipher IV and key-origin remediation\",\"supporting_claim_ids\":[\"CLM-001\",\"CLM-002\",\"CLM-003\",\"CLM-004\",\"CLM-005\"]}],\"source\":\"package me.diamondforge.tokn.security\\n\\nimport android.content.Context\\nimport android.os.Build\\nimport android.security.keystore.KeyGenParameterSpec\\nimport android.security.keystore.KeyProperties\\nimport android.util.Base64\\nimport androidx.core.content.edit\\nimport dagger.hilt.android.qualifiers.ApplicationContext\\nimport java.security.KeyStore\\nimport javax.crypto.Cipher\\nimport javax.crypto.KeyGenerator\\nimport javax.crypto.SecretKey\\nimport javax.crypto.spec.GCMParameterSpec\\nimport javax.inject.Inject\\nimport javax.inject.Singleton\\n\\n@Singleton\\nopen class KeystoreManager @Inject constructor(\\n    @param:ApplicationContext private val context: Context,\\n) {\\n    private val keystore: KeyStore by lazy {\\n        KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }\\n    }\\n    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)\\n\\n    @Synchronized\\n    open fun getDatabasePassphrase(): ByteArray {\\n        val stored = prefs.getString(KEY_DB_PASSPHRASE, null)\\n        if (stored != null) {\\n            return decrypt(stored)\\n        }\\n        val passphrase = generateRandomBytes(32)\\n        val committed = prefs.edit().putString(KEY_DB_PASSPHRASE, encrypt(passphrase)).commit()\\n        check(committed) { \\\"Failed to persist database passphrase\\\" }\\n        return passphrase\\n    }\\n\\n    @Synchronized\\n    open fun readLegacyPassphraseOrNull(): ByteArray? {\\n        val stored = prefs.getString(KEY_DB_PASSPHRASE, null) ?: return null\\n        return decrypt(stored)\\n    }\\n\\n    @Synchronized\\n    open fun clearLegacyPassphrase() {\\n        prefs.edit(commit = true) { remove(KEY_DB_PASSPHRASE) }\\n    }\\n\\n    fun generateMasterKey(): ByteArray = generateRandomBytes(32)\\n\\n    open fun encrypt(data: ByteArray): String {\\n        val key = getOrCreateKey()\\n        val cipher = Cipher.getInstance(TRANSFORMATION)\\n        cipher.init(Cipher.ENCRYPT_MODE, key)\\n        val iv = cipher.iv\\n        val encrypted = cipher.doFinal(data)\\n        val combined = iv + encrypted\\n        return Base64.encodeToString(combined, Base64.NO_WRAP)\\n    }\\n\\n    open fun decrypt(encoded: String): ByteArray {\\n        val combined = Base64.decode(encoded, Base64.NO_WRAP)\\n        val iv = combined.copyOfRange(0, GCM_IV_LENGTH)\\n        val encrypted = combined.copyOfRange(GCM_IV_LENGTH, combined.size)\\n        val key = getOrCreateKey()\\n        val cipher = Cipher.getInstance(TRANSFORMATION)\\n        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH * 8, iv))\\n        return cipher.doFinal(encrypted)\\n    }\\n\\n    private fun getOrCreateKey(): SecretKey {\\n        if (!keystore.containsAlias(KEY_ALIAS)) {\\n            val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)\\n            keyGen.init(\\n                KeyGenParameterSpec.Builder(\\n                    KEY_ALIAS,\\n                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,\\n                )\\n                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)\\n                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)\\n                    .setKeySize(256)\\n                    .setUserAuthenticationRequired(false)\\n                    .build(),\\n            )\\n            keyGen.generateKey()\\n        }\\n        return (keystore.getEntry(KEY_ALIAS, null) as KeyStore.SecretKeyEntry).secretKey\\n    }\\n\\n    open fun hasBiometricKey(): Boolean = keystore.containsAlias(BIOMETRIC_KEY_ALIAS)\\n\\n    open fun deleteBiometricKey() {\\n        if (keystore.containsAlias(BIOMETRIC_KEY_ALIAS)) {\\n            keystore.deleteEntry(BIOMETRIC_KEY_ALIAS)\\n        }\\n    }\\n\\n    open fun biometricEncryptCipher(): Cipher {\\n        val cipher = Cipher.getInstance(TRANSFORMATION)\\n        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateBiometricKey())\\n        return cipher\\n    }\\n\\n    open fun biometricDecryptCipher(wrappedKey: String): Cipher {\\n        val combined = Base64.decode(wrappedKey, Base64.NO_WRAP)\\n        val iv = combined.copyOfRange(0, GCM_IV_LENGTH)\\n        val cipher = Cipher.getInstance(TRANSFORMATION)\\n        cipher.init(\\n            Cipher.DECRYPT_MODE,\\n            keystore.getKey(BIOMETRIC_KEY_ALIAS, null) as SecretKey,\\n            GCMParameterSpec(GCM_TAG_LENGTH * 8, iv),\\n        )\\n        return cipher\\n    }\\n\\n    open fun biometricWrap(authenticatedCipher: Cipher, data: ByteArray): String {\\n        val iv = authenticatedCipher.iv\\n        val encrypted = authenticatedCipher.doFinal(data)\\n        return Base64.encodeToString(iv + encrypted, Base64.NO_WRAP)\\n    }\\n\\n    open fun biometricUnwrap(authenticatedCipher: Cipher, wrappedKey: String): ByteArray {\\n        val combined = Base64.decode(wrappedKey, Base64.NO_WRAP)\\n        val body = combined.copyOfRange(GCM_IV_LENGTH, combined.size)\\n        return authenticatedCipher.doFinal(body)\\n    }\\n\\n    private fun getOrCreateBiometricKey(): SecretKey {\\n        if (!keystore.containsAlias(BIOMETRIC_KEY_ALIAS)) {\\n            val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)\\n            val builder = KeyGenParameterSpec.Builder(\\n                BIOMETRIC_KEY_ALIAS,\\n                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,\\n            )\\n                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)\\n                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)\\n                .setKeySize(256)\\n                .setUserAuthenticationRequired(true)\\n                .setInvalidatedByBiometricEnrollment(true)\\n            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {\\n                builder.setUserAuthenticationParameters(\\n                    0,\\n                    KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL,\\n                )\\n            }\\n            keyGen.init(builder.build())\\n            keyGen.generateKey()\\n        }\\n        return keystore.getKey(BIOMETRIC_KEY_ALIAS, null) as SecretKey\\n    }\\n\\n    private fun generateRandomBytes(size: Int): ByteArray {\\n        val bytes = ByteArray(size)\\n        java.security.SecureRandom().nextBytes(bytes)\\n        return bytes\\n    }\\n\\n    companion object {\\n        private const val ANDROID_KEYSTORE = \\\"AndroidKeyStore\\\"\\n        private const val KEY_ALIAS = \\\"authenticator_db_key\\\"\\n        private const val BIOMETRIC_KEY_ALIAS = \\\"vault_biometric_key\\\"\\n        private const val TRANSFORMATION = \\\"AES/GCM/NoPadding\\\"\\n        private const val GCM_IV_LENGTH = 12\\n        private const val GCM_TAG_LENGTH = 16\\n        private const val PREFS_NAME = \\\"authenticator_secure_prefs\\\"\\n        private const val KEY_DB_PASSPHRASE = \\\"db_passphrase\\\"\\n    }\\n}\\n\",\"new_file\":false,\"rename_safety\":{\"allowed\":false,\"symbol\":\"decrypt\",\"declaration\":{\"path\":\"core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt\",\"line\":31},\"references\":[{\"path\":\"core/backup/src/main/java/me/diamondforge/tokn/backup/EncryptedBackupManager.kt\",\"line\":38},{\"path\":\"core/backup/src/main/java/me/diamondforge/tokn/backup/auto/AutoBackupManager.kt\",\"line\":57},{\"path\":\"core/import/src/main/java/me/diamondforge/tokn/importer/aegis/AegisImporter.kt\",\"line\":87},{\"path\":\"core/import/src/main/java/me/diamondforge/tokn/importer/aegis/AegisImporter.kt\",\"line\":109},{\"path\":\"core/import/src/main/java/me/diamondforge/tokn/importer/crypto/StratumCrypto.kt\",\"line\":19},{\"path\":\"core/import/src/main/java/me/diamondforge/tokn/importer/twofas/TwoFasImporter.kt\",\"line\":62},{\"path\":\"core/security/src/main/java/me/diamondforge/tokn/security/VaultPasswordManager.kt\",\"line\":45},{\"path\":\"core/security/src/main/java/me/diamondforge/tokn/security/vault/VaultManager.kt\",\"line\":87},{\"path\":\"core/security/src/main/java/me/diamondforge/tokn/security/vault/VaultManager.kt\",\"line\":131},{\"path\":\"core/security/src/main/java/me/diamondforge/tokn/security/vault/VaultManager.kt\",\"line\":154},{\"path\":\"core/security/src/main/java/me/diamondforge/tokn/security/vault/VaultManager.kt\",\"line\":269},{\"path\":\"core/security/src/test/java/me/diamondforge/tokn/security/EncryptionManagerLegacyTest.kt\",\"line\":28},{\"path\":\"core/security/src/test/java/me/diamondforge/tokn/security/EncryptionManagerLegacyTest.kt\",\"line\":47},{\"path\":\"core/security/src/test/java/me/diamondforge/tokn/security/EncryptionManagerLegacyTest.kt\",\"line\":57},{\"path\":\"core/security/src/test/java/me/diamondforge/tokn/security/EncryptionManagerTest.kt\",\"line\":23},{\"path\":\"core/security/src/test/java/me/diamondforge/tokn/security/EncryptionManagerTest.kt\",\"line\":31},{\"path\":\"core/security/src/test/java/me/diamondforge/tokn/security/EncryptionManagerTest.kt\",\"line\":43},{\"path\":\"core/security/src/test/java/me/diamondforge/tokn/security/EncryptionManagerTest.kt\",\"line\":60},{\"path\":\"core/security/src/test/java/me/diamondforge/tokn/security/EncryptionManagerTest.kt\",\"line\":67},{\"path\":\"core/security/src/test/java/me/diamondforge/tokn/security/EncryptionManagerTest.kt\",\"line\":74},{\"path\":\"core/security/src/test/java/me/diamondforge/tokn/security/vault/AesGcmTest.kt\",\"line\":17},{\"path\":\"core/security/src/test/java/me/diamondforge/tokn/security/vault/AesGcmTest.kt\",\"line\":32},{\"path\":\"core/security/src/test/java/me/diamondforge/tokn/security/vault/AesGcmTest.kt\",\"line\":39},{\"path\":\"core/security/src/test/java/me/diamondforge/tokn/security/vault/AesGcmTest.kt\",\"line\":44},{\"path\":\"feature/sync/src/main/java/me/diamondforge/tokn/sync/ui/ReceiveViewModel.kt\",\"line\":197}],\"blocked_by\":[\"not_exactly_one_declaration_in_the_reported_file\",\"same_name_declared_elsewhere_in_the_repository\",\"module_is_not_an_application\",\"ambiguous_same_name_calls\",\"calls_not_in_the_semantic_resolution:core/backup/src/main/java/me/diamondforge/tokn/backup/EncryptedBackupManager.kt:38,core/import/src/main/java/me/diamondforge/tokn/importer/aegis/AegisImporter.kt:87,core/import/src/main/java/me/diamondforge/tokn/importer/aegis/AegisImporter.kt:109,core/import/src/main/java/me/diamondforge/tokn/importer/crypto/StratumCrypto.kt:19,core/import/src/main/java/me/diamondforge/tokn/importer/twofas/TwoFasImporter.kt:62\",\"referenced_outside_sources:feature/sync/src/main/res/values/strings.xml\"],\"bound\":\"Lexical and deliberately conservative: any condition it cannot verify blocks the rename. Build validation still compiles every reference after the patch is applied.\",\"module_build_file\":\"core/security/build.gradle.kts\"},\"deprecated_api_invariants\":[],\"recommended_mechanisms\":[],\"previous_attempts_of_this_finding\":[{\"run\":\"run\",\"ended_at\":\"validated\",\"failure_signatures\":[],\"details\":[]}],\"maintainer_responses_to_this_rule_elsewhere\":[{\"repository\":\"vitorpamplona/amethyst\",\"outcome\":\"closed\",\"proposal\":\"Generate random IVs for AES-GCM encryption\",\"maintainer_said\":\"Thanks for looking into this, and for saying up front how you found it. I'm going to close it, because the current code already uses a fresh random IV for every encryption. Here's why: **The provider already generates the IV.** `cipher.init(Cipher.ENCRYPT_MODE, key)` is called with no `AlgorithmParameterSpec`. The JCE contract says the provider must then generate the parameters itself, and SunJCE \"}],\"sibling_files_api_surface\":{},\"shared_plan\":{\"affected_symbols\":[\"KeystoreManager encryption/decryption nonce-framing tests\",\"KeystoreManager.encrypt, KeystoreManager.decrypt, and the key retrieval/creation path used by decrypt\"],\"required_edits\":[{\"source_file_path\":\"core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt\",\"symbol\":\"KeystoreManager.encrypt, KeystoreManager.decrypt, and the key retrieval/creation path used by decrypt\",\"reason\":\"Make encryption explicitly allocate a fresh 12-byte nonce from SecureRandom, initialize AES/GCM/NoPadding encryption with a 128-bit GCMParameterSpec containing that nonce, and serialize that same nonce before the ciphertext. Keep decrypt reading the serialized nonce and using it in its GCMParameterSpec so both pre-existing and newly written IV-prefixed records remain decryptable. Make the get-or-create key path explicit: return the existing AndroidKeyStore key for the configured alias, and create a key only when that alias is absent through the AndroidKeyStore-backed KeyGenerator path. Decrypt must continue to pass that returned key to Cipher.init; this preserves existing keys while giving the key supplied to Cipher.init an explicit generator-backed creation origin.\",\"create_new_file\":false,\"edit_category\":\"cipher IV and key-origin remediation\",\"supporting_claim_ids\":[\"CLM-001\",\"CLM-002\",\"CLM-003\",\"CLM-004\",\"CLM-005\"]},{\"source_file_path\":\"core/security/src/test/java/me/diamondforge/tokn/security/KeystoreManagerNonceTest.kt\",\"symbol\":\"KeystoreManager encryption/decryption nonce-framing tests\",\"reason\":\"Add a JUnit/Robolectric-compatible test using KeystoreManager's own encrypt/decrypt interface to verify that an encrypted record retains the 12-byte IV-prefix framing and decrypts with the same manager/key. Exercise both a record already present before manager reinitialization and a newly encrypted record so the test detects accidental key replacement or a mismatch between the serialized nonce and decrypt's GCM parameters.\",\"create_new_file\":true,\"edit_category\":\"compatibility regression test\",\"supporting_claim_ids\":[\"CLM-001\",\"CLM-002\",\"CLM-004\"]}],\"required_tests\":[\"Add core/security/src/test/java/me/diamondforge/tokn/security/KeystoreManagerNonceTest.kt using JUnit and Robolectric-compatible Android context facilities to verify encrypt/decrypt round trips, preservation of IV-prefix framing, and continued decryption after KeystoreManager reinitialization with the existing key.\"],\"compatibility_policy_required\":true,\"scope_evidence\":[\"Claim IDs: CLM-001, CLM-003, CLM-004, CLM-005\"]},\"test_classpath\":{},\"case_migration_policy\":{},\"previous_validation_feedback\":{\"semantic_validation_retry\":{\"attempt\":2,\"errors\":[{\"code\":\"UNINTENDED_BEHAVIOR_CHANGE\",\"message\":\"On a first run with no `authenticator_db_key` alias, when `getDatabasePassphrase()` reaches `encrypt`, or on any later `encrypt` after the alias has been deleted and recreated.: before, The new AndroidKeyStore key retained the builder default requiring randomized encryption, and encryption initialized the cipher without an IV so the provider generated the parameters and retained enforcement against caller-supplied IVs.; after the patch, The missing-alias branch creates the key with `.setRandomizedEncryptionRequired(false)` and initializes encryption with a caller-supplied nonce. AndroidKeyStore now authorizes caller-provided IV material for this key.\",\"affected_paths\":[\"core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt\"]}],\"guidance\":\"A previous coordinated draft of this exact fix failed these automated cross-file contract checks. Regenerate this file so every listed error code and its details are fully resolved; do not repeat the same omission.\"}},\"previous_file_contracts\":[],\"digest_contract_assessment\":{\"security_relevance\":\"false\",\"contract_kind\":\"unknown\",\"expected_digest_source\":\"\",\"backend_repository_available\":false,\"backend_change_required\":false,\"client_only_change_safe\":false,\"rollout_strategy\":\"\",\"pull_request_note\":\"\"},\"review_only\":true}\n\nREQUIRED JSON SCHEMA:\n{\"type\":\"object\",\"properties\":{\"decision\":{\"type\":\"string\",\"enum\":[\"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\"]},\"source_file_path\":{\"type\":\"string\"},\"explanation\":{\"type\":\"string\"},\"edits\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"source_file_path\":{\"type\":\"string\",\"description\":\"The requested repository-relative path.\"},\"symbol\":{\"type\":\"string\"},\"edit_kind\":{\"type\":\"string\",\"enum\":[\"method\",\"declaration\",\"constant\",\"test\",\"create\",\"delete\"]},\"original_code\":{\"type\":\"string\",\"description\":\"Exact existing source block.\"},\"corrected_code\":{\"type\":\"string\",\"description\":\"Complete replacement source block; empty only for edit_kind=delete.\"},\"reason\":{\"type\":\"string\"}},\"required\":[\"source_file_path\",\"symbol\",\"edit_kind\",\"original_code\",\"corrected_code\",\"reason\"],\"additionalProperties\":false}},\"no_change_required\":{\"type\":\"boolean\"},\"provided_contracts\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"required_contracts\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"required_tests\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"manual_review_required\":{\"type\":\"boolean\"},\"review_assumptions\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"confidence\":{\"type\":\"string\",\"enum\":[\"high\",\"medium\",\"low\"]}},\"required\":[\"decision\",\"source_file_path\",\"explanation\",\"edits\",\"no_change_required\",\"provided_contracts\",\"required_contracts\",\"required_tests\",\"manual_review_required\",\"review_assumptions\",\"confidence\"],\"additionalProperties\":false}",
+  "context": {
+    "finding_id": "me.diamondforge.tokn.security.KeystoreManager:::decrypt:::GCMParameterSpecSpec:::UnsatisfiedConstraint:::the IV material was not observed to come from a randomized source",
+    "stage": "code_generation.coordinated_file",
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "context_builder_version": "2.14",
+    "semantic_resolver_version": "tree-sitter-semantic-v2",
+    "section_telemetry": {
+      "patch_plan": {
+        "characters": 2544,
+        "approx_tokens": 636,
+        "sha256": "e21271af7ff04be1870890e51f3c756d76dfcc4e4b8bebf53f4d98986946d238"
+      },
+      "target_file": {
+        "characters": 76,
+        "approx_tokens": 19,
+        "sha256": "fa9e02db7977895bcf7ae1f6183ec4f80e40912b1c9a15c2e25ad3fd598d20ff"
+      },
+      "previous_file_contracts": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    }
+  },
+  "input_sha256": "e6d53d1b95fe78aa5de6abee04049c1608c33ee146e269ace48abf1b50c767c1"
+}

@@ -1,0 +1,487 @@
+{
+  "execution_timestamp": "2026-10-15T14:37:16.411436+00:00",
+  "workflow_status": "SUCCESS",
+  "execution_time_seconds": 107.908769,
+  "config": {
+    "error_solutions_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tls_20261015/pipeline/run/error_solutions",
+    "cloned_projects_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tls_20261015/pipeline/clones",
+    "output_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tls_20261015/pipeline/run/application_results",
+    "worktrees_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees",
+    "save_backups": true,
+    "backup_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tls_20261015/pipeline/run/application_results/method_backups",
+    "dry_run": false,
+    "max_solutions": 0,
+    "git_user_name": "jpantonow",
+    "git_user_email": "jpantonow@gmail.com"
+  },
+  "total_solutions": 2,
+  "results": {
+    "successfully_applied": 2,
+    "failed": 0,
+    "dry_run": 0,
+    "review_only_not_applied": 0,
+    "not_applicable_to_base_branch": 0
+  },
+  "per_solution_details": [
+    {
+      "apk_name": "io.github.exclude0122.xivpn.debug_484.apk",
+      "method_name": "<clinit>",
+      "csv_class": "cn.gov.xivpn2.Utils",
+      "source_file": "app/src/main/java/cn/gov/xivpn2/Utils.java",
+      "spec": "SSLContextSpec",
+      "error_message": "expecting one of TLSV1.2,TLSV1.3,TLS but found SSL",
+      "tool": "ape:sata",
+      "repository_guidance": [
+        {
+          "path": "README.md",
+          "content": "## Notes to developers\n\nRead `app/src/main/jniLibs/README.md` for instructions to build the native library."
+        }
+      ],
+      "branch_policy": {},
+      "compatibility_policy": {},
+      "migration_assessment": {
+        "usage_kind": "protocol",
+        "evidence": [
+          "Utils imports javax.net.ssl.SSLContext and its static initializer calls SSLContext.getInstance with the literal \"SSL\".",
+          "The verified SSLContextSpec applies to javax.net.ssl.SSLContext and requires a getInstance protocol argument of exactly \"TLSv1.2\" or \"TLSv1.3\".",
+          "An SSLContext algorithm selector does not by itself establish endpoint enabled protocols or the TLS handshake-negotiated protocol."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Use an explicit rule-approved TLSv1.2 SSLContext selector rather than the generic SSL selector; do not treat this selector alone as an enabled-protocol or negotiated-protocol policy.",
+        "policy_authorized": false
+      },
+      "publication_considerations": [
+        {
+          "category": "runtime_behavior",
+          "description": "The supplied evidence establishes that an SSLContext algorithm selector does not establish the actual enabled or negotiated protocol, so device/provider behavior remains for publication review.",
+          "kind": "Confirm deployed Android/JSSE providers and supported devices can create and use the selected explicit TLSv1.2 context; compilation and source rechecking cannot establish provider/device behavior.",
+          "supporting_claim_ids": [
+            "C-006"
+          ]
+        },
+        {
+          "category": "compatibility_contract",
+          "description": "Endpoint compatibility and negotiated protocol are not established by the supplied source or by the algorithm selector, and the pipeline does not contact endpoints.",
+          "kind": "Confirm the endpoints that this flow must contact remain compatible with the explicit TLS protocol policy, rather than relying on legacy protocol fallback from the generic SSL selector.",
+          "supporting_claim_ids": [
+            "C-006"
+          ]
+        }
+      ],
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "TLSv1.2 is available from the Android/Java security provider configurations supported by this module; the planned module build and unit-test tasks must confirm compatibility.",
+        "This source-level selector change does not guarantee enabled or negotiated TLS protocols at runtime.",
+        "Utils.trustAllSslSocketFactory is the public static SSLSocketFactory entry point preserved by the coordinated production change.",
+        "No earlier test in the same JVM initializes Utils before this test runs; Java static initialization occurs once, so an already initialized Utils class cannot be re-observed through the temporary providers.",
+        "The JVM used for local unit tests permits inserting and removing a temporary java.security.Provider."
+      ],
+      "review_blockers": [],
+      "required_tests": [
+        "Run the module Gradle build after editing app/src/main/java/cn/gov/xivpn2/Utils.java.",
+        "Run the module unit-test task, including app/src/test/java/cn/gov/xivpn2/UtilsTlsProtocolSourceTest.java.",
+        "Compile the patched module's existing androidTest sources.",
+        "Run the repository deterministic source-level SSLContextSpec recheck against app/src/main/java/cn/gov/xivpn2/Utils.java.",
+        "Run the module unit-test task, including UtilsTlsProtocolSourceTest, in a JVM where Utils has not already been initialized.",
+        "Run the module Gradle build after applying the coordinated Utils.java protocol-selector replacement."
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "fix_scope": "validation_only",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "    static {\n        try {\n            trustAllSslContext = SSLContext.getInstance(\"SSL\");\n            trustAllSslContext.init(null, trustAllCerts, new java.security.SecureRandom());\n        } catch (NoSuchAlgorithmException | KeyManagementException e) {\n            throw new RuntimeException(e);\n        }\n    }",
+      "corrected_method_body": "    static {\n        try {\n            trustAllSslContext = SSLContext.getInstance(\"TLSv1.2\");\n            trustAllSslContext.init(null, trustAllCerts, new java.security.SecureRandom());\n        } catch (NoSuchAlgorithmException | KeyManagementException e) {\n            throw new RuntimeException(e);\n        }\n    }",
+      "finding_id": "505d3a766276",
+      "branch": "fix/clinit-sslcontextspec-505d3a766276-91f303dd01",
+      "base_branch": "master",
+      "base_commit": "eeac17bf12c4a1fbee2980a2cd64fb4f55900c69",
+      "solution_revision": "91f303dd01",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/io.github.exclude0122.xivpn.debug_484.apk/505d3a766276/91f303dd01",
+      "base_repository_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tls_20261015/pipeline/clones/io.github.exclude0122.xivpn.debug_484.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "app/src/main/java/cn/gov/xivpn2/Utils.java",
+          "symbol": "cn.gov.xivpn2.Utils::<clinit>",
+          "edit_kind": "declaration",
+          "original_code": "    static {\n        try {\n            trustAllSslContext = SSLContext.getInstance(\"SSL\");\n            trustAllSslContext.init(null, trustAllCerts, new java.security.SecureRandom());\n        } catch (NoSuchAlgorithmException | KeyManagementException e) {\n            throw new RuntimeException(e);\n        }\n    }",
+          "corrected_code": "    static {\n        try {\n            trustAllSslContext = SSLContext.getInstance(\"TLSv1.2\");\n            trustAllSslContext.init(null, trustAllCerts, new java.security.SecureRandom());\n        } catch (NoSuchAlgorithmException | KeyManagementException e) {\n            throw new RuntimeException(e);\n        }\n    }",
+          "reason": "Replace the governed generic SSLContext selector with the explicit TLSv1.2 literal while preserving the static initialization structure and all existing consumers."
+        },
+        {
+          "source_file": "app/src/test/java/cn/gov/xivpn2/UtilsTlsProtocolSourceTest.java",
+          "symbol": "cn.gov.xivpn2.UtilsTlsProtocolSourceTest",
+          "edit_kind": "create",
+          "original_code": "",
+          "corrected_code": "package cn.gov.xivpn2;\n\nimport static org.junit.Assert.assertFalse;\nimport static org.junit.Assert.assertNotNull;\nimport static org.junit.Assert.assertTrue;\n\nimport java.security.KeyManagementException;\nimport java.security.Provider;\nimport java.security.SecureRandom;\nimport java.security.Security;\n\nimport javax.net.ssl.KeyManager;\nimport javax.net.ssl.SSLContext;\nimport javax.net.ssl.SSLContextSpi;\nimport javax.net.ssl.SSLEngine;\nimport javax.net.ssl.SSLServerSocketFactory;\nimport javax.net.ssl.SSLSessionContext;\nimport javax.net.ssl.SSLSocketFactory;\nimport javax.net.ssl.TrustManager;\n\nimport org.junit.Test;\n\npublic class UtilsTlsProtocolSourceTest {\n\n    private static SSLContext delegateContext;\n    private static boolean tlsV12Requested;\n    private static boolean sslRequested;\n\n    @Test\n    public void utilsInitializesTlsV12ContextRatherThanSslContext() throws Exception {\n        delegateContext = SSLContext.getInstance(\"TLSv1.2\");\n        tlsV12Requested = false;\n        sslRequested = false;\n\n        Provider provider = new RecordingProvider();\n        int providerPosition = Security.insertProviderAt(provider, 1);\n        assertTrue(\"The recording provider must be installed\", providerPosition > 0);\n        try {\n            assertNotNull(Utils.trustAllSslSocketFactory);\n            assertTrue(\"Utils must request a TLSv1.2 SSLContext\", tlsV12Requested);\n            assertFalse(\"Utils must not request an SSL SSLContext\", sslRequested);\n        } finally {\n            Security.removeProvider(provider.getName());\n        }\n    }\n\n    public static final class RecordingProvider extends Provider {\n        public RecordingProvider() {\n            super(\"UtilsTlsProtocolRecordingProvider\", 1.0,\n                    \"Records SSLContext algorithms requested by Utils\");\n            put(\"SSLContext.TLSv1.2\", TlsV12RecordingSslContextSpi.class.getName());\n            put(\"SSLContext.SSL\", SslRecordingSslContextSpi.class.getName());\n        }\n    }\n\n    public static final class TlsV12RecordingSslContextSpi extends RecordingSslContextSpi {\n        public TlsV12RecordingSslContextSpi() {\n            super(true);\n        }\n    }\n\n    public static final class SslRecordingSslContextSpi extends RecordingSslContextSpi {\n        public SslRecordingSslContextSpi() {\n            super(false);\n        }\n    }\n\n    private abstract static class RecordingSslContextSpi extends SSLContextSpi {\n        private final SSLContext delegate;\n\n        RecordingSslContextSpi(boolean tlsV12) {\n            delegate = delegateContext;\n            if (tlsV12) {\n                tlsV12Requested = true;\n            } else {\n                sslRequested = true;\n            }\n        }\n\n        @Override\n        protected void engineInit(KeyManager[] keyManagers, TrustManager[] trustManagers,\n                                  SecureRandom secureRandom) throws KeyManagementException {\n            delegate.init(keyManagers, trustManagers, secureRandom);\n        }\n\n        @Override\n        protected SSLSocketFactory engineGetSocketFactory() {\n            return delegate.getSocketFactory();\n        }\n\n        @Override\n        protected SSLServerSocketFactory engineGetServerSocketFactory() {\n            return delegate.getServerSocketFactory();\n        }\n\n        @Override\n        protected SSLEngine engineCreateSSLEngine() {\n            return delegate.createSSLEngine();\n        }\n\n        @Override\n        protected SSLEngine engineCreateSSLEngine(String host, int port) {\n            return delegate.createSSLEngine(host, port);\n        }\n\n        @Override\n        protected SSLSessionContext engineGetServerSessionContext() {\n            return delegate.getServerSessionContext();\n        }\n\n        @Override\n        protected SSLSessionContext engineGetClientSessionContext() {\n            return delegate.getClientSessionContext();\n        }\n    }\n}\n",
+          "reason": "Adds a deterministic behavioral regression test that instruments JCA SSLContext selection during Utils initialization. It verifies the TLSv1.2 selector is requested and the SSL selector is not requested without opening or comparing production source text."
+        }
+      ],
+      "changed_files": [
+        "app/src/main/java/cn/gov/xivpn2/Utils.java",
+        "app/src/test/java/cn/gov/xivpn2/UtilsTlsProtocolSourceTest.java"
+      ],
+      "quality_score": 100,
+      "explanation": "<!-- pr-title: Use TLSv1.2 for Utils SSLContext initialization -->\nToday, `Utils` initializes its shared `SSLContext` with the generic `\"SSL\"` selector. That does not meet the required explicit TLS selector rule, which allows `TLSv1.2`, `TLSv1.3`, or `TLS` instead of `SSL`.\n\nI changed the static initializer to request `TLSv1.2` while keeping its structure and existing consumers unchanged. I also added a regression test that observes JCA selection during `Utils` initialization, confirming that `TLSv1.2` is requested and `SSL` is not. This selector change does not by itself set enabled or negotiated protocol policy.",
+      "applied_timestamp": "2026-10-15T14:35:53.801847+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": ":app:testArm64_v8aDebugUnitTest",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tls_20261015/pipeline/run/application_results/build_validation/505d3a766276/patched_tests/logs/projects/91f303dd01.log",
+        "finding_id": "505d3a766276",
+        "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/io.github.exclude0122.xivpn.debug_484.apk/505d3a766276/91f303dd01",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "91f303dd01",
+            "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/io.github.exclude0122.xivpn.debug_484.apk/505d3a766276/91f303dd01",
+            "gradle_root": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/io.github.exclude0122.xivpn.debug_484.apk/505d3a766276/91f303dd01",
+            "task": ":app:assembleArm64_v8aDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 322.1,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tls_20261015/pipeline/run/application_results/build_validation/505d3a766276/production/apks/91f303dd01/app-arm64_v8a-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tls_20261015/pipeline/run/application_results/build_validation/505d3a766276/production/logs/projects/91f303dd01.log",
+            "reason": ""
+          },
+          "patched_tests": {
+            "project_name": "91f303dd01",
+            "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/io.github.exclude0122.xivpn.debug_484.apk/505d3a766276/91f303dd01",
+            "gradle_root": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/io.github.exclude0122.xivpn.debug_484.apk/505d3a766276/91f303dd01",
+            "task": ":app:testArm64_v8aDebugUnitTest",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 98.63,
+            "apk_count": 0,
+            "copied_apks": [],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tls_20261015/pipeline/run/application_results/build_validation/505d3a766276/patched_tests/logs/projects/91f303dd01.log",
+            "reason": ""
+          }
+        },
+        "finding_revalidation": {
+          "status": "passed",
+          "validation_level": "source_predicate",
+          "analyzer_rerun_required": true,
+          "specification": "SSLContextSpec",
+          "factory_type": "SSLContext",
+          "outcome": "substituted",
+          "forbidden_algorithm": "SSL",
+          "allowed_algorithms": [
+            "TLSV1.2",
+            "TLSV1.3",
+            "TLS"
+          ],
+          "remaining_forbidden_occurrences": [],
+          "allowed_factory_occurrences": [
+            {
+              "source_file_path": "app/src/main/java/cn/gov/xivpn2/Utils.java",
+              "line": 91,
+              "algorithm": "TLSv1.2"
+            },
+            {
+              "source_file_path": "app/src/test/java/cn/gov/xivpn2/UtilsTlsProtocolSourceTest.java",
+              "line": 31,
+              "algorithm": "TLSv1.2"
+            }
+          ],
+          "remaining_factory_calls": [
+            {
+              "source_file_path": "app/src/main/java/cn/gov/xivpn2/Utils.java",
+              "line": 91
+            },
+            {
+              "source_file_path": "app/src/test/java/cn/gov/xivpn2/UtilsTlsProtocolSourceTest.java",
+              "line": 31
+            }
+          ],
+          "removal_evidence": [
+            {
+              "source_file_path": "app/src/main/java/cn/gov/xivpn2/Utils.java",
+              "edit_kind": "declaration",
+              "removed_occurrences": 1
+            }
+          ],
+          "protocol_filter_evidence": [],
+          "reason": ""
+        },
+        "detector_replay": {
+          "outcome": "no_detector_coverage",
+          "detector": {
+            "tool": "ape:sata"
+          },
+          "detail": "no detector adapter re-runs ape:sata and its specification has no Semgrep rule; whether the alert still fires was not checked, and any correctness claim has to rest on other evidence"
+        },
+        "patch_correctness": {
+          "verdict": "unverified",
+          "satisfied": [
+            "builds"
+          ],
+          "missing": [
+            "no_executable_oracle_for_this_detector",
+            "regression_suite_not_run"
+          ],
+          "contradicted": []
+        }
+      }
+    },
+    {
+      "apk_name": "network.loki.messenger.fdroid.debug_4545.apk",
+      "method_name": "createRegularNodeOkHttpClient",
+      "csv_class": "org.thoughtcrime.securesms.api.http.HttpClientsKt",
+      "source_file": "app/src/main/java/org/thoughtcrime/securesms/api/http/HttpClients.kt",
+      "spec": "SSLContextSpec",
+      "error_message": "expecting one of TLSV1.2,TLSV1.3,TLS but found SSL",
+      "tool": "ape:sata",
+      "repository_guidance": [
+        {
+          "path": ".github/PULL_REQUEST_TEMPLATE.md",
+          "content": "<!-- You can remove this first section if you have contributed before -->\n### First time contributor checklist\n<!-- replace the empty checkboxes [ ] below with checked ones [x] accordingly -->\n### Contributor checklist\n<!-- replace the empty checkboxes [ ] below with checked ones [x] accordingly -->\n- [ ] I have tested my contribution on these devices:\n * Device A, Android X.Y.Z\n * Device B, Android Z.Y\n * Virtual device W, Android Y.Y.Z\n- [ ] My contribution is fully baked and ready to be merged as is\n- [ ] I ensure that all the open issues my contribution fixes are mentioned in the commit message of my first commit using the `Fixes #1234` [syntax](https://help.github.com/articles/closing-issues-via-commit-messages/)\n\n----------\n\n### Description\n<!--\nDescribe briefly what your pull request proposes to fix. Especially if you have more than one commit, it is helpful to give a summary of what your contribution as a whole is trying to solve.\nAlso, please describe shortly how you tested that your fix actually works.\n-->"
+        },
+        {
+          "path": "README.md",
+          "content": "## Want to contribute? Found a bug or have a feature request?\n\nPlease search for any [existing issues](https://github.com/session-foundation/session-android/issues) that describe your bugs in order to avoid duplicate submissions. Submissions can be made by making a pull request to our `dev` branch. If you don't know where to start contributing, try reading the Github issues page for ideas.\n\n## Build instructions\n\nBuild instructions can be found in [RELEASE.md](RELEASE.md).\n\n## Testing\n### BrowserStack\n\nThis project is tested with BrowserStack."
+        }
+      ],
+      "branch_policy": {},
+      "compatibility_policy": {},
+      "migration_assessment": {
+        "usage_kind": "protocol",
+        "evidence": [
+          "The reviewed getInstance call resolves to javax.net.ssl.SSLContext.getInstance(String) and requests the literal algorithm name \"SSL\".",
+          "SSLContextSpec applies to javax.net.ssl.SSLContext and requires the getInstance protocol argument to be exactly \"TLSv1.2\" or \"TLSv1.3\".",
+          "The reviewed SSLContext usage violates the verified SSLContextSpec protocol-selector constraint independently of whether a later connection enables or negotiates a particular TLS version.",
+          "The SSLContext selector argument is not equivalent to the effective enabled-protocol set or a connection's negotiated protocol."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Replace the noncompliant generic `SSL` context selector with an exact selector admitted by the verified rule, using `TLSv1.2` as the compatibility baseline unless endpoint validation establishes that `TLSv1.3` is the required choice. Keep the selector explicit and reassess it if the supported Regular Node endpoint policy changes.",
+        "policy_authorized": false
+      },
+      "publication_considerations": [
+        {
+          "category": "compatibility_contract",
+          "description": "A reviewer must validate the chosen `TLSv1.2` or `TLSv1.3` selector against the real endpoint and platform compatibility contract before publication.",
+          "kind": "The selected exact TLS context algorithm must remain interoperable with the Regular Node endpoints and the deployed JSSE/Conscrypt provider policy. Endpoint support, provider behavior, and actual handshakes are outside the repository evidence and the pipeline does not contact endpoints or run on a device.",
+          "supporting_claim_ids": [
+            "CLM-004",
+            "CLM-005"
+          ]
+        }
+      ],
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "The planned \"TLSv1.2\" selector is supported by the Android/JVM SSL provider configurations targeted by this application.",
+        "The coordinated source-level regression test will verify that this method requests \"TLSv1.2\" and no longer requests \"SSL\".",
+        "HttpClients is the existing Kotlin owner of createRegularNodeOkHttpClient and its retained public entry point takes no arguments, as used by the existing ApiModule caller referenced in the plan; the supplied sibling API outline omitted this declaration.",
+        "The JVM test runtime permits temporary insertion and removal of a uniquely named JCA Provider. The test removes its provider in a finally block to avoid affecting subsequent tests.",
+        "TLSv1.2 is supported by the JVM SSL provider used for the module's unit tests, consistent with the planned compatibility-baseline selector."
+      ],
+      "review_blockers": [],
+      "required_tests": [
+        "Run app/src/test/java/org/thoughtcrime/securesms/api/http/HttpClientsTlsSelectorTest.kt to verify the exact source-level selector migration.",
+        "Run ./gradlew :app:testDebugUnitTest.",
+        "Run ./gradlew :app:assembleDebug.",
+        "Run ./gradlew :app:compileDebugAndroidTestKotlin.",
+        "Run app/src/test/java/org/thoughtcrime/securesms/api/http/HttpClientsTlsSelectorTest.kt as a behavioral regression check for the TLSv1.2 selector and rejection of SSL."
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "fix_scope": "validation_only",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "fun createRegularNodeOkHttpClient(): OkHttpClient.Builder {\n    // Snode to snode communication uses self-signed certificates but clients can safely ignore this\n    val trustManager = object : X509TrustManager {\n\n        override fun checkClientTrusted(chain: Array<out X509Certificate>?, authorizationType: String?) { }\n        override fun checkServerTrusted(chain: Array<out X509Certificate>?, authorizationType: String?) { }\n        override fun getAcceptedIssuers(): Array<X509Certificate> { return arrayOf() }\n    }\n    val sslContext = SSLContext.getInstance(\"SSL\")\n    sslContext.init(null, arrayOf( trustManager ), SECURE_RANDOM)\n    return OkHttpClient().newBuilder()\n        .sslSocketFactory(sslContext.socketFactory, trustManager)\n        .hostnameVerifier { _, _ -> true }\n        .callTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)\n        .connectTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)\n        .readTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)\n        .writeTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)\n}\n",
+      "corrected_method_body": "fun createRegularNodeOkHttpClient(): OkHttpClient.Builder {\n    // Snode to snode communication uses self-signed certificates but clients can safely ignore this\n    val trustManager = object : X509TrustManager {\n\n        override fun checkClientTrusted(chain: Array<out X509Certificate>?, authorizationType: String?) { }\n        override fun checkServerTrusted(chain: Array<out X509Certificate>?, authorizationType: String?) { }\n        override fun getAcceptedIssuers(): Array<X509Certificate> { return arrayOf() }\n    }\n    val sslContext = SSLContext.getInstance(\"TLSv1.2\")\n    sslContext.init(null, arrayOf( trustManager ), SECURE_RANDOM)\n    return OkHttpClient().newBuilder()\n        .sslSocketFactory(sslContext.socketFactory, trustManager)\n        .hostnameVerifier { _, _ -> true }\n        .callTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)\n        .connectTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)\n        .readTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)\n        .writeTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)\n}\n",
+      "finding_id": "63bfe4a50889",
+      "branch": "fix/createregularnodeokhttpclient-sslcontextspec-63bfe4a50889-278e01ad0a",
+      "base_branch": "dev",
+      "base_commit": "a8011acb1abebb783cd93b9e6976a77c9c5d36b3",
+      "solution_revision": "278e01ad0a",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/network.loki.messenger.fdroid.debug_4545.apk/63bfe4a50889/278e01ad0a",
+      "base_repository_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tls_20261015/pipeline/clones/network.loki.messenger.fdroid.debug_4545.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "app/src/main/java/org/thoughtcrime/securesms/api/http/HttpClients.kt",
+          "symbol": "createRegularNodeOkHttpClient",
+          "edit_kind": "method",
+          "original_code": "fun createRegularNodeOkHttpClient(): OkHttpClient.Builder {\n    // Snode to snode communication uses self-signed certificates but clients can safely ignore this\n    val trustManager = object : X509TrustManager {\n\n        override fun checkClientTrusted(chain: Array<out X509Certificate>?, authorizationType: String?) { }\n        override fun checkServerTrusted(chain: Array<out X509Certificate>?, authorizationType: String?) { }\n        override fun getAcceptedIssuers(): Array<X509Certificate> { return arrayOf() }\n    }\n    val sslContext = SSLContext.getInstance(\"SSL\")\n    sslContext.init(null, arrayOf( trustManager ), SECURE_RANDOM)\n    return OkHttpClient().newBuilder()\n        .sslSocketFactory(sslContext.socketFactory, trustManager)\n        .hostnameVerifier { _, _ -> true }\n        .callTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)\n        .connectTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)\n        .readTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)\n        .writeTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)\n}\n",
+          "corrected_code": "fun createRegularNodeOkHttpClient(): OkHttpClient.Builder {\n    // Snode to snode communication uses self-signed certificates but clients can safely ignore this\n    val trustManager = object : X509TrustManager {\n\n        override fun checkClientTrusted(chain: Array<out X509Certificate>?, authorizationType: String?) { }\n        override fun checkServerTrusted(chain: Array<out X509Certificate>?, authorizationType: String?) { }\n        override fun getAcceptedIssuers(): Array<X509Certificate> { return arrayOf() }\n    }\n    val sslContext = SSLContext.getInstance(\"TLSv1.2\")\n    sslContext.init(null, arrayOf( trustManager ), SECURE_RANDOM)\n    return OkHttpClient().newBuilder()\n        .sslSocketFactory(sslContext.socketFactory, trustManager)\n        .hostnameVerifier { _, _ -> true }\n        .callTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)\n        .connectTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)\n        .readTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)\n        .writeTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)\n}\n",
+          "reason": "Replace the generic \"SSL\" SSLContext selector with the exact approved \"TLSv1.2\" compatibility-baseline selector while preserving all existing initialization and client behavior."
+        },
+        {
+          "source_file": "app/src/test/java/org/thoughtcrime/securesms/api/http/HttpClientsTlsSelectorTest.kt",
+          "symbol": "HttpClientsTlsSelectorTest",
+          "edit_kind": "create",
+          "original_code": "",
+          "corrected_code": "package org.thoughtcrime.securesms.api.http\n\nimport java.security.Provider\nimport java.security.SecureRandom\nimport java.security.Security\nimport javax.net.ssl.KeyManager\nimport javax.net.ssl.SSLContext\nimport javax.net.ssl.SSLContextSpi\nimport javax.net.ssl.SSLEngine\nimport javax.net.ssl.SSLServerSocketFactory\nimport javax.net.ssl.SSLSessionContext\nimport javax.net.ssl.SSLSocketFactory\nimport javax.net.ssl.TrustManager\nimport org.junit.Assert.assertTrue\nimport org.junit.Test\n\nclass HttpClientsTlsSelectorTest {\n\n  @Test\n  fun regularNodeClientRequestsTlsV12AndNotSsl() {\n    TlsSelectorProbe.tlsV12Requested = false\n    val provider = TlsSelectorProbeProvider()\n    val providerPosition = Security.insertProviderAt(provider, 1)\n\n    try {\n      assertTrue(\"Test TLS selector provider must be installed\", providerPosition > 0)\n\n      HttpClients.createRegularNodeOkHttpClient()\n\n      assertTrue(\n        \"createRegularNodeOkHttpClient must request an SSLContext using TLSv1.2\",\n        TlsSelectorProbe.tlsV12Requested\n      )\n    } finally {\n      if (providerPosition > 0) {\n        Security.removeProvider(provider.name)\n      }\n    }\n  }\n}\n\nprivate object TlsSelectorProbe {\n  @Volatile\n  var tlsV12Requested: Boolean = false\n}\n\ninternal class TlsSelectorProbeProvider : Provider(\n  \"HttpClientsTlsSelectorTestProvider\",\n  1.0,\n  \"Records the SSLContext algorithm requested by HttpClients\"\n) {\n  init {\n    put(\"SSLContext.TLSv1.2\", TlsV12RecordingContextSpi::class.java.name)\n    put(\"SSLContext.SSL\", RejectingSslContextSpi::class.java.name)\n  }\n}\n\ninternal class TlsV12RecordingContextSpi : SSLContextSpi() {\n  private val delegate = SSLContext.getInstance(\"TLS\")\n\n  init {\n    TlsSelectorProbe.tlsV12Requested = true\n  }\n\n  override fun engineInit(\n    keyManagers: Array<out KeyManager>?,\n    trustManagers: Array<out TrustManager>?,\n    secureRandom: SecureRandom?\n  ) {\n    delegate.init(keyManagers, trustManagers, secureRandom)\n  }\n\n  override fun engineGetSocketFactory(): SSLSocketFactory = delegate.socketFactory\n\n  override fun engineGetServerSocketFactory(): SSLServerSocketFactory = delegate.serverSocketFactory\n\n  override fun engineCreateSSLEngine(): SSLEngine = delegate.createSSLEngine()\n\n  override fun engineCreateSSLEngine(peerHost: String?, peerPort: Int): SSLEngine =\n    delegate.createSSLEngine(peerHost, peerPort)\n\n  override fun engineGetClientSessionContext(): SSLSessionContext = delegate.clientSessionContext\n\n  override fun engineGetServerSessionContext(): SSLSessionContext = delegate.serverSessionContext\n}\n\ninternal class RejectingSslContextSpi : SSLContextSpi() {\n  override fun engineInit(\n    keyManagers: Array<out KeyManager>?,\n    trustManagers: Array<out TrustManager>?,\n    secureRandom: SecureRandom?\n  ) {\n    throw AssertionError(\"createRegularNodeOkHttpClient must not request the SSL SSLContext algorithm\")\n  }\n\n  override fun engineGetSocketFactory(): SSLSocketFactory = rejected()\n\n  override fun engineGetServerSocketFactory(): SSLServerSocketFactory = rejected()\n\n  override fun engineCreateSSLEngine(): SSLEngine = rejected()\n\n  override fun engineCreateSSLEngine(peerHost: String?, peerPort: Int): SSLEngine = rejected()\n\n  override fun engineGetClientSessionContext(): SSLSessionContext = rejected()\n\n  override fun engineGetServerSessionContext(): SSLSessionContext = rejected()\n\n  private fun rejected(): Nothing =\n    throw AssertionError(\"createRegularNodeOkHttpClient must not request the SSL SSLContext algorithm\")\n}\n",
+          "reason": "Adds a deterministic behavioral regression test that invokes the patched client factory. A temporary JCA provider records the required TLSv1.2 selection and causes an explicit failure if the removed SSL selector is requested; it is removed in finally to preserve JVM-wide provider state."
+        }
+      ],
+      "changed_files": [
+        "app/src/main/java/org/thoughtcrime/securesms/api/http/HttpClients.kt",
+        "app/src/test/java/org/thoughtcrime/securesms/api/http/HttpClientsTlsSelectorTest.kt"
+      ],
+      "quality_score": 100,
+      "explanation": "<!-- pr-title: Use TLSv1.2 for Regular Node HTTP clients -->\nI found that `createRegularNodeOkHttpClient` currently creates its `SSLContext` with the generic `\"SSL\"` selector. That selector is not allowed by the required TLS settings, which permit only `TLSv1.2` or `TLSv1.3`.\n\nI replaced `\"SSL\"` with the explicit `\"TLSv1.2\"` compatibility baseline while preserving the existing context initialization and client behavior. I also added a regression test that verifies the factory requests TLSv1.2 and rejects the removed SSL selector, restoring the temporary JCA provider afterward to avoid affecting other tests.",
+      "applied_timestamp": "2026-10-15T14:37:16.404537+00:00",
+      "build_validation": {
+        "status": "success_app_module_only",
+        "task": ":app:compileFdroidDebugSources",
+        "return_code": 0,
+        "reason": "full_build_timeout_patched_module_recompiled",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tls_20261015/pipeline/run/application_results/build_validation/63bfe4a50889/app_module_compile_only/logs/projects/278e01ad0a.log",
+        "finding_id": "63bfe4a50889",
+        "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/network.loki.messenger.fdroid.debug_4545.apk/63bfe4a50889/278e01ad0a",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "278e01ad0a",
+            "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/network.loki.messenger.fdroid.debug_4545.apk/63bfe4a50889/278e01ad0a",
+            "gradle_root": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/network.loki.messenger.fdroid.debug_4545.apk/63bfe4a50889/278e01ad0a",
+            "task": ":app:assembleFdroidDebug",
+            "status": "timeout",
+            "return_code": null,
+            "duration_seconds": 1948.32,
+            "apk_count": 0,
+            "copied_apks": [],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tls_20261015/pipeline/run/application_results/build_validation/63bfe4a50889/production/logs/projects/278e01ad0a.log",
+            "reason": "timeout_after_1800s"
+          },
+          "app_module_compile_only": {
+            "status": "success_app_module_only",
+            "reason": "full_build_timeout_patched_module_recompiled",
+            "task": ":app:compileFdroidDebugSources",
+            "return_code": 0,
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tls_20261015/pipeline/run/application_results/build_validation/63bfe4a50889/app_module_compile_only/logs/projects/278e01ad0a.log",
+            "unrelated_module_failure_task": ""
+          }
+        },
+        "finding_revalidation": {
+          "status": "passed",
+          "validation_level": "source_predicate",
+          "analyzer_rerun_required": true,
+          "specification": "SSLContextSpec",
+          "factory_type": "SSLContext",
+          "outcome": "substituted",
+          "forbidden_algorithm": "SSL",
+          "allowed_algorithms": [
+            "TLSV1.2",
+            "TLSV1.3",
+            "TLS"
+          ],
+          "remaining_forbidden_occurrences": [],
+          "allowed_factory_occurrences": [
+            {
+              "source_file_path": "app/src/main/java/org/thoughtcrime/securesms/api/http/HttpClients.kt",
+              "line": 31,
+              "algorithm": "TLSv1.2"
+            },
+            {
+              "source_file_path": "app/src/test/java/org/thoughtcrime/securesms/api/http/HttpClientsTlsSelectorTest.kt",
+              "line": 59,
+              "algorithm": "TLS"
+            }
+          ],
+          "remaining_factory_calls": [
+            {
+              "source_file_path": "app/src/main/java/org/thoughtcrime/securesms/api/http/HttpClients.kt",
+              "line": 31
+            },
+            {
+              "source_file_path": "app/src/test/java/org/thoughtcrime/securesms/api/http/HttpClientsTlsSelectorTest.kt",
+              "line": 59
+            }
+          ],
+          "removal_evidence": [
+            {
+              "source_file_path": "app/src/main/java/org/thoughtcrime/securesms/api/http/HttpClients.kt",
+              "edit_kind": "method",
+              "removed_occurrences": 1
+            }
+          ],
+          "protocol_filter_evidence": [],
+          "reason": ""
+        },
+        "detector_replay": {
+          "outcome": "no_detector_coverage",
+          "detector": {
+            "tool": "ape:sata"
+          },
+          "detail": "no detector adapter re-runs ape:sata and its specification has no Semgrep rule; whether the alert still fires was not checked, and any correctness claim has to rest on other evidence"
+        },
+        "patch_correctness": {
+          "verdict": "unverified",
+          "satisfied": [
+            "builds"
+          ],
+          "missing": [
+            "no_executable_oracle_for_this_detector",
+            "regression_suite_not_run"
+          ],
+          "contradicted": []
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "build_validation": {
+    "report_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tls_20261015/pipeline/run/application_results/build_validation/build_report.json",
+    "projects": 2,
+    "solutions_enriched": 2
+  }
+}

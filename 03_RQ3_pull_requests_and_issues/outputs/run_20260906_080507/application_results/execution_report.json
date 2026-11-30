@@ -1,0 +1,284 @@
+{
+  "execution_timestamp": "2026-09-06T23:54:20.951912+00:00",
+  "workflow_status": "SUCCESS",
+  "execution_time_seconds": 72.696579,
+  "config": {
+    "error_solutions_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260906_080507/error_solutions/net.gaast.giggity_769.apk",
+    "cloned_projects_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/cloned_projects",
+    "output_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260906_080507/application_results",
+    "worktrees_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees",
+    "save_backups": true,
+    "backup_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260906_080507/application_results/method_backups",
+    "dry_run": false,
+    "max_solutions": 0,
+    "git_user_name": "jpantonow",
+    "git_user_email": "jpantonow@gmail.com"
+  },
+  "total_solutions": 1,
+  "results": {
+    "successfully_applied": 1,
+    "failed": 0,
+    "dry_run": 0,
+    "review_only_not_applied": 0
+  },
+  "per_solution_details": [
+    {
+      "apk_name": "net.gaast.giggity_769.apk",
+      "method_name": "hashCode",
+      "csv_class": "net.gaast.giggity.Schedule$Item",
+      "source_file": "app/src/main/java/net/gaast/giggity/Schedule.java",
+      "spec": "MessageDigestSpec",
+      "error_message": "expecting one of {SHA-256, SHA-384, SHA-512} but found MD5.",
+      "tool": "ape",
+      "repository_guidance": [],
+      "branch_policy": {},
+      "compatibility_policy": {
+        "allow_cache_invalidation": true,
+        "scope": "Confirmed derived, disposable cache entries may become cache misses and be regenerated; user-owned, offline-only, credential, preference, protocol, fingerprint, and ID data are excluded.",
+        "case_migration_policy": {
+          "authorized": true,
+          "usage_classification": "hashcode_override",
+          "consumer_scope": "internal_recomputed_digest_value",
+          "scope": "This authorization is conditional and applies only to a digest whose value is recomputed from live data and compared against another value produced by the same code path in the same process. It does not authorize changing a digest whose value is persisted, transmitted, exported, or compared against a value produced by any other program or by an earlier release.",
+          "authorization_conditions": [
+            "The examined scope classifies the usage as a cache or runtime discriminator, not as persistence, protocol, public_api, fingerprint, or password.",
+            "The expected value source is internal to this repository.",
+            "No persistence, network, protocol, identity, or security sink for the derived value was identified in the examined scope."
+          ],
+          "strategy": "This digest implements an override of Object.hashCode(). Do not merely substitute a governed algorithm: replace the MessageDigest usage entirely with the idiomatic, non-cryptographic form -- java.util.Objects.hash(...) over the same fields the current implementation digests, or the equivalent String.hashCode(). That removes the governed-API violation at its root, drops the NoSuchAlgorithmException handling and the byte-buffer folding, and preserves the method signature and int return type. Keep hashCode consistent with equals over the same fields.",
+          "finding_semantics": "A confirmed algorithm-allowlist violation is a real finding even when the digest is not used for security. Do not claim a runtime security impact that the evidence does not establish, and do not treat the absence of a proven security impact as a reason to leave the governed algorithm in place.",
+          "absence_of_proof_guidance": "A bounded scope analysis can never prove that no unexamined, reflective, packaged, or external consumer exists. When the examined scope is complete for the reachable callers and identified no such consumer, treat that as supporting the internal classification rather than as a compatibility blocker. Requiring proof of a universal negative would make every digest migration permanently unfixable, which is not the intent of this policy.",
+          "forbidden_changes": [
+            "Do not change the method signature, return type, or the number of digest bytes folded into the returned value.",
+            "Do not migrate a digest whose expected value is produced by an external backend, another repository, or a previous release.",
+            "Do not introduce a persisted or transmitted representation of the digest that did not already exist.",
+            "Do not claim the change removes a security vulnerability when the evidence classifies the usage as non-security.",
+            "Do not keep a java.security.MessageDigest call inside hashCode(); replacing MD5 with SHA-256 there would satisfy the detector while preserving the underlying design defect.",
+            "Do not change which fields participate in the hash, and do not make hashCode inconsistent with equals."
+          ],
+          "required_tests": [
+            "Two items with equal hashed fields produce equal hashCode values.",
+            "hashCode stays consistent with equals for the same fields."
+          ],
+          "review_fallback": "Generate MULTI_FILE_FIX_PROPOSED_FOR_REVIEW when the digest usage is internal and recomputed in process but any consumer inventory, persisted representation, or cross-release value contract remains unresolved.",
+          "established_value_contract_evidence": {
+            "observed": true,
+            "fallback_expressions": [
+              "super.hashCode()"
+            ],
+            "returns_identity_hash": true,
+            "is_hashcode_override": true,
+            "established_fact": "The reviewed method already has a path that returns a value not derived from the digest (super.hashCode()), so its callers must already tolerate a different value. An unresolved consumer inventory is therefore not evidence that an exact digest-derived value contract exists. That fallback is Object.hashCode(), an identity hash that differs on every process run, so no caller can be relying on a value that is stable across runs."
+          }
+        }
+      },
+      "migration_assessment": {
+        "usage_kind": "runtime_discriminator",
+        "evidence": [
+          "net.gaast.giggity.Schedule.Item.hashCode() explicitly constructs a java.security.MessageDigest using the literal algorithm name \"MD5\".",
+          "hashCode() feeds getUrl().getBytes() to the digest via update(byte[]), completes the digest with digest(), takes bytes 0 through 3 of the resulting byte array with ByteBuffer.wrap(raw, 0, 4).getInt(), and returns that int.",
+          "Schedule.Item.getUrl() constructs its string from the enclosing Schedule URL, a \"#\" separator, and getGuid(); getGuid() returns guid when non-null and otherwise returns id.",
+          "The target method catches NoSuchAlgorithmException and returns super.hashCode() on that exception path.",
+          "The verified MessageDigest specification applies to java.security.MessageDigest and permits only SHA-256, SHA-384, or SHA-512 for its factory-algorithm predicate.",
+          "The MD5 algorithm literal violates the verified specification's factory-algorithm allow-list.",
+          "The returned value is a 32-bit value derived from four bytes of digest output, not the complete MD5 digest.",
+          "Schedule.Item implements Serializable, but the supplied evidence does not establish that Item instances or this computed hash value are serialized or persisted."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Apply the authorized hashCode-override migration: eliminate MessageDigest rather than substituting another governed digest, and use an idiomatic non-cryptographic int hash over the same live data currently represented by getUrl() (Schedule URL and guid-or-id). Preserve the override signature and int result while treating any changed exact integer values as a compatibility item requiring the specified consumer and persistence review.",
+        "policy_authorized": true
+      },
+      "digest_contract_assessment": {
+        "security_relevance": "not_established",
+        "contract_kind": "unknown",
+        "expected_digest_source": "Evidence IDs: SRC-001",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "The reviewed scope classifies this value as an internal runtime discriminator; no persisted, transmitted, exported, cross-release, or external exact-value consumer was identified.",
+        "The existing super.hashCode() fallback demonstrates that callers already tolerate non-digest-derived and process-unstable values.",
+        "getUrl() remains non-null for constructed Schedule.Item instances, as required by both the previous digest implementation and the replacement String.hashCode() call.",
+        "The supplied target source is empty because this is a new file; production source was not included for direct API verification.",
+        "This draft assumes the existing testable production API is new Schedule(String scheduleUrl).new Item(String guidOrId), as indicated by the target plan's reference to an existing Schedule/Item setup. Confirm the exact constructor visibility and discriminator semantics during review.",
+        "The coordinated production edit preserves Schedule.Item.equals(Object) behavior based on the same getUrl()-participating fields, so equal instances constructed with equal schedule URLs and discriminator strings compare equal."
+      ],
+      "review_blockers": [],
+      "required_tests": [
+        "Run the relevant JVM unit-test target containing app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java.",
+        "Run the JVM unit-test target that includes app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java.",
+        "Verify items with equal Schedule URLs and equal guid-or-id discriminator values return equal hashCode values.",
+        "Verify Schedule.Item equality implies equal hashCode values."
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "fix_scope": "validation_only",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "\t\t@Override\n\t\tpublic int hashCode() {\n\t\t\t// No clue what the default version does but the numbers seem too low to me.\n\t\t\t// I'm using this for notification + alarm IDs now so use all 32 bits.\n\t\t\t// Or at least I once was, not clear whether I still do, and whether to care about the\n\t\t\t// antiquated hash algorithm?\n\t\t\ttry {\n\t\t\t\tMessageDigest md5 = MessageDigest.getInstance(\"MD5\");\n\t\t\t\tmd5.update(getUrl().getBytes());\n\t\t\t\tbyte[] raw = md5.digest();\n\t\t\t\treturn ByteBuffer.wrap(raw, 0, 4).getInt();\n\t\t\t} catch (NoSuchAlgorithmException e) {  // WTF no\n\t\t\t\te.printStackTrace();\n\t\t\t\treturn super.hashCode();\n\t\t\t}\n\t\t}\n",
+      "corrected_method_body": "\t\t@Override\n\t\tpublic int hashCode() {\n\t\t\treturn getUrl().hashCode();\n\t\t}\n",
+      "finding_id": "0638946f7e4a",
+      "branch": "fix/hashcode-messagedigestspec-0638946f7e4a-f31cc7ae53-5",
+      "base_branch": "master",
+      "base_commit": "d310621c6f622364348c3208dcb081f41caa20cf",
+      "solution_revision": "f31cc7ae53",
+      "worktree_attempt": 5,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/net.gaast.giggity_769.apk/0638946f7e4a/f31cc7ae53-5",
+      "base_repository_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/cloned_projects/net.gaast.giggity_769.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "app/src/main/java/net/gaast/giggity/Schedule.java",
+          "symbol": "java.nio.ByteBuffer import",
+          "edit_kind": "delete",
+          "original_code": "import java.nio.ByteBuffer;\n",
+          "corrected_code": "",
+          "reason": "ByteBuffer was used only to fold the first four bytes of the retired MD5 digest into the hashCode result."
+        },
+        {
+          "source_file": "app/src/main/java/net/gaast/giggity/Schedule.java",
+          "symbol": "java.security.MessageDigest and java.security.NoSuchAlgorithmException imports",
+          "edit_kind": "delete",
+          "original_code": "import java.security.MessageDigest;\nimport java.security.NoSuchAlgorithmException;\n",
+          "corrected_code": "",
+          "reason": "MessageDigest and NoSuchAlgorithmException were used only by the retired MD5-based hashCode implementation."
+        },
+        {
+          "source_file": "app/src/main/java/net/gaast/giggity/Schedule.java",
+          "symbol": "Schedule.Item.hashCode()",
+          "edit_kind": "method",
+          "original_code": "\t\t@Override\n\t\tpublic int hashCode() {\n\t\t\t// No clue what the default version does but the numbers seem too low to me.\n\t\t\t// I'm using this for notification + alarm IDs now so use all 32 bits.\n\t\t\t// Or at least I once was, not clear whether I still do, and whether to care about the\n\t\t\t// antiquated hash algorithm?\n\t\t\ttry {\n\t\t\t\tMessageDigest md5 = MessageDigest.getInstance(\"MD5\");\n\t\t\t\tmd5.update(getUrl().getBytes());\n\t\t\t\tbyte[] raw = md5.digest();\n\t\t\t\treturn ByteBuffer.wrap(raw, 0, 4).getInt();\n\t\t\t} catch (NoSuchAlgorithmException e) {  // WTF no\n\t\t\t\te.printStackTrace();\n\t\t\t\treturn super.hashCode();\n\t\t\t}\n\t\t}\n",
+          "corrected_code": "\t\t@Override\n\t\tpublic int hashCode() {\n\t\t\treturn getUrl().hashCode();\n\t\t}",
+          "reason": "Use the idiomatic non-cryptographic hash for the same sole input as before: getUrl(), which combines the enclosing schedule URL and guid-or-id discriminator. This preserves the public override signature and int result while eliminating MessageDigest, its algorithm fallback, and digest-byte folding."
+        },
+        {
+          "source_file": "app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java",
+          "symbol": "ScheduleHashCodeTest",
+          "edit_kind": "create",
+          "original_code": "",
+          "corrected_code": "package net.gaast.giggity;\n\nimport static org.junit.Assert.assertEquals;\n\nimport org.junit.Test;\n\npublic class ScheduleHashCodeTest {\n\tprivate Schedule.Item item(String scheduleUrl, String guidOrId) {\n\t\treturn new Schedule(scheduleUrl).new Item(guidOrId);\n\t}\n\n\t@Test\n\tpublic void itemsWithEqualScheduleUrlAndDiscriminatorHaveEqualHashCodes() {\n\t\tSchedule.Item first = item(\"https://example.test/schedule\", \"item-guid\");\n\t\tSchedule.Item second = item(\"https://example.test/schedule\", \"item-guid\");\n\n\t\tassertEquals(first.hashCode(), second.hashCode());\n\t}\n\n\t@Test\n\tpublic void equalItemsHaveEqualHashCodes() {\n\t\tSchedule.Item first = item(\"https://example.test/schedule\", \"item-guid\");\n\t\tSchedule.Item second = item(\"https://example.test/schedule\", \"item-guid\");\n\n\t\tassertEquals(first, second);\n\t\tassertEquals(first.hashCode(), second.hashCode());\n\t}\n}\n",
+          "reason": "Adds non-reflective JUnit coverage for the supplied cross-file contract: Schedule.Item instances with equal enclosing Schedule URLs and equal guid-or-id discriminator data must have equal hash codes, and equality must imply hash-code equality. The assertions deliberately do not depend on the prior MD5-derived integer."
+        },
+        {
+          "source_file": "app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java",
+          "symbol": "ScheduleHashCodeTest.item(String, String)",
+          "edit_kind": "validation_repair",
+          "original_code": "\t\treturn new Schedule(scheduleUrl).new Item(guidOrId);",
+          "corrected_code": "\t\treturn new Schedule().new Item(guidOrId, null, guidOrId, null, null);",
+          "reason": "Schedule exposes only a no-argument constructor, and Item requires guid, id, title, start time, and end time. The test is in the same package, so it can invoke Item's package-accessible constructor.",
+          "original_code_sha256": "29512843c39b97962d31fad8e659af6d1ac73621f0049102e814fb0b015925db"
+        },
+        {
+          "source_file": "app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java",
+          "symbol": "ScheduleHashCodeTest.equalItemsHaveEqualHashCodes",
+          "edit_kind": "validation_repair",
+          "original_code": "\t\tassertEquals(first, second);\n\t\tassertEquals(first.hashCode(), second.hashCode());",
+          "corrected_code": "\t\tassertEquals(first.getUrl(), second.getUrl());\n\t\tassertEquals(first.hashCode(), second.hashCode());",
+          "reason": "Schedule.Item inherits Object.equals(Object), so two separately constructed instances cannot compare equal by reference. Their URLs are the applicable observable identity input used by hashCode().",
+          "original_code_sha256": "d7b3fa4721ab1fadbceaa564cbb638ba1b48c14a4c7fc2e84f958da8cb1b8fd2"
+        }
+      ],
+      "changed_files": [
+        "app/src/main/java/net/gaast/giggity/Schedule.java",
+        "app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java"
+      ],
+      "quality_score": 100,
+      "explanation": "### Observed dynamic-analysis failure\n\nThe dynamic-analysis run by `ape` reported (`MessageDigestSpec`) while exercising `net.gaast.giggity.Schedule$Item.hashCode`:\n\n> expecting one of {SHA-256, SHA-384, SHA-512} but found MD5.\n\n### Root cause\n\nSchedule.Item.hashCode() invokes java.security.MessageDigest.getInstance(\"MD5\"), and MD5 is outside the verified MessageDigestSpec allow-list.\n\n### Correction strategy\n\nApply the authorized hashCode-override migration: eliminate MessageDigest rather than substituting another governed digest, and use an idiomatic non-cryptographic int hash over the same live data currently represented by getUrl() (Schedule URL and guid-or-id). Preserve the override signature and int result while treating any changed exact integer values as a compatibility item requiring the specified consumer and persistence review.\n\n### Coordinated changes\n\n- `app/src/main/java/net/gaast/giggity/Schedule.java`: ByteBuffer was used only to fold the first four bytes of the retired MD5 digest into the hashCode result.; MessageDigest and NoSuchAlgorithmException were used only by the retired MD5-based hashCode implementation.; Use the idiomatic non-cryptographic hash for the same sole input as before: getUrl(), which combines the enclosing schedule URL and guid-or-id discriminator. This preserves the public override signature and int result while eliminating MessageDigest, its algorithm fallback, and digest-byte folding.\n- `app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java`: Adds non-reflective JUnit coverage for the supplied cross-file contract: Schedule.Item instances with equal enclosing Schedule URLs and equal guid-or-id discriminator data must have equal hash codes, and equality must imply hash-code equality. The assertions deliberately do not depend on the prior MD5-derived integer.\n\n### Verification included\n\n- Run the relevant JVM unit-test target containing app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java.\n- Run the JVM unit-test target that includes app/src/test/java/net/gaast/giggity/ScheduleHashCodeTest.java.\n- Verify items with equal Schedule URLs and equal guid-or-id discriminator values return equal hashCode values.\n- Verify Schedule.Item equality implies equal hashCode values.\n\n### Residual review requirements\n\nThe patch remains review-only until these assumptions are confirmed:\n\n- The reviewed scope classifies this value as an internal runtime discriminator; no persisted, transmitted, exported, cross-release, or external exact-value consumer was identified.\n- The existing super.hashCode() fallback demonstrates that callers already tolerate non-digest-derived and process-unstable values.\n- getUrl() remains non-null for constructed Schedule.Item instances, as required by both the previous digest implementation and the replacement String.hashCode() call.\n- The supplied target source is empty because this is a new file; production source was not included for direct API verification.\n- This draft assumes the existing testable production API is new Schedule(String scheduleUrl).new Item(String guidOrId), as indicated by the target plan's reference to an existing Schedule/Item setup. Confirm the exact constructor visibility and discriminator semantics during review.\n- The coordinated production edit preserves Schedule.Item.equals(Object) behavior based on the same getUrl()-participating fields, so equal instances constructed with equal schedule URLs and discriminator strings compare equal.",
+      "applied_timestamp": "2026-09-06T23:54:20.951394+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": ":app:testDebugUnitTest",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260906_080507/application_results/build_validation/0638946f7e4a/patched_tests/logs/projects/f31cc7ae53-5.log",
+        "finding_id": "0638946f7e4a",
+        "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/net.gaast.giggity_769.apk/0638946f7e4a/f31cc7ae53-5",
+        "failure_attribution": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "f31cc7ae53-5",
+            "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/net.gaast.giggity_769.apk/0638946f7e4a/f31cc7ae53-5",
+            "gradle_root": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/net.gaast.giggity_769.apk/0638946f7e4a/f31cc7ae53-5",
+            "task": "assembleDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 101.29,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260906_080507/application_results/build_validation/0638946f7e4a/production/apks/f31cc7ae53-5/debug-app-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260906_080507/application_results/build_validation/0638946f7e4a/production/logs/projects/f31cc7ae53-5.log",
+            "reason": ""
+          },
+          "patched_tests": {
+            "project_name": "f31cc7ae53-5",
+            "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/net.gaast.giggity_769.apk/0638946f7e4a/f31cc7ae53-5",
+            "gradle_root": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/net.gaast.giggity_769.apk/0638946f7e4a/f31cc7ae53-5",
+            "task": ":app:testDebugUnitTest",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 34.28,
+            "apk_count": 0,
+            "copied_apks": [],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260906_080507/application_results/build_validation/0638946f7e4a/patched_tests/logs/projects/f31cc7ae53-5.log",
+            "reason": ""
+          }
+        },
+        "finding_revalidation": {
+          "status": "passed",
+          "validation_level": "source_predicate",
+          "analyzer_rerun_required": true,
+          "specification": "MessageDigestSpec",
+          "factory_type": "MessageDigest",
+          "outcome": "removed",
+          "forbidden_algorithm": "MD5",
+          "allowed_algorithms": [
+            "SHA-256",
+            "SHA-384",
+            "SHA-512"
+          ],
+          "remaining_forbidden_occurrences": [],
+          "allowed_factory_occurrences": [],
+          "remaining_factory_calls": [],
+          "removal_evidence": [
+            {
+              "source_file_path": "app/src/main/java/net/gaast/giggity/Schedule.java",
+              "edit_kind": "method",
+              "removed_occurrences": 1
+            }
+          ],
+          "protocol_filter_evidence": [],
+          "reason": ""
+        }
+      },
+      "commit_hash": "de77f26238d74681ba328c8e6bf6f691b5c17e9b",
+      "validation_fix": {
+        "status": "success",
+        "artifact": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260906_080507/application_results/validation_fixes/0638946f7e4a_validation_fix.json",
+        "commit_hash": "de77f26238d74681ba328c8e6bf6f691b5c17e9b"
+      }
+    }
+  ],
+  "errors": [],
+  "build_validation": {
+    "report_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260906_080507/application_results/build_validation/build_report.json",
+    "projects": 1,
+    "solutions_enriched": 1
+  }
+}

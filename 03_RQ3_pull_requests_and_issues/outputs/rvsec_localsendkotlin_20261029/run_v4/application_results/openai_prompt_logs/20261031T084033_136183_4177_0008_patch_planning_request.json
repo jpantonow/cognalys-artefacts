@@ -1,0 +1,210 @@
+{
+  "trace_version": 2,
+  "call_id": "20261031T084033_136183_4177_0008_patch_planning",
+  "parent_call_id": "",
+  "stage": "patch_planning",
+  "recorded_at": "2026-10-31T08:40:33",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "patch_plan_v2",
+  "json_schema": {
+    "type": "object",
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "FIX_SUPPORTED",
+          "MULTI_FILE_FIX_SUPPORTED",
+          "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+          "NO_SAFE_FIX",
+          "SAFE_INTERNAL_DIGEST_MIGRATION",
+          "NON_SECURITY_HASH_USAGE",
+          "CONFIRMED_SPEC_VIOLATION_NON_SECURITY_USAGE",
+          "BACKEND_MIGRATION_REQUIRED_REVIEW_ONLY",
+          "MULTI_REPOSITORY_MIGRATION_SUPPORTED",
+          "EXTERNAL_DIGEST_CONTRACT_NO_CLIENT_ONLY_FIX",
+          "DEPENDENCY_FIX_SUPPORTED",
+          "DEPENDENCY_REPLACEMENT_SUPPORTED",
+          "DEPENDENCY_FIX_REQUIRES_POLICY",
+          "UPSTREAM_FIX_REQUIRES_POLICY",
+          "MULTI_FILE_FIX_REQUIRES_POLICY"
+        ]
+      },
+      "required_edits": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source_file_path": {
+              "type": "string"
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "create_new_file": {
+              "type": "boolean"
+            },
+            "edit_category": {
+              "type": "string"
+            },
+            "supporting_claim_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "source_file_path",
+            "symbol",
+            "reason",
+            "create_new_file",
+            "edit_category",
+            "supporting_claim_ids"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required_tests": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "behavioral_invariants": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "allowed_apis": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "forbidden_changes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "generation_blockers": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "publication_blockers": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "decision",
+      "required_edits",
+      "required_tests",
+      "behavioral_invariants",
+      "allowed_apis",
+      "forbidden_changes",
+      "generation_blockers",
+      "publication_blockers"
+    ],
+    "additionalProperties": false
+  },
+  "instructions": "You create an exact patch plan after adjudication. Do not write code or reopen the finding decision. finding.joint_findings, when present, are violations reported in the same code (this method under another rule, a method it calls, or the same object's lifecycle): the plan must resolve this violation and every joint finding in one change, keeping every path through those methods working (first use and existing data alike). Resolve each joint finding (joint_findings, when present: violations reported in the same code that this change resolves too) with a change its checker observes at its own reported call (another call, object, value or order). A joint finding no such change resolves is left exactly as its code was: never restructure its code for it (a value moved into a local, statements split or merged, a helper extracted or inlined), which only adds lines the maintainer reads for nothing. previous_patch_regressions, when present, are scenarios that an earlier patch for this plan broke: plan a change in which none of them changes behaviour. finding.co_reported_findings, when present, lists other violations reported in the same class in this run. When one of them is in the method you change, or its fix has to change the same code, plan the single change that resolves this finding and that one together, as the plan for that finding will: the two would otherwise be incompatible rewrites of one method, each leaving the other violation in place, and only one identical change is proposed. Never plan around them as if they were not there. An entry whose status says it is concluded was already analysed in this run and ended without a change (concluded_outcome says why): leave its code as it is, and change that code only where this finding's own change needs it, such as the other half of a format both methods read. Plan only repository files present in the manifest with exact_source_available=true. A new test file is allowed only below an established_test_source_root and must use create_new_file=true. A test is optional: list one in required_tests only when the change adds or alters logic whose behaviour a unit test can observe through the code's own interface (a branch, a parsed value, an error path). A change that only replaces a value (an algorithm, protocol or mode name, a constant), removes dead or no-op code, or is observable only through the platform, the network or a provider needs none: plan no test and say so in review_assumptions. Never plan an edit to an existing test the finding does not concern (a generated example test is not a place for new assertions). Every required test must have a concrete test file edit, except when repository_has_test_source_set is false: then plan no test edit and list each required test among the publication_blockers as a reviewer checklist, never as a generation blocker. A planned test may rely only on the libraries in test_classpath.declared_dependencies and on its always_available_prefixes; when the test you would need requires anything else, plan the test this module can actually compile, or none plus a reviewer checklist entry. Never plan a build-file edit to make a test compile. MULTI_FILE_FIX_SUPPORTED must plan at least two distinct paths; a review-only decision may plan one. Every edit must cite claim IDs. Plan an edit only for a file whose code must change; never plan an edit that only adds comments or documentation. Never make an edit conditional on evidence the packet does not hold (\"after a trace shows...\", \"do not make this edit if...\"): decide from the packet and plan the edit, or leave the file out (FreeOTP: both production edits were conditional, the generator changed neither, and only a test shipped). Every production edit must change what the reported constraint checks -- the value, origin or call the detector names -- and not another constraint of the same rule. reporting_detector_site, when present, is the checker's own code at the line that raised this finding: plan the change that makes that condition pass, and where its comments name the conforming route, that route is admitted, not a workaround. persisted_object_formats lists classes of these files whose instances the app writes out whole and reads back: their fields and how they are encrypted are a stored format, so keep every value stored before the patch readable, and do not make one that is read back elsewhere (a restore, an import, another device) depend on anything that side may lack, such as a device-bound key; list the read sites among behavioral_invariants. detector, when present, says a runtime monitor reported the finding while the app ran: it observes each call, the object it is made on and the values passed, never the source text. A restructuring it would observe as the same calls on the same objects with the same values -- a helper inlined or extracted, an object's parts passed one by one instead of the object, statements split or merged, locals renamed or retyped -- cannot satisfy its rule; change the call, the object or the value the rule governs. Never replace the object or value the rule governs with a type of the app's own -- a new data class, record or class, a Pair, Triple, Map, list or array -- that carries the same parts from the same sources only so the governed API is no longer called: the app holds, trusts and does what it did, and the change has no effect. Using an object the platform already returns instead of rebuilding one (a key store entry through its own getters), or changing what the parts are or where they come from, is a change. Keep every existing comment and commented-out line the change does not make false, verbatim and where it was, also inside a block you rewrite: a commented-out alternative, a TODO the change does not resolve, a license line or an explanation of code the change leaves as it was is the maintainer's and stays. Only a comment that describes code this change removes or changes, or a TODO it resolves, may be removed or updated with that code. value_exports, when present, lists the lines, found by following the reported method's callers, where the value it returns reaches an export sink, and input_labels names the UI fields bound to its arguments; app_purpose is what the app is for, in its README's words. A value that leaves through an external sink (clipboard, share intent, file, network) is read by other installations, possibly older versions of this app, so a new format for it is a compatibility fact the pull request must state: a note, not a block, unless the change makes the value unreadable where the same app version read it before. A sink value_exports does not list is not established either way. Every value that contributed to the original result (a parameter, a build-time field, an environment value) still contributes to the new path, moved to another argument when the rule forbids it in its slot, unless removing it is the fix itself; never move a constant into a slot whose rule forbids constants (such as a password or key argument), and list this among behavioral_invariants for each such value. Prefer the smallest change that satisfies the reported check. When migration_grounding is present, replace the deprecated API with the mechanisms in repository_replacement_idioms.recommendation: they are chosen because they guarantee the invariants, and the repository's own idiom is used only where it does. A mechanism listed under not_recommended cannot carry the invariants it is missing, however often the repository uses it. Plan edits for the files in deprecated_usage_contract only where their code must change. List every entry of its invariants as a behavioral invariant and keep it, or state the deviation explicitly. Keep existing entry-point names so callers need no edit, unless the name states the behaviour the patch removes; plan a caller edit only when its code must change. rename_safety, when present, is a repository check this pipeline ran, not a maintainer approval. A rename it allows (no hard_blockers) is never a blocker or a maintainer decision; one it does not allow is answered by adding a correctly named function and switching the callers; a maintainer's preference about a name is at most a note in the pull request. Never file a blocker asking for rename authorization. When rename_safety allows the rename, plan an edit for every file of rename_safety.references. Preserve security and compatibility constraints and separate generation from publication blockers. previous_attempts_of_this_finding, when present, says how earlier runs of this same finding ended and why; do not plan the same thing that stopped them again. maintainer_responses_to_this_rule_elsewhere, when present, are what other projects' maintainers did with a change for the same rule: plan a change their objection would not apply to; they say nothing about whether this finding is real. Return only structured output.",
+  "input": "Plan the minimum atomic edit set. When stored_value_contract is present and the policy migrates a stored verifier, account for every required_path in required_edits. All readers and writers must agree on both legacy and current formats, including emergency values. A file already compatible may produce a justified no_change_required draft; do not invent cosmetic edits. Use a common verifier API across the affected screens, preserve all emergency actions, and migrate only after successful authentication. \n\n<planning_data untrusted_data=\"true\">\n{\"finding\":{\"finding_id\":\"io.github.mouse233.localsendkotlin.security.TlsIdentity:::loadOrCreateKeyStore:::KeyPairSpec:::InvalidSequenceOfMethodCalls:::the observed call sequence is not one KeyPairSpec accepts and no construction of the key pair was observed\",\"specification\":\"KeyPairSpec\",\"spec_family\":\"generic\",\"error_message\":\"the observed call sequence is not one KeyPairSpec accepts and no construction of the key pair was observed\",\"target\":{\"class\":\"io.github.mouse233.localsendkotlin.security.TlsIdentity\",\"method\":\"loadOrCreateKeyStore\",\"source_file_path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/security/TlsIdentity.kt\"},\"joint_findings\":[{\"specification\":\"KeyStoreSpec\",\"class\":\"io.github.mouse233.localsendkotlin.security.TlsIdentity\",\"method\":\"loadOrCreateKeyStore\",\"error_message\":\"the observed call sequence is not one KeyStoreSpec accepts\"}],\"reported_violation\":\"InvalidSequenceOfMethodCalls\",\"reported_violation_section\":\"order\"},\"validated_claims\":[{\"claim_id\":\"CLM-001\",\"statement\":\"The reviewed method creates a PKCS12 KeyStore, loads it from an existing file when present, and otherwise loads an empty store before generating and storing a new identity.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"CLM-002\",\"statement\":\"The reviewed method obtains a key pair by calling KeyPairGenerator.getInstance(\\\"RSA\\\"), initialize(KEY_SIZE_BITS), and generateKeyPair().\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"CLM-003\",\"statement\":\"The reviewed method contains no source-level KeyPair(PublicKey, PrivateKey) constructor call.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"CLM-004\",\"statement\":\"KeyPairSpec governs java.security.KeyPair constructor and accessor events and conditionally requires generatedKeypair[this, _] when no constructor event is observed.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SPEC-001\"]},{\"claim_id\":\"CLM-005\",\"statement\":\"KeyStoreSpec models setEntry followed by store in its write branch and does not model setKeyEntry.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SPEC-002\"]},{\"claim_id\":\"CLM-006\",\"statement\":\"The detector runtime measurement reported the creation-unobserved label at TlsIdentity.kt:77 in two runs on clean, read-only emulators.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"RUN-001\"]},{\"claim_id\":\"CLM-007\",\"statement\":\"The KeyStore returned by loadOrCreateKeyStore is retained in the keyStore property and used to retrieve the certificate for the configured alias.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\",\"FLOW-001\"]}],\"adjudication\":{\"generation_status\":\"supported_for_review\",\"forward_compatibility_strategy\":\"First obtain the active KeyPairGenerator/KeyPair rule bundle and a resolved detector or bytecode trace for the reported location. That evidence must establish whether Kotlin property access is a governed java.security.KeyPair accessor and whether the generated pair carries the required CrySL predicate. Do not introduce an artificial KeyPair construction merely to alter the analyzer trace. Independently, the joined KeyStoreSpec sequence can be made rule-conformant only by using the rule-modelled entry-writing API while preserving creation, reload, certificate retrieval, and PKCS12 persistence behavior; validate that change against a newly created and reloaded store before proposing it.\",\"review_assumptions\":[\"The rendered KeyPairSpec message establishes that the detector emitted a creation-unobserved alert, but not which resolved KeyPair event or tracked receiver caused it (CLM-006; RUN-001).\",\"Source establishes that the pair is produced locally by an initialized RSA KeyPairGenerator rather than by a source-level KeyPair constructor (CLM-002, CLM-003). The official KeyPairGenerator documentation supports the general meaning of generation, but does not establish the analyzer's CrySL generatedKeypair predicate propagation (WEB-002).\",\"The KeyPairSpec rule requires generatedKeypair[this, _] where no KeyPair constructor is observed, but the active companion-rule predicate production and propagation are absent from the evidence (CLM-004; SPEC-001).\",\"The joined KeyStore finding is source-established: the creation branch uses setKeyEntry followed by store, while KeyStoreSpec models only setEntry before store (CLM-005; SRC-001; SPEC-002). This matches the KeyStore rule's unreviewed shape for documented setKeyEntry use, so it remains a confirmed rule violation with non-security impact rather than a reviewed false positive.\",\"The bounded source flow shows the returned KeyStore is retained and later queried for its certificate, but it does not establish the complete behavior of an alternative entry-writing representation across providers or persisted PKCS12 files (CLM-007; FLOW-001).\",\"The cause rests on the runtime observation, not on the source reading, which did not establish it (For the joined KeyStoreSpec finding, the source-established cause is the order setKeyEntry(...) then store(...), where the rule accepts only its modeled SetEntry event before Store. For the reported KeyPairSpec finding, no source-level cause is established: the required mapping from Kotlin property ). A reviewer must confirm the reported call is the one changed.\",\"Generated for review although the analysis lacked evidence: A patch aimed at the KeyPair report would be speculative and could merely reshape the analyzer trace without improving key generation or provenance.. A reviewer must confirm the change is in the right place.\"],\"cause_status\":\"confirmed\",\"decision\":\"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\"correct_use_reason\":\"\",\"blocking_for_generation\":[],\"blocking_for_publication\":[{\"discharged_by_pipeline_validation\":false,\"kind\":\"The active analyzer trace and rule-bundle behavior must be reviewed to determine whether the KeyPairSpec report persists after any proposed change.\",\"supporting_claim_ids\":[\"CLM-004\",\"CLM-006\"],\"category\":\"analyzer_reconfirmation\",\"description\":\"The pipeline does not rerun the dynamic analyzer or obtain its resolved KeyPair event trace.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"Any KeyStoreSpec-conforming replacement for setKeyEntry must preserve PKCS12 creation and subsequent certificate retrieval for persisted stores and relevant providers.\",\"supporting_claim_ids\":[\"CLM-001\",\"CLM-005\",\"CLM-007\"],\"category\":\"compatibility_contract\",\"description\":\"The reviewer must verify that a newly created store remains readable through the application's certificate lookup and that the replacement does not alter the persistence contract.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"The reported KeyPairSpec order condition cannot be attributed to a resolved governed KeyPair event or a missing generatedKeypair predicate. The available source shows generator output and no direct KeyPair construction, but not the Kotlin accessor binding, active KeyPairGenerator predicate rule, or predicate propagation needed to write a targeted repair.\",\"supporting_claim_ids\":[\"CLM-002\",\"CLM-003\",\"CLM-004\",\"CLM-006\"],\"category\":\"cause_unconfirmed\",\"description\":\"A patch aimed at the KeyPair report would be speculative and could merely reshape the analyzer trace without improving key generation or provenance.\"}],\"current_code_is_correct_use\":false,\"compatibility_status\":\"unknown\",\"required_tests\":[\"Obtain a resolved KeyPair getter/constructor event trace and the active KeyPairGenerator predicate-propagation rule before attempting a KeyPairSpec remediation.\",\"If the joined KeyStore sequence is changed, add and run a test that creates the identity, reloads the resulting PKCS12 store, and retrieves the configured alias certificate.\",\"Run the patched module build, unit tests, androidTest-source compilation, and deterministic source-level predicate recheck after an attributable patch exists.\"],\"scope_status\":\"incomplete\",\"confirmed_cause\":\"The dynamic analysis observed this violation while the app ran: the observed call sequence is not one KeyPairSpec accepts and no construction of the key pair was observed\",\"cause_rule_section\":\"order\",\"decision_claim_ids\":[\"CLM-001\",\"CLM-002\",\"CLM-003\",\"CLM-004\",\"CLM-005\",\"CLM-006\",\"CLM-007\"],\"detector_violation\":\"confirmed\",\"publication_status\":\"blocked\",\"required_edit_categories\":[],\"runtime_security_impact\":\"unknown\",\"authorized_behavior_change\":{\"authorized\":false,\"description\":\"No case-policy authorization applies. No aggregate behavior-changing patch is authorized while the reported KeyPairSpec cause remains unresolved; the separately confirmed KeyStoreSpec typestate mismatch has non-security impact under its unreviewed shape.\",\"policy_reference\":\"\"},\"cause_authority\":{\"kind\":\"runtime_observation\"},\"evidence_gap_promoted\":[\"cause_unconfirmed\"]},\"exact_source_manifest\":[{\"evidence_id\":\"SRC-001\",\"source_file_path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/security/TlsIdentity.kt\",\"kind\":\"target_source\",\"sha256\":\"bdaa986d08a321920b70ae7c8ceb23d43a1cd7adfebc7023ab572c05077d62fb\",\"exact_source_available\":true},{\"evidence_id\":\"CALL-001\",\"source_file_path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/security/TlsIdentity.kt\",\"kind\":\"resolved_caller\",\"sha256\":\"f8ce68355feb4e339e6c9c330cf62e0d05590ad26123acde8ab1d4dd392c2c19\",\"exact_source_available\":false},{\"evidence_id\":\"TEST-001\",\"source_file_path\":\"app/src/androidTest/java/io/github/mouse233/localsendkotlin/ExampleInstrumentedTest.kt\",\"kind\":\"test_source\",\"sha256\":\"039b1bb820a41825fff009945708cbe121d6058c4f8774dd8c1b28e7aa226850\",\"exact_source_available\":true},{\"evidence_id\":\"TEST-002\",\"source_file_path\":\"app/src/androidTest/java/io/github/mouse233/localsendkotlin/server/LocalSendServerInstrumentedTest.kt\",\"kind\":\"test_context\",\"sha256\":\"a3436a509dee3765e590eac3713298bd9f8cf1cfc66945be0cab3abab8488985\",\"exact_source_available\":false},{\"evidence_id\":\"TEST-003\",\"source_file_path\":\"app/src/test/java/io/github/mouse233/localsendkotlin/security/TlsIdentityTest.kt\",\"kind\":\"test_context\",\"sha256\":\"02061cd5ca11dd7415928a0be4d6d1a0022f347f1d1a02f5a2567a2c390d510c\",\"exact_source_available\":false},{\"evidence_id\":\"SRC-002\",\"source_file_path\":\"app/build.gradle.kts\",\"kind\":\"related_source\",\"sha256\":\"17143466ccae51543a77f44872cd3f82a53c7a80c9e1084494e3114311b20346\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-003\",\"source_file_path\":\"app/proguard-rules.pro\",\"kind\":\"related_source\",\"sha256\":\"8f8094a9c0a10d3a2ecd4a14ba8ffcf8d3d3a51d4ae9b0c179b4ba81a6d42b17\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-004\",\"source_file_path\":\"app/src/main/AndroidManifest.xml\",\"kind\":\"related_source\",\"sha256\":\"4b882b2a6e34b2a7e78acf20760f28fc05c61317f69e081a90abe07e28004c88\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-005\",\"source_file_path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/ReceiveHistoryActivity.kt\",\"kind\":\"related_source\",\"sha256\":\"a0a0b98a42e1b10b2ab64b3af7041c057dca7517b0d75ffd4a3095aca5622883\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-006\",\"source_file_path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/discovery/DiscoveryManager.kt\",\"kind\":\"related_source\",\"sha256\":\"a0612fc95eb6ac5fb556e8d32124a020a374fc87b66360b6e7f9eb0110caf3ac\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-007\",\"source_file_path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/discovery/LocalIdentity.kt\",\"kind\":\"related_source\",\"sha256\":\"3f19edeb36a9404601647d6013b3b7a600b820bb2a3aeefcb27e0cfcc5e929e0\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-008\",\"source_file_path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/discovery/ManualDeviceConnector.kt\",\"kind\":\"related_source\",\"sha256\":\"3cc74936232bb34bd494b40a6a07ab8e1eb3904715a8152600f9e53697d55b6d\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-009\",\"source_file_path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/security/VerificationCode.kt\",\"kind\":\"related_source\",\"sha256\":\"6e79478813293f874fd0d41e626a8302ecdfd9f2a21466266f79bc96fa9ff6e8\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-010\",\"source_file_path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/server/LocalSendServer.kt\",\"kind\":\"related_source\",\"sha256\":\"b5fc21b0f2afd5b4c0de6ad73628150078d55f7caf4c1defa0f645d64599db06\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-011\",\"source_file_path\":\"build.gradle.kts\",\"kind\":\"related_source\",\"sha256\":\"30a984406ecf684c1d2eac693e913a52ae3011d10f1d496f1ebf13f3fd0bca84\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-012\",\"source_file_path\":\"gradle.properties\",\"kind\":\"related_source\",\"sha256\":\"35c0be2ac7a7c3d1bf1c9ea589b42aa27f1cfeecc58b133b521da22b65b7cd33\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-013\",\"source_file_path\":\"gradle/libs.versions.toml\",\"kind\":\"related_source\",\"sha256\":\"371927ba182669b118be59f83da3cdc5f992b3ce1f5347454cafa06f7975638f\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-014\",\"source_file_path\":\"settings.gradle.kts\",\"kind\":\"related_source\",\"sha256\":\"67932e4090859c8b62558b1b66027b93d4eacc29dceeb2a05e11076379af8c13\",\"exact_source_available\":true},{\"evidence_id\":\"SUP-001\",\"source_file_path\":\"references:loadOrCreateKeyStore\",\"kind\":\"requested_reference_sites\",\"sha256\":\"63e238022d5a03562dd618b4e5ae924d03ace919ae129e36a6efd523123d1826\",\"exact_source_available\":false},{\"evidence_id\":\"SUP-002\",\"source_file_path\":\"runtime:rvsec\",\"kind\":\"runtime_observation\",\"sha256\":\"0e87686ee2117773dd0c6337defabdac58ed4db01e42d18d2602f24eefb0e5a7\",\"exact_source_available\":false},{\"evidence_id\":\"SUP-003\",\"source_file_path\":\"runtime:rvsec\",\"kind\":\"runtime_observation\",\"sha256\":\"283a375ae350c24f83c9427140c3b625bdd55c8551cf2fcde2874804c933e6ad\",\"exact_source_available\":false}],\"established_test_source_roots\":[\"app/src/test/java\"],\"repository_has_test_source_set\":true,\"test_classpath\":{\"module_build_file\":\"app/build.gradle.kts\",\"declared_dependencies\":[\"androidx.core:core-ktx\",\"androidx.recyclerview:recyclerview\",\"androidx.test.espresso:espresso-core\",\"androidx.test.ext:junit\",\"com.google.code.gson:gson\",\"com.squareup.okhttp3:okhttp\",\"junit:junit\",\"org.bouncycastle:bcpkix-jdk15on\",\"org.bouncycastle:bcprov-jdk15on\",\"org.nanohttpd:nanohttpd\"],\"always_available_prefixes\":[\"java.\",\"javax.\",\"jakarta.\",\"kotlin.\",\"android.\",\"dalvik.\",\"org.w3c.\",\"org.xml.\",\"org.json.\"],\"rule\":\"A generated test may import the repository's own packages, the always-available prefixes, and the libraries among declared_dependencies. kotlin.test is not always available: it needs a declared org.jetbrains.kotlin:kotlin-test* artifact. Anything else does not compile in this module, and adding it would mean editing the build file, which the finding does not authorise.\"},\"case_policy\":{},\"stored_value_contract\":{\"version\":1,\"status\":\"not_modelled\",\"entries\":[],\"required_paths\":[],\"limitations\":[],\"unresolved_sinks\":[],\"unresolved_readers\":[],\"unmodelled_sinks\":[{\"path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/security/TlsIdentity.kt\",\"line\":35,\"statement\":\"private val certificate: X509Certificate = keyStore.getCertificate(ALIAS) as X509Certificate\",\"readers\":[{\"path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/security/TlsIdentity.kt\",\"line\":56,\"names\":\"ALIAS\",\"statement\":\"override fun chooseClientAlias(keyType: Array<String>, issuers: Array<java.security.Principal>?, socket: java.net.Socket?): String = ALIAS\"},{\"path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/security/TlsIdentity.kt\",\"line\":57,\"names\":\"ALIAS\",\"statement\":\"override fun chooseServerAlias(keyType: String, issuers: Array<java.security.Principal>?, socket: java.net.Socket?): String = ALIAS\"},{\"path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/security/TlsIdentity.kt\",\"line\":58,\"names\":\"ALIAS\",\"statement\":\"override fun getClientAliases(keyType: String, issuers: Array<java.security.Principal>?): Array<String> = arrayOf(ALIAS)\"},{\"path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/security/TlsIdentity.kt\",\"line\":59,\"names\":\"ALIAS\",\"statement\":\"override fun getServerAliases(keyType: String, issuers: Array<java.security.Principal>?): Array<String> = arrayOf(ALIAS)\"},{\"path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/security/TlsIdentity.kt\",\"line\":60,\"names\":\"ALIAS\",\"statement\":\"override fun getCertificateChain(alias: String?): Array<X509Certificate>? = manager.getCertificateChain(ALIAS)\"},{\"path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/security/TlsIdentity.kt\",\"line\":61,\"names\":\"ALIAS\",\"statement\":\"override fun getPrivateKey(alias: String?) = manager.getPrivateKey(ALIAS)\"},{\"path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/security/TlsIdentity.kt\",\"line\":70,\"names\":\"ALIAS\",\"statement\":\"if (store.containsAlias(ALIAS)) return store\"},{\"path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/security/TlsIdentity.kt\",\"line\":78,\"names\":\"ALIAS\",\"statement\":\"store.setKeyEntry(ALIAS, keyPair.private, password, arrayOf(certificate))\"}]}],\"source_hashes\":{},\"bound\":\"Lexical preference accessors with unique declarations; unresolved identities and index limits are explicit. Other persistence sinks are listed with the statements naming the same constant or literal, unmodelled.\"},\"previous_attempts_of_this_finding\":[{\"run\":\"run\",\"ended_at\":\"generation\",\"failure_signatures\":[\"generation:semantic:unintended_behavior_change\"],\"details\":[{\"signature\":\"generation:semantic:unintended_behavior_change\",\"detail\":\"\"}]},{\"run\":\"run_v2\",\"ended_at\":\"generation\",\"failure_signatures\":[\"generation:incomplete\"],\"details\":[{\"signature\":\"generation:incomplete\",\"detail\":\"patch_has_no_effect\"}]},{\"run\":\"run_v3\",\"ended_at\":\"validated\",\"failure_signatures\":[],\"details\":[]}],\"detector\":{\"tool\":\"rvsec\",\"kind\":\"runtime_monitor\"},\"app_purpose\":\"English | 简体中文 An unofficial, lightweight native Android LocalSend client written in Kotlin. This project is not affiliated with or endorsed by the official LocalSend project. It aims to interoperate with the official LocalSend clients and provide secure file transfer on local networks, including older Android devices. > Current version: v0.8.0-alpha > > The core workflow is usable, but compatibility across Android versions, vendor-specific background policies, and long-running transfers still needs more real-device validation. &nbsp;&nbsp; &nbsp;&nbsp;\",\"persisted_object_formats\":{\"status\":\"none_in_these_files\",\"classes\":[],\"meaning\":\"an instance of each class listed is written out whole and read back (from preferences, a file, a backup or an export): its fields and how they are encrypted form a stored format. Values already stored must still read after the patch, and a value read back elsewhere (a restore, an import, another device) must not come to depend on anything that side may lack, such as a key that never leaves the device.\"},\"rename_safety\":{\"symbol\":\"loadOrCreateKeyStore\",\"allowed\":true,\"declarations\":[{\"path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/security/TlsIdentity.kt\",\"line\":65}],\"hard_blockers\":[],\"resolvable\":[],\"references\":[{\"path\":\"app/src/main/java/io/github/mouse233/localsendkotlin/security/TlsIdentity.kt\",\"line\":34,\"kind\":\"call\"}],\"meaning\":\"a repository check this pipeline ran, not a maintainer approval: with no hard_blockers the declaration may be renamed, updating every reference in the same patch\"}}\n</planning_data>",
+  "context": {
+    "finding_id": "io.github.mouse233.localsendkotlin.security.TlsIdentity:::loadOrCreateKeyStore:::KeyPairSpec:::InvalidSequenceOfMethodCalls:::the observed call sequence is not one KeyPairSpec accepts and no construction of the key pair was observed",
+    "stage": "patch_planning",
+    "prompt_version": "llm-pipeline-v2.1",
+    "schema_version": "2.1",
+    "policy_version": "2.0",
+    "context_builder_version": "2.15",
+    "semantic_resolver_version": "tree-sitter-semantic-v2",
+    "section_telemetry": {
+      "finding": {
+        "characters": 951,
+        "approx_tokens": 238,
+        "sha256": "40ba98b8b5febc82fa3da825a2ed41c0b086301037d0954f2a748f607c096af1"
+      },
+      "validated_claims": {
+        "characters": 1632,
+        "approx_tokens": 408,
+        "sha256": "816e54a844e793aa61f7e97c0049446d631f11b66ea4562723ca176e64dbe3f6"
+      },
+      "adjudication": {
+        "characters": 6152,
+        "approx_tokens": 1538,
+        "sha256": "4e15f21053b939b80c97e89000204bf9642f0af53c088d678b5b4249465d20b1"
+      },
+      "exact_source_manifest": {
+        "characters": 4875,
+        "approx_tokens": 1219,
+        "sha256": "cf362cf6b186b9aaa4c085ca37ede9838d3cfed17a00fa31edf6d67f7cbfae82"
+      },
+      "established_test_source_roots": {
+        "characters": 21,
+        "approx_tokens": 5,
+        "sha256": "2ac2e0d14df3e689e0a2ad1e19c97e7e3254beed0cc5b48f18ce5bbe3c3559d5"
+      },
+      "repository_has_test_source_set": {
+        "characters": 4,
+        "approx_tokens": 1,
+        "sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      },
+      "test_classpath": {
+        "characters": 867,
+        "approx_tokens": 217,
+        "sha256": "f8e97b8c855e29935d584923b5373d70d88d9bd4af8af96a4536b9df2e014a40"
+      },
+      "case_policy": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "stored_value_contract": {
+        "characters": 2453,
+        "approx_tokens": 613,
+        "sha256": "b5ca8aa79547c0634bbbb9c61adfc04da39b197306b2f16134f847310f3eaf8f"
+      },
+      "previous_attempts_of_this_finding": {
+        "characters": 444,
+        "approx_tokens": 111,
+        "sha256": "60a5d9f5f4d00ba7a56e3b47e543897ede27d17a6cd80324230b9ab411e4ed28"
+      },
+      "detector": {
+        "characters": 41,
+        "approx_tokens": 10,
+        "sha256": "1b2c89ea7d809fad077c55065d421c2d6b97a0415b9359e4965fab7e8ef978e2"
+      },
+      "app_purpose": {
+        "characters": 559,
+        "approx_tokens": 140,
+        "sha256": "030633fdd742c2243848ec184eb723cc58f8e86ceec23f67c87e96e40e653571"
+      },
+      "persisted_object_formats": {
+        "characters": 462,
+        "approx_tokens": 116,
+        "sha256": "6374d3aa0c4f09a2f856ad0ff0f1f382b096ae3766607770f0940f629f0d9f27"
+      },
+      "rename_safety": {
+        "characters": 499,
+        "approx_tokens": 125,
+        "sha256": "69328f293e4d60a5679bbe63c3921b8ee8a348c88988ecfd34fe947d155ba686"
+      }
+    }
+  },
+  "input_sha256": "9628625b488e6e4e3292d1f95e57469b15768e2f93e4c8e597f30cd039da35bb"
+}

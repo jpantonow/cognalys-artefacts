@@ -1,0 +1,537 @@
+{
+  "execution_timestamp": "2026-10-24T03:56:34.945495+00:00",
+  "workflow_status": "SUCCESS",
+  "execution_time_seconds": 120.476602,
+  "config": {
+    "error_solutions_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/run_v6/error_solutions",
+    "cloned_projects_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/clones_v6",
+    "output_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/run_v6/application_results",
+    "worktrees_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees",
+    "save_backups": true,
+    "backup_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/run_v6/application_results/method_backups",
+    "dry_run": false,
+    "max_solutions": 0,
+    "git_user_name": "jpantonow",
+    "git_user_email": "jpantonow@gmail.com"
+  },
+  "total_solutions": 3,
+  "results": {
+    "successfully_applied": 2,
+    "failed": 0,
+    "dry_run": 0,
+    "review_only_not_applied": 0,
+    "not_applicable_to_base_branch": 1
+  },
+  "per_solution_details": [
+    {
+      "apk_name": "xyz.zedler.patrick.grocy.debug_64.apk",
+      "method_name": "insertConscrypt",
+      "csv_class": "xyz.zedler.patrick.grocy.util.NetUtil",
+      "source_file": "app/src/main/java/xyz/zedler/patrick/grocy/util/NetUtil.java",
+      "spec": "SSLContextSpec",
+      "error_message": "SSLContext.getDefault() is forbidden by the expert SSLContext.crysl",
+      "tool": "rvsec",
+      "detector_context": {
+        "code": "SSLCONTEXT-FORB-00",
+        "site_kind": "FORB: a forbidden method was called",
+        "label": "violation",
+        "label_meaning": "A value check of the rule fired: an algorithm, key size, protocol, keystore type or other constraint outside what the rule admits, a required origin positively contradicted, or a forbidden call. The value seen and the admitted values are in value/expected.",
+        "expected": "SSLContext.getInstance(String)",
+        "source_location": "NetUtil.java:87",
+        "codes": "SSLCONTEXT-FORB-00 [violation] (12), SSLCONTEXT-ORDER-02 [creation-refused] (12)",
+        "tools": "ape:sata, monkey:fast",
+        "runtime_observation": "Reported in 2 run(s) of the app; each run starts from a clean, read-only emulator.",
+        "runtime_coverage_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/findings_all.coverage.json"
+      },
+      "repository_guidance": [
+        {
+          "path": "README.md",
+          "content": "## Contribution\n\nIf you run into a bug or miss a feature, please [open an issue](https://github.com/patzly/grocy-android/issues) in this repository. If you have a good knowledge of Java, pull requests are highly appreciated!\n\nLike the grocy project, Grocy Android can be translated, too. The main language is English, but I also maintain the German translation because it's my mother tongue.\nYou can help translate this project at [Transifex](https://app.transifex.com/patzly/grocy-android), if your language is incomplete, contains typos or is not available yet. Translations which reached a completion level of 80% will be included in releases.  \n\nThanks for your contributions!"
+        }
+      ],
+      "branch_policy": {},
+      "compatibility_policy": {},
+      "migration_assessment": {
+        "usage_kind": "protocol",
+        "evidence": [
+          "NetUtil.insertConscrypt inserts a Conscrypt provider and then calls SSLContext.getDefault().createSSLEngine().",
+          "The reviewed SSLContext usage is governed by SSLContextSpec, whose compliance contract forbids SSLContext.getDefault() and requires the Get → Init → optional Engine lifecycle.",
+          "The supplied runtime explorers executed insertConscrypt but did not observe WebSocketClient or TLS execution.",
+          "An SSLContext acquisition method alone does not establish the enabled or negotiated TLS protocol because those are configured and determined on derived connection objects and during the handshake."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Remove the isolated debug-only SSLContext.getDefault().createSSLEngine() trace and its dependent protocol/cipher logging from insertConscrypt, while retaining Conscrypt provider insertion. Do not replace it with a pinned TLSv1.2 context merely to retain the diagnostic: that would create an unrelated context and can unnecessarily exclude TLS 1.3. No transport protocol configuration is changed by this bounded edit.",
+        "policy_authorized": false
+      },
+      "publication_considerations": [
+        {
+          "category": "runtime_behavior",
+          "description": "x",
+          "kind": "Removing getDefault() must not change required runtime default-context initialization/provider-selection behavior or the TLS behavior of the externally implemented WebSocketClient transport; the supplied runs did not exercise that path.",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-005",
+            "CLM-006"
+          ]
+        }
+      ],
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "Removing the diagnostic-only protocol and cipher-suite logging does not alter TLS transport configuration or persisted behavior.",
+        "Security.insertProviderAt(Conscrypt.newProvider(), 1) remains the intended provider-installation behavior."
+      ],
+      "review_blockers": [],
+      "required_tests": [],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "stored_value_contract": {},
+      "fix_scope": "validation_only",
+      "status": "NOT_APPLICABLE_TO_BASE",
+      "error": "ORIGINAL_CODE_ABSENT_FROM_BASE_BRANCH",
+      "original_method_body": "  public void insertConscrypt() {\n    Security.insertProviderAt(Conscrypt.newProvider(), 1);\n\n    try {\n      Conscrypt.Version version = Conscrypt.version();\n      if (debug) {\n        Log.i(TAG, \"insertConscrypt: Using Conscrypt/\" + version.major() + \".\"\n            + version.minor() + \".\" + version.patch() + \" for TLS\");\n      }\n      SSLEngine engine = SSLContext.getDefault().createSSLEngine();\n      if (debug) {\n        Log.i(TAG, \"Enabled protocols: \"\n            + Arrays.toString(engine.getEnabledProtocols()) + \" }\");\n      }\n      if (debug) {\n        Log.i(TAG, \"Enabled ciphers: \"\n            + Arrays.toString(engine.getEnabledCipherSuites()) + \" }\");\n      }\n    } catch (NoSuchAlgorithmException e) {\n      Log.e(TAG, \"insertConscrypt: NoSuchAlgorithmException\");\n      Log.e(TAG, e.getMessage() != null ? e.getMessage() : e.toString());\n    }\n  }\n",
+      "corrected_method_body": "  public void insertConscrypt() {\n    Security.insertProviderAt(Conscrypt.newProvider(), 1);\n\n    Conscrypt.Version version = Conscrypt.version();\n    if (debug) {\n      Log.i(TAG, \"insertConscrypt: Using Conscrypt/\" + version.major() + \".\"\n          + version.minor() + \".\" + version.patch() + \" for TLS\");\n    }\n  }\n",
+      "finding_id": "3236529b44da",
+      "branch": "fix/insertconscrypt-sslcontextspec-3236529b44da-18764d6301",
+      "base_branch": "master",
+      "base_commit": "8921b9f8b6e72fa1df9963594dd8843451c4e46a",
+      "solution_revision": "18764d6301",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/xyz.zedler.patrick.grocy.debug_64.apk/3236529b44da/18764d6301",
+      "base_repository_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/clones_v6/xyz.zedler.patrick.grocy.debug_64.apk",
+      "base_port": {
+        "decision": "ALREADY_FIXED_UPSTREAM",
+        "explanation": "ALREADY_FIXED_UPSTREAM: app/src/main/java/xyz/zedler/patrick/grocy/util/NetUtil.java no longer contains insertConscrypt, SSLContext.getDefault(), SSLEngine diagnostics, or their associated imports. The upstream diff removed the entire offending diagnostic method and unused imports.",
+        "attempts": []
+      },
+      "contribution_base": {
+        "base_commit": "8921b9f8b6e72fa1df9963594dd8843451c4e46a",
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/util/NetUtil.java",
+        "target_present": true,
+        "analyzed_code_present": false,
+        "violation_absent_per_port": true
+      },
+      "coordinated_edits": [],
+      "changed_files": []
+    },
+    {
+      "apk_name": "xyz.zedler.patrick.grocy.debug_64.apk",
+      "method_name": "<init>",
+      "csv_class": "xyz.zedler.patrick.grocy.web.RequestQueueSingleton$TLSSocketFactory",
+      "source_file": "app/src/main/java/xyz/zedler/patrick/grocy/web/RequestQueueSingleton.java",
+      "spec": "SSLContextSpec",
+      "error_message": "the observed call sequence is not one SSLContextSpec accepts",
+      "tool": "rvsec",
+      "detector_context": {
+        "code": "SSLCONTEXT-ORDER-00",
+        "site_kind": "ORDER: the call sequence left the rule's order automaton",
+        "label": "sequence",
+        "label_meaning": "The calls on the object left the order the rule admits.",
+        "source_location": "RequestQueueSingleton.java:108",
+        "codes": "SSLCONTEXT-NOBS-03 [platform-default] (8), SSLCONTEXT-NOBS-04 [platform-default] (8), SSLCONTEXT-NOBS-06 [platform-default] (8), SSLCONTEXT-NOBS-00 [not-observed] (8), SSLCONTEXT-NOBS-05 [application-manager] (8), SSLCONTEXT-ORDER-00 [sequence] (8)",
+        "tools": "ape:sata, monkey:fast",
+        "runtime_observation": "Reported in 2 run(s) of the app; each run starts from a clean, read-only emulator. Trust manager class(es) in the array: xyz.zedler.patrick.grocy.ssl.mtm.MemorizingTrustManager.",
+        "runtime_coverage_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/findings_all.coverage.json"
+      },
+      "repository_guidance": [
+        {
+          "path": "README.md",
+          "content": "## Contribution\n\nIf you run into a bug or miss a feature, please [open an issue](https://github.com/patzly/grocy-android/issues) in this repository. If you have a good knowledge of Java, pull requests are highly appreciated!\n\nLike the grocy project, Grocy Android can be translated, too. The main language is English, but I also maintain the German translation because it's my mother tongue.\nYou can help translate this project at [Transifex](https://app.transifex.com/patzly/grocy-android), if your language is incomplete, contains typos or is not available yet. Translations which reached a completion level of 80% will be included in releases.  \n\nThanks for your contributions!"
+        }
+      ],
+      "branch_policy": {},
+      "compatibility_policy": {},
+      "migration_assessment": {
+        "usage_kind": "protocol",
+        "evidence": [
+          "TLSSocketFactory constructs a javax.net.ssl.SSLContext using the literal algorithm request \"TLS\", initializes that same local context twice, and then obtains its SSLSocketFactory.",
+          "The SSLContextSpec contract accepts Get only for protocol literals \"TLSv1.2\" or \"TLSv1.3\" and requires the order Get → Init → optional Engine.",
+          "The constructor's governed event sequence is Get, Init, Init.",
+          "The second SSLContext initialization uses an InteractiveKeyManager, a MemorizingTrustManager, and a newly constructed SecureRandom.",
+          "For a socket that is an SSLSocket, enableTLSOnSocket explicitly sets its enabled-protocol array to TLSv1.1, TLSv1.2, and TLSv1.3.",
+          "The factory is passed to HurlStack only when neither the Tor nor proxy configuration branch is selected.",
+          "The requested SSLContext algorithm name does not by itself establish the connection's enabled or negotiated TLS version.",
+          "The supplied runtime exploration reached the TLSSocketFactory constructor, socket creation, and enableTLSOnSocket in two runs, but it does not record a handshake result or enabled-protocol array."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Remove the redundant first sslContext.init(null, null, null) so the local context has a single initialization, retain SSLContext.getInstance(\"TLS\") to preserve protocol negotiation, and restrict enabled protocols on SSLSocket instances to TLSv1.2 and TLSv1.3. Pinning SSLContext to TLSv1.2 would disable TLS 1.3, so it is not a safe forward-compatible replacement.",
+        "policy_authorized": false
+      },
+      "publication_considerations": [
+        {
+          "category": "compatibility_contract",
+          "description": "The patch must preserve interoperability with the application's supported TLS peers, or the reviewer must accept dropping peers that require TLSv1.1.",
+          "kind": "Peer compatibility after removing TLSv1.1 must be reviewed: external servers reachable through the non-Tor/non-proxy RequestQueue path may require TLSv1.1, while the bounded repository evidence establishes no endpoint contract.",
+          "supporting_claim_ids": [
+            "C-006",
+            "C-007"
+          ]
+        },
+        {
+          "category": "runtime_behavior",
+          "description": "The reviewer must validate that supported Android TLS providers accept the TLSv1.2/TLSv1.3 enabled-protocol set and that supported endpoints can negotiate with it.",
+          "kind": "Android/provider connection behavior must be reviewed on supported devices: source and exploration do not establish whether the conditional SSLSocket branch applies on real connections or which protocol is negotiated.",
+          "supporting_claim_ids": [
+            "C-006",
+            "C-008",
+            "C-009"
+          ]
+        }
+      ],
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "The configured platform TLS provider supports TLSv1.2 and TLSv1.3 for the application’s supported Android versions.",
+        "Servers requiring TLSv1.1 are outside the supported compatibility policy; peer compatibility should be confirmed before publication."
+      ],
+      "review_blockers": [],
+      "required_tests": [],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "stored_value_contract": {},
+      "fix_scope": "validation_only",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "    public TLSSocketFactory() throws KeyManagementException, NoSuchAlgorithmException {\n      SSLContext sslContext = SSLContext.getInstance(\"TLS\");\n      sslContext.init(null, null, null);\n\n      // Client certificates\n      KeyManager keyManager = new InteractiveKeyManager(context);\n      TrustManager mtm = new MemorizingTrustManager(context);\n      sslContext.init(new KeyManager[]{keyManager}, new TrustManager[]{mtm}, new SecureRandom());\n\n      internalSSLSocketFactory = sslContext.getSocketFactory();\n    }",
+      "corrected_method_body": "    public TLSSocketFactory() throws KeyManagementException, NoSuchAlgorithmException {\n      SSLContext sslContext = SSLContext.getInstance(\"TLS\");\n\n      // Client certificates\n      KeyManager keyManager = new InteractiveKeyManager(context);\n      TrustManager mtm = new MemorizingTrustManager(context);\n      sslContext.init(new KeyManager[]{keyManager}, new TrustManager[]{mtm}, new SecureRandom());\n\n      internalSSLSocketFactory = sslContext.getSocketFactory();\n    }",
+      "finding_id": "71775001bd73",
+      "branch": "fix/init-sslcontextspec-71775001bd73-7995dbac75-3",
+      "base_branch": "master",
+      "base_commit": "8921b9f8b6e72fa1df9963594dd8843451c4e46a",
+      "solution_revision": "7995dbac75",
+      "worktree_attempt": 3,
+      "orphaned_worktree_paths": [
+        "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/xyz.zedler.patrick.grocy.debug_64.apk/71775001bd73/7995dbac75",
+        "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/xyz.zedler.patrick.grocy.debug_64.apk/71775001bd73/7995dbac75-2"
+      ],
+      "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/xyz.zedler.patrick.grocy.debug_64.apk/71775001bd73/7995dbac75-3",
+      "base_repository_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/clones_v6/xyz.zedler.patrick.grocy.debug_64.apk",
+      "edits_already_on_base": [
+        "Removes TLSv1.1 from the explicitly enabled protocol list while preserving TLSv1.2 and TLSv1.3."
+      ],
+      "rebased_onto_base": true,
+      "coordinated_edits": [
+        {
+          "source_file": "app/src/main/java/xyz/zedler/patrick/grocy/web/RequestQueueSingleton.java",
+          "symbol": "RequestQueueSingleton.TLSSocketFactory.<init>",
+          "edit_kind": "method",
+          "original_code": "    public TLSSocketFactory() throws KeyManagementException, NoSuchAlgorithmException {\n      SSLContext sslContext = SSLContext.getInstance(\"TLS\");\n      sslContext.init(null, null, null);\n\n      // Client certificates\n      KeyManager keyManager = new InteractiveKeyManager(context);\n      TrustManager mtm = new MemorizingTrustManager(context);\n      sslContext.init(new KeyManager[]{keyManager}, new TrustManager[]{mtm}, new SecureRandom());\n\n      internalSSLSocketFactory = sslContext.getSocketFactory();\n    }",
+          "corrected_code": "    public TLSSocketFactory() throws KeyManagementException, NoSuchAlgorithmException {\n      SSLContext sslContext = SSLContext.getInstance(\"TLS\");\n\n      // Client certificates\n      KeyManager keyManager = new InteractiveKeyManager(context);\n      TrustManager mtm = new MemorizingTrustManager(context);\n      sslContext.init(new KeyManager[]{keyManager}, new TrustManager[]{mtm}, new SecureRandom());\n\n      internalSSLSocketFactory = sslContext.getSocketFactory();\n    }",
+          "reason": "Retains the single explicit SSLContext initialization with InteractiveKeyManager, MemorizingTrustManager, and SecureRandom, removing only the redundant prior default initialization.",
+          "rebased_onto_base": true
+        }
+      ],
+      "changed_files": [
+        "app/src/main/java/xyz/zedler/patrick/grocy/web/RequestQueueSingleton.java"
+      ],
+      "quality_score": 100,
+      "explanation": "<!-- pr-title: Remove redundant SSL context initialization -->\nI found that `TLSSocketFactory` obtains an `SSLContext` with `\"TLS\"`, initializes it with default arguments, then initializes the same instance again with its client-certificate managers and `SecureRandom`. This violates the analysis tool’s `SSLContextSpec`: it allows one initialization, and `\"TLS\"` does not meet its protocol-string constraint.\n\nI removed only the initial default `init(null, null, null)` call. The remaining initialization still uses `InteractiveKeyManager`, `MemorizingTrustManager`, and `SecureRandom`, so the configured socket factory setup is unchanged aside from avoiding the redundant initialization.",
+      "summary_refreshed": true,
+      "applied_timestamp": "2026-10-24T03:56:03.859153+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": "assembleDebug",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/run_v6/application_results/build_validation/71775001bd73/production/logs/projects/7995dbac75-3.log",
+        "finding_id": "71775001bd73",
+        "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/xyz.zedler.patrick.grocy.debug_64.apk/71775001bd73/7995dbac75-3",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "7995dbac75-3",
+            "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/xyz.zedler.patrick.grocy.debug_64.apk/71775001bd73/7995dbac75-3",
+            "gradle_root": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/xyz.zedler.patrick.grocy.debug_64.apk/71775001bd73/7995dbac75-3",
+            "task": "assembleDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 361.85,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/run_v6/application_results/build_validation/71775001bd73/production/apks/7995dbac75-3/app-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/run_v6/application_results/build_validation/71775001bd73/production/logs/projects/7995dbac75-3.log",
+            "reason": ""
+          }
+        },
+        "detector_replay": {
+          "outcome": "constraint_not_covered",
+          "baseline": {
+            "status": "constraint_not_covered",
+            "violations": [],
+            "rule": "SSLContextSpec",
+            "method": "<init>",
+            "constraint_kind": "ORDER",
+            "detail": "no SSLContextSpec rule checks ORDER constraints; the rules check ['ALG', 'PROTO']"
+          },
+          "patched": {
+            "status": "constraint_not_covered",
+            "violations": [],
+            "rule": "SSLContextSpec",
+            "method": "<init>",
+            "constraint_kind": "ORDER",
+            "detail": "no SSLContextSpec rule checks ORDER constraints; the rules check ['ALG', 'PROTO']"
+          },
+          "detail": "no rule of this specification checks the kind of constraint the finding reported, so the replay says nothing about it",
+          "detector": {
+            "tool": "semgrep",
+            "version": "1.172.0",
+            "rules": "data/detector_rules/semgrep/SSLContextSpec.yml",
+            "rules_sha256": "bd576395636c6e33f1253a12397c8bf8e24973f904fa67946c302658dd36e97b"
+          }
+        },
+        "patch_correctness": {
+          "verdict": "unverified",
+          "satisfied": [
+            "builds"
+          ],
+          "missing": [
+            "no_executable_oracle_for_this_constraint"
+          ],
+          "contradicted": []
+        }
+      }
+    },
+    {
+      "apk_name": "xyz.zedler.patrick.grocy.debug_64.apk",
+      "method_name": "load",
+      "csv_class": "xyz.zedler.patrick.grocy.ssl.ikm.X509KeyStoreFile",
+      "source_file": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+      "spec": "KeyStoreSpec",
+      "error_message": "the observed call sequence is not one KeyStoreSpec accepts",
+      "tool": "rvsec",
+      "detector_context": {
+        "code": "KEYSTORE-ORDER-00",
+        "site_kind": "ORDER: the call sequence left the rule's order automaton",
+        "label": "sequence",
+        "label_meaning": "The calls on the object left the order the rule admits.",
+        "source_location": "X509KeyStoreFile.java:97",
+        "codes": "KEYSTORE-ORDER-00 [sequence] (8)",
+        "tools": "ape:sata, monkey:fast",
+        "runtime_observation": "Reported in 2 run(s) of the app; each run starts from a clean, read-only emulator.",
+        "runtime_coverage_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/findings_all.coverage.json"
+      },
+      "repository_guidance": [
+        {
+          "path": "README.md",
+          "content": "## Contribution\n\nIf you run into a bug or miss a feature, please [open an issue](https://github.com/patzly/grocy-android/issues) in this repository. If you have a good knowledge of Java, pull requests are highly appreciated!\n\nLike the grocy project, Grocy Android can be translated, too. The main language is English, but I also maintain the German translation because it's my mother tongue.\nYou can help translate this project at [Transifex](https://app.transifex.com/patzly/grocy-android), if your language is incomplete, contains typos or is not available yet. Translations which reached a completion level of 80% will be included in releases.  \n\nThanks for your contributions!"
+        }
+      ],
+      "branch_policy": {},
+      "compatibility_policy": {},
+      "migration_assessment": {
+        "usage_kind": "persistence",
+        "evidence": [
+          "The reviewed source imports `java.security.KeyStore` and resolves the `getInstance`, `load`, `getKey`, `setEntry`, and `store` calls on the `keyStore` field to that external API type.",
+          "The KeyStoreSpec protocol governed by the supplied specification is `Get, Load, ((GetEntry?, GetKey) | (SetEntry, Store))*`.",
+          "The reviewed `load(boolean)` method has the modeled source-event sequence `Get`, `Load`, `Load` on its `keyStore` field.",
+          "The source contains additional modeled field events outside the reviewed method: `Store` in `save`, `GetKey` in `getPrivateKey`, and `SetEntry` in `storeKey`.",
+          "The runtime detector measurement reported the `sequence` label at `X509KeyStoreFile.java:97` in two runs, but that measurement does not identify a source expression or establish the security impact."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Preserve the existing BKS type, persisted keystore encoding, and password representation while repairing the reported order violation. Restructure the missing-file path so a newly initialized in-memory keystore is not immediately stored and then loaded again; persistence should occur only on the established SetEntry-to-Store write path. Do not change BKS to a different keystore type as part of this order repair, because type conversion can change compatibility for existing stored keystores.",
+        "policy_authorized": false,
+        "usage_grounded_by": {
+          "path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+          "line": 85,
+          "statement": "keyStore.load(null, null);",
+          "kind": "persistence",
+          "basis": "the value is a key into a store, preferences, repository or DAO: data saved under the old key is no longer found",
+          "reached_through": "resolved call site"
+        }
+      },
+      "publication_considerations": [
+        {
+          "category": "compatibility_contract",
+          "description": "Stored-value consumers are only partially examined and the external contract is unknown. Gradle compilation, unit tests, androidTest compilation, and a source-level protocol recheck cannot establish requirements of unexamined consumers or external integrations.",
+          "kind": "The reviewer must confirm that removing the creation-path Store preserves the required contract for load(true) on an absent file: specifically, whether callers, persisted-value consumers, or external integrations require an empty BKS file to exist immediately after load(true), rather than only after a SetEntry-to-Store operation.",
+          "supporting_claim_ids": [
+            "CLAIM-003",
+            "CLAIM-004"
+          ]
+        }
+      ],
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "`load(true)` no longer guarantees that an empty keystore file exists when it returns; persistence is intentionally deferred until `storeKey` supplies an entry and calls `save`, as required by the authorized protocol-order change.",
+        "Changing `storeKey` to call `load(true)` is necessary to preserve successful first-key persistence after deferred creation: an absent file is initialized in memory, receives `setEntry`, and is then stored once.",
+        "The prior behavior relied on `load(true)` provisioning an empty on-disk keystore before any entry was set. That behavior is incompatible with the required prohibition on reaching `KeyStore.store` before `KeyStore.setEntry`; callers needing a persisted file must persist an entry through `storeKey`.",
+        "No automated test source root is established in the supplied plan; provider/device validation is required because BKS availability is Android-provider dependent."
+      ],
+      "review_blockers": [],
+      "required_tests": [
+        "Manual/provider test: existing BKS file invokes one file-backed `KeyStore.load` and retains aliases.",
+        "Manual/provider test: absent file with `load(true)` initializes an empty in-memory keystore without creating the file.",
+        "Manual/provider test: `storeKey` with an absent file performs `setEntry` before the first store, then the resulting file can be loaded and read.",
+        "Manual/provider test: absent file with `load(false)` throws `KeyStoreException`."
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "stored_value_contract": {
+        "version": 1,
+        "status": "partial",
+        "entries": [],
+        "required_paths": [],
+        "limitations": [
+          "no preference entry resolved from the observed persistence sinks"
+        ],
+        "unresolved_sinks": [],
+        "unresolved_readers": [],
+        "source_hashes": {},
+        "bound": "Lexical preference accessors with unique declarations; unresolved identities and index limits are explicit."
+      },
+      "fix_scope": "validation_only",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "  /**\n   * Load keystore from file using password\n   *\n   * @param createNew create file with empty keystore if it does not exist; fail otherwise\n   */\n  public void load(boolean createNew) throws IOException, KeyStoreException {\n    loadedVersion = -1;\n    Log.d(TAG, \"load(file=\" + file + \", createNew=\" + createNew + \")\");\n    // Initialize empty keystore\n    keyStore = KeyStore.getInstance(\"BKS\");\n    try {\n      keyStore.load(null, null);\n    } catch (NoSuchAlgorithmException | CertificateException | IOException e) {\n      throw new KeyStoreException(\"Could not create empty keystore\");\n    }\n    // Save new keystore if file does not exist\n    if (!file.exists() && createNew) {\n      save();\n    }\n    // Load keystore from file\n    InputStream is = null;\n    try {\n      is = new java.io.FileInputStream(file);\n      keyStore.load(is, password.toCharArray());\n      // Get loaded version from shared preferences\n      if (sharedPrefs != null) {\n        loadedVersion = sharedPrefs.getLong(sharedPrefVersionKey(), -1);\n      }\n    } catch (NoSuchAlgorithmException | CertificateException | IOException e) {\n      throw new KeyStoreException(\"Could not load keystore from file\", e);\n    } finally {\n      if (is != null) {\n        try {\n          is.close();\n        } catch (IOException e) {\n          Log.w(TAG, \"load(file=\" + file + \") - exception closing input stream\", e);\n        }\n      }\n    }\n  }",
+      "corrected_method_body": "  /**\n   * Load keystore from file using password\n   *\n   * @param createNew initialize an empty in-memory keystore if the file does not exist; fail\n   *                  otherwise\n   */\n  public void load(boolean createNew) throws IOException, KeyStoreException {\n    loadedVersion = -1;\n    Log.d(TAG, \"load(file=\" + file + \", createNew=\" + createNew + \")\");\n    keyStore = KeyStore.getInstance(\"BKS\");\n    if (!file.exists() && createNew) {\n      try {\n        keyStore.load(null, null);\n      } catch (NoSuchAlgorithmException | CertificateException | IOException e) {\n        throw new KeyStoreException(\"Could not create empty keystore\");\n      }\n      return;\n    }\n    InputStream is = null;\n    try {\n      is = new java.io.FileInputStream(file);\n      keyStore.load(is, password.toCharArray());\n      // Get loaded version from shared preferences\n      if (sharedPrefs != null) {\n        loadedVersion = sharedPrefs.getLong(sharedPrefVersionKey(), -1);\n      }\n    } catch (NoSuchAlgorithmException | CertificateException | IOException e) {\n      throw new KeyStoreException(\"Could not load keystore from file\", e);\n    } finally {\n      if (is != null) {\n        try {\n          is.close();\n        } catch (IOException e) {\n          Log.w(TAG, \"load(file=\" + file + \") - exception closing input stream\", e);\n        }\n      }\n    }\n  }",
+      "finding_id": "efa4a0003ff0",
+      "branch": "fix/load-keystorespec-efa4a0003ff0-e4c3d870da",
+      "base_branch": "master",
+      "base_commit": "8921b9f8b6e72fa1df9963594dd8843451c4e46a",
+      "solution_revision": "e4c3d870da",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/xyz.zedler.patrick.grocy.debug_64.apk/efa4a0003ff0/e4c3d870da",
+      "base_repository_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/clones_v6/xyz.zedler.patrick.grocy.debug_64.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+          "symbol": "load(boolean)",
+          "edit_kind": "method",
+          "original_code": "  /**\n   * Load keystore from file using password\n   *\n   * @param createNew create file with empty keystore if it does not exist; fail otherwise\n   */\n  public void load(boolean createNew) throws IOException, KeyStoreException {\n    loadedVersion = -1;\n    Log.d(TAG, \"load(file=\" + file + \", createNew=\" + createNew + \")\");\n    // Initialize empty keystore\n    keyStore = KeyStore.getInstance(\"BKS\");\n    try {\n      keyStore.load(null, null);\n    } catch (NoSuchAlgorithmException | CertificateException | IOException e) {\n      throw new KeyStoreException(\"Could not create empty keystore\");\n    }\n    // Save new keystore if file does not exist\n    if (!file.exists() && createNew) {\n      save();\n    }\n    // Load keystore from file\n    InputStream is = null;\n    try {\n      is = new java.io.FileInputStream(file);\n      keyStore.load(is, password.toCharArray());\n      // Get loaded version from shared preferences\n      if (sharedPrefs != null) {\n        loadedVersion = sharedPrefs.getLong(sharedPrefVersionKey(), -1);\n      }\n    } catch (NoSuchAlgorithmException | CertificateException | IOException e) {\n      throw new KeyStoreException(\"Could not load keystore from file\", e);\n    } finally {\n      if (is != null) {\n        try {\n          is.close();\n        } catch (IOException e) {\n          Log.w(TAG, \"load(file=\" + file + \") - exception closing input stream\", e);\n        }\n      }\n    }\n  }",
+          "corrected_code": "  /**\n   * Load keystore from file using password\n   *\n   * @param createNew initialize an empty in-memory keystore if the file does not exist; fail\n   *                  otherwise\n   */\n  public void load(boolean createNew) throws IOException, KeyStoreException {\n    loadedVersion = -1;\n    Log.d(TAG, \"load(file=\" + file + \", createNew=\" + createNew + \")\");\n    keyStore = KeyStore.getInstance(\"BKS\");\n    if (!file.exists() && createNew) {\n      try {\n        keyStore.load(null, null);\n      } catch (NoSuchAlgorithmException | CertificateException | IOException e) {\n        throw new KeyStoreException(\"Could not create empty keystore\");\n      }\n      return;\n    }\n    InputStream is = null;\n    try {\n      is = new java.io.FileInputStream(file);\n      keyStore.load(is, password.toCharArray());\n      // Get loaded version from shared preferences\n      if (sharedPrefs != null) {\n        loadedVersion = sharedPrefs.getLong(sharedPrefVersionKey(), -1);\n      }\n    } catch (NoSuchAlgorithmException | CertificateException | IOException e) {\n      throw new KeyStoreException(\"Could not load keystore from file\", e);\n    } finally {\n      if (is != null) {\n        try {\n          is.close();\n        } catch (IOException e) {\n          Log.w(TAG, \"load(file=\" + file + \") - exception closing input stream\", e);\n        }\n      }\n    }\n  }",
+          "reason": "Avoids the former empty initialization followed by a second file-backed load for existing files. For allowed creation, initializes the same keystore once in memory and returns without persisting an empty keystore."
+        },
+        {
+          "source_file": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+          "symbol": "storeKey(String, PrivateKey, Collection<X509Certificate>)",
+          "edit_kind": "method",
+          "original_code": "  /**\n   * Reload keystore from file, store private key in keystore, and save keystore back to file\n   *\n   * @param alias alias of the entry\n   * @param key   private key of the entry\n   * @param chain certificate chain of the entry\n   */\n  public void storeKey(@NonNull String alias, @NonNull PrivateKey key,\n      Collection<X509Certificate> chain) throws IOException, KeyStoreException {\n    Log.d(TAG, \"storeKey(alias=\" + alias + \", chain=\" + getCertificateSubjects(chain) + \")\");\n    // Reload keystore from file\n    load(false);\n    // Store private key in keystore\n    KeyStore.ProtectionParameter protection = new KeyStore.PasswordProtection(\n        password.toCharArray());\n    KeyStore.PrivateKeyEntry entry;\n    entry = new KeyStore.PrivateKeyEntry(key, chain.toArray(new X509Certificate[0]));\n    keyStore.setEntry(alias, entry, protection);\n    // Save keystore to file\n    save();\n  }",
+          "corrected_code": "  /**\n   * Load keystore from file or initialize a missing keystore, store private key in keystore, and\n   * save keystore back to file\n   *\n   * @param alias alias of the entry\n   * @param key   private key of the entry\n   * @param chain certificate chain of the entry\n   */\n  public void storeKey(@NonNull String alias, @NonNull PrivateKey key,\n      Collection<X509Certificate> chain) throws IOException, KeyStoreException {\n    Log.d(TAG, \"storeKey(alias=\" + alias + \", chain=\" + getCertificateSubjects(chain) + \")\");\n    // Reload keystore from file or initialize a missing keystore\n    load(true);\n    // Store private key in keystore\n    KeyStore.ProtectionParameter protection = new KeyStore.PasswordProtection(\n        password.toCharArray());\n    KeyStore.PrivateKeyEntry entry;\n    entry = new KeyStore.PrivateKeyEntry(key, chain.toArray(new X509Certificate[0]));\n    keyStore.setEntry(alias, entry, protection);\n    // Save keystore to file\n    save();\n  }",
+          "reason": "Preserves first-use persistence after `load(true)` defers file creation: when no file exists, `storeKey` initializes in memory, sets the key entry, and performs the first `store` only after `setEntry`."
+        }
+      ],
+      "changed_files": [
+        "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java"
+      ],
+      "quality_score": 100,
+      "explanation": "<!-- pr-title: Initialize missing keystores before storing key entries -->\nI found that `load` initialized and stored an empty BKS keystore when its file was missing, then loaded it again. That call order does not follow the KeyStoreSpec rule: an empty keystore was stored before any entry was set.\n\nI now leave a newly created keystore in memory and return from `load(true)`. `storeKey` uses that path, sets the key entry, and then performs the first save. This also resolves the same KeyStoreSpec order issue in `save`. The change keeps the BKS type, password handling, and existing file-loading path unchanged.",
+      "applied_timestamp": "2026-10-24T03:56:34.944047+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": "assembleDebug",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/run_v6/application_results/build_validation/efa4a0003ff0/production/logs/projects/e4c3d870da.log",
+        "finding_id": "efa4a0003ff0",
+        "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/xyz.zedler.patrick.grocy.debug_64.apk/efa4a0003ff0/e4c3d870da",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "e4c3d870da",
+            "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/xyz.zedler.patrick.grocy.debug_64.apk/efa4a0003ff0/e4c3d870da",
+            "gradle_root": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/xyz.zedler.patrick.grocy.debug_64.apk/efa4a0003ff0/e4c3d870da",
+            "task": "assembleDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 477.24,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/run_v6/application_results/build_validation/efa4a0003ff0/production/apks/e4c3d870da/app-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/run_v6/application_results/build_validation/efa4a0003ff0/production/logs/projects/e4c3d870da.log",
+            "reason": ""
+          }
+        },
+        "detector_replay": {
+          "outcome": "no_detector_coverage",
+          "detector": {
+            "tool": "rvsec"
+          },
+          "detail": "no detector adapter re-runs rvsec and its specification has no Semgrep rule; whether the alert still fires was not checked, and any correctness claim has to rest on other evidence"
+        },
+        "patch_correctness": {
+          "verdict": "unverified",
+          "satisfied": [
+            "builds"
+          ],
+          "missing": [
+            "no_executable_oracle_for_this_detector"
+          ],
+          "contradicted": []
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "build_validation": {
+    "report_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/run_v6/application_results/build_validation/build_report.json",
+    "projects": 2,
+    "solutions_enriched": 2
+  }
+}

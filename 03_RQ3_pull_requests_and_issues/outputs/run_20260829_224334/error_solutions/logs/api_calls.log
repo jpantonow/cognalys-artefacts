@@ -1,0 +1,756 @@
+2026-08-29 22:49:00,595 - INFO - Evidence analysis for build:
+{
+  "architecture_version": "v2",
+  "versions": {
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "spec_version": "legacy-v1",
+    "context_builder_version": "2.0",
+    "semantic_resolver_version": "tree-sitter-semantic-v1"
+  },
+  "input_hashes": {
+    "finding_sha256": "b12f273478327aa6a101b0bc9f1bea98cab6c0d81cf6a044ee314d716a653cce",
+    "policy_sha256": "7957b3727f79ca7a2d326961acbf205e622829104630013df230256ad8dc1946",
+    "evidence_sha256": "a6118d4435a6d47f6a77471d49c3e6ad56b5b97882f5fbbeb670b8a926734078",
+    "packet_sha256": "bf38ce9e3bf68bd708a46a95eac9e15e2ed5befd74bae31b1f3611aa74ceaff6",
+    "external_research_sha256": "8d46d75f8767f5eba3389d4a085322e357d84206299769851896172bebcd8567"
+  },
+  "external_sources": [
+    {
+      "title": "official",
+      "url": "https://developer.android.com/reference/javax/net/ssl/SSLContext",
+      "supported_claim": "Android documents SSLContext.getInstance(String) as obtaining an SSLContext for the named protocol; its listed algorithm names include TLS (API level 1), TLSv1.2 (API level 16), and TLSv1.3 (API level 29). SSLContext.getProtocol() returns the protocol name supplied to getInstance()."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/reference/javax/net/ssl/SSLSocket",
+      "supported_claim": "SSLSocket.getSupportedProtocols() returns protocol versions that could be enabled; getEnabledProtocols() returns protocol versions currently enabled; setEnabledProtocols(String[]) controls the enabled protocols."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/reference/javax/net/ssl/SSLSession",
+      "supported_claim": "SSLSession.getProtocol() returns the standard name of the protocol used for that session."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/security/java-secure-socket-extension-jsse-reference-guide.html",
+      "supported_claim": "The JSSE Reference Guide distinguishes an SSLContext's requested protocol from supported and enabled protocols of objects created from it, and documents setEnabledProtocols as the mechanism for restricting enabled protocol versions."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/reference/android/net/http/X509TrustManagerExtensions",
+      "supported_claim": "Android's trust-manager APIs concern verification of server certificate chains."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/reference/javax/net/ssl/HostnameVerifier",
+      "supported_claim": "HostnameVerifier.verify(String, SSLSession) determines whether a hostname is acceptable for a given SSL session."
+    }
+  ],
+  "observed_events": [
+    "In HttpClient.Builder.build, SSLContext.getInstance(\"TLS\") is invoked.",
+    "The returned sslContext is initialized by sslContext.init with conditional key-manager input, a trust-manager array, and null SecureRandom.",
+    "sslContext.socketFactory is supplied to orig.sslSocketFactory together with trustManager.",
+    "hostnameVerifier is supplied to orig.hostnameVerifier.",
+    "orig.build is invoked after the TLS, socket-factory, and hostname-verifier configuration calls.",
+    "Resolved callers invoke HttpClient.Builder.build and use the resulting HttpClient or its okHttpClient in multiple application paths."
+  ],
+  "predicate_assessment": [
+    {
+      "event": "reported protocolLiteral ∈ {\"TLSv1.2\", \"TLSv1.3\"}",
+      "status": "violated",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001. The target source passes the literal \"TLS\" to SSLContext.getInstance, which is neither listed literal."
+    },
+    {
+      "event": "SSLContext generic algorithm literal is observed",
+      "status": "confirmed",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001, WEB-001. The source uses SSLContext.getInstance(\"TLS\"), and Android documents TLS as an SSLContext algorithm name."
+    },
+    {
+      "event": "A trust manager is supplied to the configured OkHttp SSL socket factory",
+      "status": "confirmed",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001. The selected trustManager is passed as the second argument to orig.sslSocketFactory."
+    },
+    {
+      "event": "A hostname verifier is configured on the OkHttp builder",
+      "status": "confirmed",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001. The source invokes orig.hostnameVerifier(hostnameVerifier)."
+    },
+    {
+      "event": "Effective enabled protocols exclude legacy SSL and TLSv1/TLSv1.0/TLSv1.1 names",
+      "status": "unknown",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001, WEB-002. No concrete SSLSocket or SSLEngine enabled-protocol inspection or configuration is supplied."
+    },
+    {
+      "event": "TLSv1.2 remains enabled for relevant concrete connections",
+      "status": "unknown",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001, WEB-002. No enabled-protocol evidence is supplied."
+    },
+    {
+      "event": "TLSv1.3 remains enabled for relevant concrete connections",
+      "status": "unknown",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001, WEB-002. No enabled-protocol evidence is supplied."
+    },
+    {
+      "event": "A legacy TLS protocol was negotiated by an application connection",
+      "status": "unknown",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001, WEB-003. No completed SSLSession or handshake observation is supplied."
+    },
+    {
+      "event": "Certificate validation or hostname verification is weakened",
+      "status": "unknown",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001, WEB-005, WEB-006. The source configures a trust manager and hostname verifier, but their runtime behavior and validation semantics are not established by the supplied evidence."
+    }
+  ],
+  "confirmed_facts": [
+    "HttpClient.Builder.build invokes SSLContext.getInstance with the literal \"TLS\".",
+    "The SSLContext obtained with \"TLS\" is initialized with either a one-element KeyManager array or null, a one-element X509TrustManager array, and a null SecureRandom argument.",
+    "The initialized context's socketFactory property is passed with the selected trustManager to orig.sslSocketFactory, and hostnameVerifier is passed to orig.hostnameVerifier before orig.build constructs the returned HttpClient's OkHttpClient.",
+    "The literal \"TLS\" is a documented Android SSLContext algorithm name; it is not by itself evidence of a particular negotiated TLS version.",
+    "The supplied finding establishes a source-level whitelist mismatch: the reported literal is \"TLS\", rather than either \"TLSv1.2\" or \"TLSv1.3\".",
+    "Resolved call sites construct HttpClient.Builder instances and invoke this build method in synchronization, UI, setup, and resource-download paths.",
+    "The source assigns a hostname verifier to the OkHttp builder and supplies a selected X509TrustManager to sslSocketFactory, but the supplied evidence does not establish the runtime correctness or security properties of those components."
+  ],
+  "unsupported_hypotheses": [],
+  "missing_evidence": [
+    "Which scanner product, version, rule identifier, and official rule documentation produced the SSLContextSpec/UnsafeProtocol finding?",
+    "What complete expression and dataflow did the detector evaluate beyond the reported \"TLS\" literal?",
+    "Which Android API levels, TLS providers, and device configurations are relevant at runtime?",
+    "What protocol versions are supported and enabled on concrete sockets or engines obtained from this configured OkHttp client?",
+    "What protocol versions are negotiated by actual connections to relevant endpoints?",
+    "Whether any endpoint permits or requires legacy protocols, and whether legacy-version runtime exposure exists.",
+    "What runtime behavior is implemented by CustomCertManager, its hostnameVerifier result, and the selected trust manager."
+  ],
+  "confirmed_cause": "A source-level literal whitelist mismatch is confirmed: HttpClient.Builder.build creates an SSLContext with the generic algorithm literal \"TLS\", rather than either listed literal \"TLSv1.2\" or \"TLSv1.3\". This confirms the bounded detector predicate mismatch, but does not establish that legacy TLS is enabled or negotiated at runtime.",
+  "forward_compatibility_assessment": {
+    "status": "regression_risk",
+    "dimensions_checked": [
+      "connection/socket-layer protocol filtering derived from provider-enabled protocols",
+      "fail-closed handling when filtering yields no acceptable protocol",
+      "preservation of existing trust-manager and hostname-verifier configuration",
+      "unit tests for filtering behavior and provider-default preservation",
+      "runtime/provider and endpoint handshake validation"
+    ],
+    "evidence": "Claim IDs: C1, C3, C4, C5, C6, C7, C8, C9",
+    "strategy": "Retain SSLContext(\"TLS\") and begin with each provider-created socket's enabled-protocol set. Remove only explicit legacy SSL and TLSv1/TLSv1.0/TLSv1.1 names, retain recognized and unknown non-legacy future protocol names, never enable provider-disabled protocols, and fail closed if no acceptable protocol remains."
+  },
+  "migration_assessment": {
+    "usage_kind": "protocol",
+    "evidence": [
+      "HttpClient.Builder.build invokes SSLContext.getInstance with the literal \"TLS\".",
+      "The initialized context's socketFactory property is passed with the selected trustManager to orig.sslSocketFactory, and hostnameVerifier is passed to orig.hostnameVerifier before orig.build constructs the returned HttpClient's OkHttpClient.",
+      "The literal \"TLS\" is a documented Android SSLContext algorithm name; it is not by itself evidence of a particular negotiated TLS version.",
+      "The supplied finding establishes a source-level whitelist mismatch: the reported literal is \"TLS\", rather than either \"TLSv1.2\" or \"TLSv1.3\".",
+      "The source does not establish the effective enabled protocol set on concrete sockets or engines created for this client.",
+      "The source does not establish that TLSv1, TLSv1.0, TLSv1.1, or any SSL variant can be negotiated by an application connection.",
+      "The source does not establish a completed TLS handshake or the protocol negotiated by any connection.",
+      "Resolved call sites construct HttpClient.Builder instances and invoke this build method in synchronization, UI, setup, and resource-download paths."
+    ],
+    "legacy_compatibility_required": true,
+    "safe_strategy": "Retain SSLContext(\"TLS\") and begin with each provider-created socket's enabled-protocol set. Remove only explicit legacy SSL and TLSv1/TLSv1.0/TLSv1.1 names, retain recognized and unknown non-legacy future protocol names, never enable provider-disabled protocols, and fail closed if no acceptable protocol remains.",
+    "policy_authorized": true
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "false",
+    "contract_kind": "unknown",
+    "expected_digest_source": "",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [
+      "HttpClient.Builder.build and a new internal delegating TLS-protocol-filtering SSLSocketFactory/helper",
+      "HttpClientProtocolFilterTest"
+    ],
+    "required_edits": [
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/HttpClient.kt",
+        "symbol": "HttpClient.Builder.build and a new internal delegating TLS-protocol-filtering SSLSocketFactory/helper",
+        "reason": "Retain SSLContext.getInstance(\"TLS\") and its existing initialization, then wrap the resulting socket factory before passing it to orig.sslSocketFactory. For every SSL socket created by the delegate, derive the replacement enabled-protocol list solely from that socket's current enabledProtocols: remove SSL-prefixed legacy variants and exactly TLSv1, TLSv1.0, and TLSv1.1; retain TLSv1.2, TLSv1.3, and all other non-legacy names in provider order; do not add any protocol. Throw an SSL/IO configuration failure before assigning enabledProtocols when filtering produces an empty list. Continue passing the same selected trustManager to orig.sslSocketFactory and the existing hostnameVerifier to orig.hostnameVerifier.",
+        "create_new_file": false,
+        "edit_category": "connection/socket-layer protocol filtering derived from provider-enabled protocols; fail-closed handling; preservation of trust-manager and hostname-verifier wiring",
+        "supporting_claim_ids": [
+          "C1",
+          "C2",
+          "C3",
+          "C4",
+          "C5",
+          "C6",
+          "C9",
+          "C10"
+        ]
+      },
+      {
+        "source_file_path": "app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt",
+        "symbol": "HttpClientProtocolFilterTest",
+        "reason": "Add focused tests for the internal protocol-filtering helper and, where exposed by the wrapper seam, a provider-created SSL socket. Verify removal of SSL, SSLv2/SSLv3-style names, TLSv1, TLSv1.0, and TLSv1.1; preservation and original ordering of TLSv1.2, TLSv1.3, and an unknown future TLS name; and fail-closed behavior when the input contains only removed protocols. Assert that the output is strictly a filtered subset of the supplied provider-enabled list, so provider-disabled protocols are never enabled.",
+        "create_new_file": true,
+        "edit_category": "Android instrumentation/unit-level tests for filtering behavior, provider-default preservation, and fail-closed behavior",
+        "supporting_claim_ids": [
+          "C1",
+          "C3",
+          "C6",
+          "C7"
+        ]
+      }
+    ],
+    "required_tests": [
+      "In app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt, verify that SSL-prefixed legacy protocol names, TLSv1, TLSv1.0, and TLSv1.1 are removed from a representative provider-enabled protocol list.",
+      "In app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt, verify that enabled TLSv1.2 and TLSv1.3 remain, an unknown future non-legacy TLS protocol name remains, survivor ordering is preserved, and no protocol absent from the provider input is introduced.",
+      "In app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt, verify that an input containing no acceptable protocol causes the filtering/configuration path to fail closed rather than creating a socket with an empty or broadened protocol configuration."
+    ],
+    "compatibility_policy_required": false,
+    "scope_evidence": [
+      "Claim IDs: C1, C3, C4, C5, C6, C7, C8, C9"
+    ]
+  },
+  "scope_assessment": {
+    "status": "incomplete",
+    "local_code_scope": "incomplete",
+    "external_contract_scope": "unresolved",
+    "multi_file_change_required": true,
+    "reviewed_files": [
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/HttpClient.kt",
+        "action": "edit",
+        "symbols": [
+          "HttpClient.Builder.build and a new internal delegating TLS-protocol-filtering SSLSocketFactory/helper"
+        ],
+        "evidence": "Planned from v2 claims: C1, C2, C3, C4, C5, C6, C9, C10"
+      },
+      {
+        "source_file_path": "app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt",
+        "action": "required_test",
+        "symbols": [
+          "HttpClientProtocolFilterTest"
+        ],
+        "evidence": "Planned from v2 claims: C1, C3, C6, C7"
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/syncadapter/AddressBooksSyncAdapterService.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-001 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/syncadapter/CalendarsSyncAdapterService.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-002 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/syncadapter/ContactsSyncManager.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-003 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/syncadapter/SyncAdapterService.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-004 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/syncadapter/SyncManager.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-005 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/syncadapter/TasksSyncAdapterService.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-006 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/ui/AccountActivity.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-007 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/ui/AccountSettingsActivity.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-010 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/ui/AddMemberFragment.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-011 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/ui/ChangeEncryptionPasswordActivity.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-013 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/ui/CollectionMembersListFragment.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-015 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/ui/CreateCollectionFragment.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-016 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/ui/DeleteCollectionFragment.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-017 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/ui/MigrateV2Activity.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-018 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/ui/RemoveMemberFragment.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-021 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/ui/etebase/CollectionActivity.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-022 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/ui/etebase/SignupFragment.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-023 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/ui/setup/BaseConfigurationFinder.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-025 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/ui/setup/SetupUserInfoFragment.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "com.etesync.syncadapter.Builder#build()"
+        ],
+        "evidence": "CALL-027 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/Constants.java",
+        "action": "semantic_ambiguity_accounted",
+        "symbols": [
+          "build"
+        ],
+        "evidence": "EDGE-001 records a ambiguous_relation relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/log/Logger.kt",
+        "action": "semantic_ambiguity_accounted",
+        "symbols": [
+          "build"
+        ],
+        "evidence": "EDGE-009 records a ambiguous_relation relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/etesync/syncadapter/syncadapter/SyncNotification.kt",
+        "action": "semantic_ambiguity_accounted",
+        "symbols": [
+          "build"
+        ],
+        "evidence": "EDGE-010 records a ambiguous_relation relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "ical4android/src/main/java/at/bitfire/ical4android/BatchOperation.kt",
+        "action": "semantic_ambiguity_accounted",
+        "symbols": [
+          "build"
+        ],
+        "evidence": "EDGE-011 records a ambiguous_relation relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "ical4android/src/main/java/at/bitfire/ical4android/UnknownProperty.kt",
+        "action": "semantic_ambiguity_accounted",
+        "symbols": [
+          "build"
+        ],
+        "evidence": "EDGE-014 records a ambiguous_relation relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "vcard4android/src/main/java/at/bitfire/vcard4android/BatchOperation.kt",
+        "action": "semantic_ambiguity_accounted",
+        "symbols": [
+          "build"
+        ],
+        "evidence": "EDGE-015 records a ambiguous_relation relation; it is accounted for but is not automatically an edit target."
+      }
+    ],
+    "unresolved_relations": [
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The effective enabled protocols on concrete sockets or engines created from the configured factory are not established, so the proposed transport-layer filtering must be validated on relevant providers and Android configurations."
+      },
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "No evidence establishes whether relevant endpoints permit, require, or negotiate legacy protocols. Removing legacy protocols may cause endpoint compatibility regressions and requires connection/handshake validation."
+      },
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The confirmed issue is a literal mismatch, while the authorized remediation preserves the generic TLS context. Analyzer rerun is required before claiming that the finding is resolved or silenced."
+      },
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The required protocol-filtering and fail-closed tests must be implemented and pass before publication."
+      }
+    ]
+  },
+  "issue_candidate": {
+    "eligible": false,
+    "title": "",
+    "finding_summary": "",
+    "why_no_pr": "",
+    "maintainer_question": "",
+    "proposed_next_step": ""
+  },
+  "v2": {
+    "evidence_packet_sha256": "bf38ce9e3bf68bd708a46a95eac9e15e2ed5befd74bae31b1f3611aa74ceaff6",
+    "claims": [
+      {
+        "claim_id": "C1",
+        "statement": "HttpClient.Builder.build invokes SSLContext.getInstance with the literal \"TLS\".",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C2",
+        "statement": "The SSLContext obtained with \"TLS\" is initialized with either a one-element KeyManager array or null, a one-element X509TrustManager array, and a null SecureRandom argument.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C3",
+        "statement": "The initialized context's socketFactory property is passed with the selected trustManager to orig.sslSocketFactory, and hostnameVerifier is passed to orig.hostnameVerifier before orig.build constructs the returned HttpClient's OkHttpClient.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C4",
+        "statement": "The literal \"TLS\" is a documented Android SSLContext algorithm name; it is not by itself evidence of a particular negotiated TLS version.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "WEB-001",
+          "WEB-003",
+          "WEB-004"
+        ]
+      },
+      {
+        "claim_id": "C5",
+        "statement": "The supplied finding establishes a source-level whitelist mismatch: the reported literal is \"TLS\", rather than either \"TLSv1.2\" or \"TLSv1.3\".",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C6",
+        "statement": "The source does not establish the effective enabled protocol set on concrete sockets or engines created for this client.",
+        "epistemic_status": "unknown",
+        "evidence_ids": [
+          "SRC-001",
+          "WEB-002"
+        ]
+      },
+      {
+        "claim_id": "C7",
+        "statement": "The source does not establish that TLSv1, TLSv1.0, TLSv1.1, or any SSL variant can be negotiated by an application connection.",
+        "epistemic_status": "unknown",
+        "evidence_ids": [
+          "SRC-001",
+          "WEB-002",
+          "WEB-003"
+        ]
+      },
+      {
+        "claim_id": "C8",
+        "statement": "The source does not establish a completed TLS handshake or the protocol negotiated by any connection.",
+        "epistemic_status": "unknown",
+        "evidence_ids": [
+          "SRC-001",
+          "WEB-003"
+        ]
+      },
+      {
+        "claim_id": "C9",
+        "statement": "Resolved call sites construct HttpClient.Builder instances and invoke this build method in synchronization, UI, setup, and resource-download paths.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "CALL-001",
+          "CALL-002",
+          "CALL-003",
+          "CALL-004",
+          "CALL-005",
+          "CALL-006",
+          "CALL-007",
+          "CALL-008",
+          "CALL-009",
+          "CALL-010",
+          "CALL-011",
+          "CALL-012",
+          "CALL-013",
+          "CALL-014",
+          "CALL-015",
+          "CALL-016",
+          "CALL-017",
+          "CALL-018",
+          "CALL-019",
+          "CALL-020",
+          "CALL-021",
+          "CALL-022",
+          "CALL-023",
+          "CALL-024",
+          "CALL-025",
+          "CALL-026",
+          "CALL-027"
+        ]
+      },
+      {
+        "claim_id": "C10",
+        "statement": "The source assigns a hostname verifier to the OkHttp builder and supplies a selected X509TrustManager to sslSocketFactory, but the supplied evidence does not establish the runtime correctness or security properties of those components.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      }
+    ],
+    "adjudication": {
+      "cause_status": "confirmed",
+      "confirmed_cause": "A source-level literal whitelist mismatch is confirmed: HttpClient.Builder.build creates an SSLContext with the generic algorithm literal \"TLS\", rather than either listed literal \"TLSv1.2\" or \"TLSv1.3\". This confirms the bounded detector predicate mismatch, but does not establish that legacy TLS is enabled or negotiated at runtime.",
+      "detector_violation": "confirmed",
+      "runtime_security_impact": "not_established",
+      "compatibility_status": "regression_risk",
+      "scope_status": "incomplete",
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "decision_claim_ids": [
+        "C1",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9"
+      ],
+      "blocking_for_generation": [],
+      "blocking_for_publication": [
+        {
+          "kind": "runtime_protocol_validation",
+          "description": "The effective enabled protocols on concrete sockets or engines created from the configured factory are not established, so the proposed transport-layer filtering must be validated on relevant providers and Android configurations.",
+          "supporting_claim_ids": [
+            "C6"
+          ]
+        },
+        {
+          "kind": "endpoint_compatibility_validation",
+          "description": "No evidence establishes whether relevant endpoints permit, require, or negotiate legacy protocols. Removing legacy protocols may cause endpoint compatibility regressions and requires connection/handshake validation.",
+          "supporting_claim_ids": [
+            "C7",
+            "C8",
+            "C9"
+          ]
+        },
+        {
+          "kind": "detector_acceptance_validation",
+          "description": "The confirmed issue is a literal mismatch, while the authorized remediation preserves the generic TLS context. Analyzer rerun is required before claiming that the finding is resolved or silenced.",
+          "supporting_claim_ids": [
+            "C4",
+            "C5"
+          ]
+        },
+        {
+          "kind": "test_execution",
+          "description": "The required protocol-filtering and fail-closed tests must be implemented and pass before publication.",
+          "supporting_claim_ids": [
+            "C1",
+            "C3",
+            "C6"
+          ]
+        }
+      ],
+      "generation_status": "supported_for_review",
+      "publication_status": "blocked",
+      "required_edit_categories": [
+        "connection/socket-layer protocol filtering derived from provider-enabled protocols",
+        "fail-closed handling when filtering yields no acceptable protocol",
+        "preservation of existing trust-manager and hostname-verifier configuration",
+        "unit tests for filtering behavior and provider-default preservation",
+        "runtime/provider and endpoint handshake validation"
+      ],
+      "required_tests": [
+        "Legacy SSL, TLSv1, TLSv1.0, and TLSv1.1 names are removed.",
+        "TLSv1.2 and TLSv1.3 remain when originally enabled.",
+        "An unknown future TLS protocol name remains enabled.",
+        "Filtering fails closed when no acceptable protocol remains.",
+        "Concrete connections created through the configured transport are validated on relevant Android/provider configurations.",
+        "Relevant service endpoints complete handshakes using acceptable protocols."
+      ],
+      "forward_compatibility_strategy": "Retain SSLContext(\"TLS\") and begin with each provider-created socket's enabled-protocol set. Remove only explicit legacy SSL and TLSv1/TLSv1.0/TLSv1.1 names, retain recognized and unknown non-legacy future protocol names, never enable provider-disabled protocols, and fail closed if no acceptable protocol remains.",
+      "authorized_behavior_change": {
+        "authorized": true,
+        "description": "A signature-preserving internal transport change is authorized: enforce removal of explicit legacy protocol names at the connection/socket layer while preserving the provider-selected generic TLS context and without changing trust management, certificate validation, or hostname verification.",
+        "policy_reference": "case_policy.strategy; case_policy.consumer_scope; case_policy.forbidden_changes"
+      },
+      "review_assumptions": [
+        "The target method remains the centralized application-owned construction path for the relevant configured OkHttp transport; resolved callers support broad use, but caller scope is not fully complete. [C3, C9]",
+        "The generic \"TLS\" SSLContext algorithm is not treated as evidence that a particular TLS version is enabled or negotiated. [C4, C6, C7, C8]",
+        "The existing trust-manager and hostname-verifier wiring must remain unchanged because their runtime security properties are not established by the supplied evidence. [C3, C10]",
+        "Publication requires validation rather than an assertion that the literal-only detector will be silenced. [C4, C5]"
+      ]
+    },
+    "patch_plan": {
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "required_edits": [
+        {
+          "source_file_path": "app/src/main/java/com/etesync/syncadapter/HttpClient.kt",
+          "symbol": "HttpClient.Builder.build and a new internal delegating TLS-protocol-filtering SSLSocketFactory/helper",
+          "reason": "Retain SSLContext.getInstance(\"TLS\") and its existing initialization, then wrap the resulting socket factory before passing it to orig.sslSocketFactory. For every SSL socket created by the delegate, derive the replacement enabled-protocol list solely from that socket's current enabledProtocols: remove SSL-prefixed legacy variants and exactly TLSv1, TLSv1.0, and TLSv1.1; retain TLSv1.2, TLSv1.3, and all other non-legacy names in provider order; do not add any protocol. Throw an SSL/IO configuration failure before assigning enabledProtocols when filtering produces an empty list. Continue passing the same selected trustManager to orig.sslSocketFactory and the existing hostnameVerifier to orig.hostnameVerifier.",
+          "create_new_file": false,
+          "edit_category": "connection/socket-layer protocol filtering derived from provider-enabled protocols; fail-closed handling; preservation of trust-manager and hostname-verifier wiring",
+          "supporting_claim_ids": [
+            "C1",
+            "C2",
+            "C3",
+            "C4",
+            "C5",
+            "C6",
+            "C9",
+            "C10"
+          ]
+        },
+        {
+          "source_file_path": "app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt",
+          "symbol": "HttpClientProtocolFilterTest",
+          "reason": "Add focused tests for the internal protocol-filtering helper and, where exposed by the wrapper seam, a provider-created SSL socket. Verify removal of SSL, SSLv2/SSLv3-style names, TLSv1, TLSv1.0, and TLSv1.1; preservation and original ordering of TLSv1.2, TLSv1.3, and an unknown future TLS name; and fail-closed behavior when the input contains only removed protocols. Assert that the output is strictly a filtered subset of the supplied provider-enabled list, so provider-disabled protocols are never enabled.",
+          "create_new_file": true,
+          "edit_category": "Android instrumentation/unit-level tests for filtering behavior, provider-default preservation, and fail-closed behavior",
+          "supporting_claim_ids": [
+            "C1",
+            "C3",
+            "C6",
+            "C7"
+          ]
+        }
+      ],
+      "required_tests": [
+        "In app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt, verify that SSL-prefixed legacy protocol names, TLSv1, TLSv1.0, and TLSv1.1 are removed from a representative provider-enabled protocol list.",
+        "In app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt, verify that enabled TLSv1.2 and TLSv1.3 remain, an unknown future non-legacy TLS protocol name remains, survivor ordering is preserved, and no protocol absent from the provider input is introduced.",
+        "In app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt, verify that an input containing no acceptable protocol causes the filtering/configuration path to fail closed rather than creating a socket with an empty or broadened protocol configuration."
+      ],
+      "behavioral_invariants": [
+        "Keep SSLContext.getInstance(\"TLS\"); do not substitute TLSv1.2 or TLSv1.3 as the context algorithm.",
+        "Apply filtering at the socket creation layer to every SSL socket returned by the configured delegate factory, not by constructing a closed allowlist.",
+        "Start from each socket's provider-enabled protocols and only remove explicit legacy protocol names; retain unknown non-legacy protocol names for forward compatibility.",
+        "Never enable a protocol that the provider had not already enabled.",
+        "Fail closed before use when filtering leaves no acceptable protocols.",
+        "Preserve the existing KeyManager selection, X509TrustManager selection and use in orig.sslSocketFactory, certificate-validation behavior, and hostnameVerifier assignment.",
+        "Do not assert that the literal-only finding is silenced without an analyzer rerun."
+      ],
+      "allowed_apis": [
+        "SSLContext.getInstance(\"TLS\")",
+        "SSLContext.init(existingKeyManagersOrNull, existingTrustManagerArray, null)",
+        "SSLSocketFactory delegation across its socket-creation overloads",
+        "SSLSocket.enabledProtocols read and assignment",
+        "SSLException or IOException for fail-closed socket configuration failure"
+      ],
+      "forbidden_changes": [
+        "Do not replace the generic TLS SSLContext algorithm with TLSv1.2 or TLSv1.3.",
+        "Do not introduce a TLSv1.2/TLSv1.3-only allowlist.",
+        "Do not add protocols that are not already enabled by the concrete provider-created socket.",
+        "Do not change trust managers, certificate validation, hostname verification, or the existing builder's public signature.",
+        "Do not edit caller files whose exact source is unavailable.",
+        "Do not claim negotiated protocol behavior, endpoint compatibility, or detector acceptance from the source edit alone."
+      ],
+      "generation_blockers": [],
+      "publication_blockers": [
+        "Run the new Android test file successfully, including its fail-closed and provider-default-preservation cases. [C1, C3, C6]",
+        "Validate concrete sockets/connections created through the configured transport on relevant Android versions and security providers, because the current evidence does not establish their effective enabled protocol sets. [C6]",
+        "Validate relevant service endpoints complete TLS handshakes using acceptable protocols and assess any compatibility impact from removing legacy protocols. [C7, C8, C9]",
+        "Rerun the applicable analyzer before stating that the literal-whitelist finding is resolved or silenced, because the approved remediation intentionally retains SSLContext(\"TLS\"). [C4, C5]"
+      ]
+    }
+  }
+}

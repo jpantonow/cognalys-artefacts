@@ -1,0 +1,162 @@
+{
+  "provider": "openai",
+  "model": "gpt-5.6-terra",
+  "dry_run": false,
+  "token_usage": {
+    "input": 17199,
+    "output": 4241
+  },
+  "pull_requests_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260902_134852/pull_requests",
+  "published_pull_requests_found": 1,
+  "results": [
+    {
+      "project": "se.bitcraze.crazyfliecontrol2_22.apk",
+      "pull_request": "https://github.com/bitcraze/crazyflie-android-client/pull/103",
+      "pull_request_api_url": "https://api.github.com/repos/bitcraze/crazyflie-android-client/pulls/103",
+      "comments_url": "https://api.github.com/repos/bitcraze/crazyflie-android-client/issues/103/comments",
+      "pr_state": {
+        "status": "open"
+      },
+      "feedback_count": 1,
+      "feedback_signature": "3ef6ffe09f80fda3700d33760b74926f2b9977cbf60d82e2b1f6cc70be7ee5cd",
+      "checkout": "outputs/finding_worktrees/se.bitcraze.crazyfliecontrol2_22.apk/73c0f0471033/1a143b57d4",
+      "branch": "fix/init-sslcontextspec-73c0f0471033-1a143b57d4",
+      "method_name": "<init>",
+      "type_usage_files": [
+        "src/se/bitcraze/crazyfliecontrol/bootloader/BootloaderActivity.java",
+        "src/se/bitcraze/crazyfliecontrol/bootloader/FirmwareDownloader.java"
+      ],
+      "candidate_files": [
+        "src/se/bitcraze/crazyfliecontrol/bootloader/BootloaderActivity.java",
+        "src/se/bitcraze/crazyfliecontrol/bootloader/FirmwareDownloader.java",
+        "src/se/bitcraze/crazyfliecontrol/bootloader/TLSSocketFactory.java"
+      ],
+      "llm_revision": {
+        "decision": "FIX_SUPPORTED",
+        "feedback_analysis": [
+          {
+            "comment": "The PR title and description do not clearly explain the firmware-download problem or practical impact.",
+            "resolution": "Replaces the title and description with a concise explanation that the obsolete TLS compatibility wrapper is removed because Android 8.0 is now the minimum supported version, allowing firmware release metadata and files to use the platform HTTPS configuration."
+          },
+          {
+            "comment": "Remove TLSSocketFactory and all of its usages instead of maintaining a TLS-version restriction intended for pre-Android-5.0 devices.",
+            "resolution": "Deletes TLSSocketFactory.java and removes its construction, per-connection installation, comments, and now-unused security imports from both firmware download paths."
+          },
+          {
+            "comment": "Verify release-list fetching and firmware downloads still work after relying on platform HTTPS defaults.",
+            "resolution": "The code paths continue to open the same HTTPS URLs, preserve their existing response handling and error handling, and now use the Android platform's default TLS configuration. Runtime verification on supported Android devices remains necessary because no executable test infrastructure or test result is supplied."
+          }
+        ],
+        "forward_compatibility_assessment": {
+          "status": "preserved",
+          "dimensions_checked": [
+            "Android platform support",
+            "TLS protocol negotiation",
+            "HTTPS API usage",
+            "certificate validation",
+            "hostname verification",
+            "firmware metadata and asset download endpoints"
+          ],
+          "reasoning": "The removed factory was a compatibility workaround for TLS 1.2 on Android versions older than 5.0, while the supported minimum is now Android 8.0. Using HttpsURLConnection's platform default socket factory preserves standard certificate and hostname validation and lets the platform negotiate currently supported and future TLS protocol versions rather than constraining connections to a custom protocol filter."
+        },
+        "edits": [
+          {
+            "source_file_path": "src/se/bitcraze/crazyfliecontrol/bootloader/TLSSocketFactory.java",
+            "symbol": "TLSSocketFactory",
+            "edit_kind": "delete_file",
+            "original_code": "package se.bitcraze.crazyfliecontrol.bootloader;\n\nimport java.io.IOException;\nimport java.net.InetAddress;\nimport java.net.Socket;\nimport java.net.UnknownHostException;\nimport java.security.KeyManagementException;\nimport java.security.NoSuchAlgorithmException;\n\nimport javax.net.ssl.SSLContext;\nimport javax.net.ssl.SSLSocket;\nimport javax.net.ssl.SSLSocketFactory;\n\n/**\n * @author fkrauthan\n * \n * https://gist.github.com/fkrauthan/ac8624466a4dee4fd02f#file-tlssocketfactory-java\n * \n */\npublic class TLSSocketFactory extends SSLSocketFactory {\n\n    private SSLSocketFactory internalSSLSocketFactory;\n\n    public TLSSocketFactory() throws KeyManagementException, NoSuchAlgorithmException {\n        SSLContext context = SSLContext.getInstance(\"TLS\");\n        context.init(null, null, null);\n        internalSSLSocketFactory = context.getSocketFactory();\n    }\n\n    @Override\n    public String[] getDefaultCipherSuites() {\n        return internalSSLSocketFactory.getDefaultCipherSuites();\n    }\n\n    @Override\n    public String[] getSupportedCipherSuites() {\n        return internalSSLSocketFactory.getSupportedCipherSuites();\n    }\n\n    @Override\n    public Socket createSocket() throws IOException {\n        return enableTLSOnSocket(internalSSLSocketFactory.createSocket());\n    }\n\n    @Override\n    public Socket createSocket(Socket s, String host, int port, boolean autoClose) throws IOException {\n        return enableTLSOnSocket(internalSSLSocketFactory.createSocket(s, host, port, autoClose));\n    }\n\n    @Override\n    public Socket createSocket(String host, int port) throws IOException, UnknownHostException {\n        return enableTLSOnSocket(internalSSLSocketFactory.createSocket(host, port));\n    }\n\n    @Override\n    public Socket createSocket(String host, int port, InetAddress localHost, int localPort) throws IOException, UnknownHostException {\n        return enableTLSOnSocket(internalSSLSocketFactory.createSocket(host, port, localHost, localPort));\n    }\n\n    @Override\n    public Socket createSocket(InetAddress host, int port) throws IOException {\n        return enableTLSOnSocket(internalSSLSocketFactory.createSocket(host, port));\n    }\n\n    @Override\n    public Socket createSocket(InetAddress address, int port, InetAddress localAddress, int localPort) throws IOException {\n        return enableTLSOnSocket(internalSSLSocketFactory.createSocket(address, port, localAddress, localPort));\n    }\n\n    private Socket enableTLSOnSocket(Socket socket) throws IOException {\n        if(socket != null && (socket instanceof SSLSocket)) {\n            SSLSocket sslSocket = (SSLSocket) socket;\n            sslSocket.setEnabledProtocols(filterEnabledProtocols(sslSocket.getEnabledProtocols()));\n        }\n        return socket;\n    }\n\n    private String[] filterEnabledProtocols(String[] enabledProtocols) throws IOException {\n        int secureProtocolCount = 0;\n        for (String protocol : enabledProtocols) {\n            if (protocol != null && !isLegacyProtocol(protocol)) {\n                secureProtocolCount++;\n            }\n        }\n\n        if (secureProtocolCount == 0) {\n            throw new IOException(\"No secure TLS protocols are enabled\");\n        }\n\n        String[] secureProtocols = new String[secureProtocolCount];\n        int secureProtocolIndex = 0;\n        for (String protocol : enabledProtocols) {\n            if (protocol != null && !isLegacyProtocol(protocol)) {\n                secureProtocols[secureProtocolIndex++] = protocol;\n            }\n        }\n        return secureProtocols;\n    }\n\n    private boolean isLegacyProtocol(String protocol) {\n        return protocol.startsWith(\"SSL\")\n                || \"TLSv1\".equals(protocol)\n                || \"TLSv1.0\".equals(protocol)\n                || \"TLSv1.1\".equals(protocol);\n    }\n}",
+            "corrected_code": "",
+            "reason": "The maintainer identified this helper as an obsolete pre-Android-5.0 TLS 1.2 workaround. Deleting it avoids retaining a custom TLS policy now that Android 8.0 is required.",
+            "required_imports": []
+          },
+          {
+            "source_file_path": "src/se/bitcraze/crazyfliecontrol/bootloader/BootloaderActivity.java",
+            "symbol": "imports",
+            "edit_kind": "declaration",
+            "original_code": "import java.net.URL;\nimport java.security.KeyManagementException;\nimport java.security.NoSuchAlgorithmException;\nimport java.util.ArrayList;",
+            "corrected_code": "import java.net.URL;\nimport java.util.ArrayList;",
+            "reason": "Removes security exception imports that were used only when constructing the deleted TLSSocketFactory.",
+            "required_imports": []
+          },
+          {
+            "source_file_path": "src/se/bitcraze/crazyfliecontrol/bootloader/BootloaderActivity.java",
+            "symbol": "DownloadTask.downloadFile",
+            "edit_kind": "method",
+            "original_code": "        private String downloadFile (String urlString, String fileName, String tagName) {\n            InputStream input = null;\n            OutputStream output = null;\n            HttpsURLConnection connection = null;\n            TLSSocketFactory tlsSocketFactory = null;\n\n            // Retrofitting support for TLSv1.2, because GitHub only supports TLSv1.2\n            try {\n                tlsSocketFactory = new TLSSocketFactory();\n            } catch (KeyManagementException | NoSuchAlgorithmException e) {\n                e.printStackTrace();\n            }\n\n            try {\n                URL url = new URL(urlString);\n                connection = (HttpsURLConnection) url.openConnection();\n                if (tlsSocketFactory != null) {\n                    connection.setSSLSocketFactory(tlsSocketFactory);\n                }\n                connection.connect();\n\n                // expect HTTP 200 OK, so we don't mistakenly save error report instead of the file\n                if (connection.getResponseCode() != HttpsURLConnection.HTTP_OK) {\n                    return \"Server returned HTTP \" + connection.getResponseCode() + \" \" + connection.getResponseMessage();\n                }\n\n                // this will be useful to display download percentage. it might be -1: server did not report the length\n                int fileLength = connection.getContentLength();\n\n                // download the file\n                File outputFile = new File(BootloaderActivity.this.getExternalFilesDir(null) + \"/\" + BootloaderActivity.BOOTLOADER_DIR + \"/\" + tagName + \"/\", fileName);\n                outputFile.getParentFile().mkdirs();\n                input = connection.getInputStream();\n                output = new FileOutputStream(outputFile);\n\n                byte data[] = new byte[4096];\n                long total = 0;\n                int count;\n                while ((count = input.read(data)) != -1) {\n                    // allow canceling\n                    if (isCancelled()) {\n                        input.close();\n                        return null;\n                    }\n                    total += count;\n                    // publishing the progress....\n                    if (fileLength > 0) { // only if total length is known\n                        publishProgress((int) (total * 100 / fileLength));\n                    }\n                    output.write(data, 0, count);\n                }\n            } catch (Exception e) {\n                return e.toString();\n            } finally {\n                try {\n                    if (output != null) {\n                        output.close();\n                    }\n                    if (input != null) {\n                        input.close();\n                    }\n                } catch (IOException ignored) {\n\n                }\n                if (connection != null) {\n                    connection.disconnect();\n                }\n            }\n            return null;\n        }",
+            "corrected_code": "        private String downloadFile (String urlString, String fileName, String tagName) {\n            InputStream input = null;\n            OutputStream output = null;\n            HttpsURLConnection connection = null;\n\n            try {\n                URL url = new URL(urlString);\n                connection = (HttpsURLConnection) url.openConnection();\n                connection.connect();\n\n                // expect HTTP 200 OK, so we don't mistakenly save error report instead of the file\n                if (connection.getResponseCode() != HttpsURLConnection.HTTP_OK) {\n                    return \"Server returned HTTP \" + connection.getResponseCode() + \" \" + connection.getResponseMessage();\n                }\n\n                // this will be useful to display download percentage. it might be -1: server did not report the length\n                int fileLength = connection.getContentLength();\n\n                // download the file\n                File outputFile = new File(BootloaderActivity.this.getExternalFilesDir(null) + \"/\" + BootloaderActivity.BOOTLOADER_DIR + \"/\" + tagName + \"/\", fileName);\n                outputFile.getParentFile().mkdirs();\n                input = connection.getInputStream();\n                output = new FileOutputStream(outputFile);\n\n                byte data[] = new byte[4096];\n                long total = 0;\n                int count;\n                while ((count = input.read(data)) != -1) {\n                    // allow canceling\n                    if (isCancelled()) {\n                        input.close();\n                        return null;\n                    }\n                    total += count;\n                    // publishing the progress....\n                    if (fileLength > 0) { // only if total length is known\n                        publishProgress((int) (total * 100 / fileLength));\n                    }\n                    output.write(data, 0, count);\n                }\n            } catch (Exception e) {\n                return e.toString();\n            } finally {\n                try {\n                    if (output != null) {\n                        output.close();\n                    }\n                    if (input != null) {\n                        input.close();\n                    }\n                } catch (IOException ignored) {\n\n                }\n                if (connection != null) {\n                    connection.disconnect();\n                }\n            }\n            return null;\n        }",
+            "reason": "Removes the obsolete custom socket-factory installation from firmware asset downloads while preserving the existing HTTPS connection lifecycle, HTTP status validation, download progress, and cleanup.",
+            "required_imports": []
+          },
+          {
+            "source_file_path": "src/se/bitcraze/crazyfliecontrol/bootloader/FirmwareDownloader.java",
+            "symbol": "imports",
+            "edit_kind": "declaration",
+            "original_code": "import java.net.URL;\nimport java.security.KeyManagementException;\nimport java.security.NoSuchAlgorithmException;\nimport java.util.ArrayList;",
+            "corrected_code": "import java.net.URL;\nimport java.util.ArrayList;",
+            "reason": "Removes security exception imports that were used only by the deleted TLSSocketFactory setup.",
+            "required_imports": []
+          },
+          {
+            "source_file_path": "src/se/bitcraze/crazyfliecontrol/bootloader/FirmwareDownloader.java",
+            "symbol": "downloadUrl",
+            "edit_kind": "method",
+            "original_code": "    private String downloadUrl(String myUrl) throws IOException {\n        BufferedReader reader = null;\n        StringBuilder builder = new StringBuilder();\n        URL url = new URL(myUrl);\n        HttpsURLConnection urlConnection = (HttpsURLConnection) url.openConnection();\n\n        // Retrofitting support for TLSv1.2, because GitHub only supports TLSv1.2\n        try {\n            urlConnection.setSSLSocketFactory(new TLSSocketFactory());\n        } catch (KeyManagementException e) {\n            e.printStackTrace();\n        } catch (NoSuchAlgorithmException e) {\n            e.printStackTrace();\n        }\n\n        try {\n            String responseMsg = urlConnection.getResponseMessage();\n            int responseCode = urlConnection.getResponseCode();\n\n            if (responseCode == 200) {\n                reader = new BufferedReader(new InputStreamReader(urlConnection.getInputStream(), \"UTF-8\"));\n                String line;\n                while ((line = reader.readLine()) != null) {\n                    builder.append(line);\n                }\n            } else {\n                Log.d(LOG_TAG, \"The response is: \" + responseMsg);\n                return \"The response is: \" + responseMsg;\n            }\n        } finally {\n            if (reader != null) {\n                reader.close();\n            }\n            urlConnection.disconnect();\n        }\n        return builder.toString();\n    }",
+            "corrected_code": "    private String downloadUrl(String myUrl) throws IOException {\n        BufferedReader reader = null;\n        StringBuilder builder = new StringBuilder();\n        URL url = new URL(myUrl);\n        HttpsURLConnection urlConnection = (HttpsURLConnection) url.openConnection();\n\n        try {\n            String responseMsg = urlConnection.getResponseMessage();\n            int responseCode = urlConnection.getResponseCode();\n\n            if (responseCode == 200) {\n                reader = new BufferedReader(new InputStreamReader(urlConnection.getInputStream(), \"UTF-8\"));\n                String line;\n                while ((line = reader.readLine()) != null) {\n                    builder.append(line);\n                }\n            } else {\n                Log.d(LOG_TAG, \"The response is: \" + responseMsg);\n                return \"The response is: \" + responseMsg;\n            }\n        } finally {\n            if (reader != null) {\n                reader.close();\n            }\n            urlConnection.disconnect();\n        }\n        return builder.toString();\n    }",
+            "reason": "Removes the obsolete custom socket-factory installation from the firmware release-list request while retaining the existing HTTPS request, response handling, parsing input, and cleanup behavior.",
+            "required_imports": []
+          }
+        ],
+        "explanation": "Remove the pre-Android-5.0 TLS compatibility wrapper and use Android's standard HTTPS defaults for both firmware release metadata and firmware asset downloads. This removes the custom TLS protocol policy while preserving the existing connection, validation, response-handling, and cleanup flows.",
+        "unresolved_feedback": [
+          "The supplied files do not include executable test infrastructure or runtime results, so fetching the release list and downloading a firmware asset must still be verified on supported Android 8.0+ devices before merge."
+        ],
+        "pr_title": "Remove obsolete TLS socket factory from firmware downloads",
+        "pr_body": "## What does this implement/fix?\n\nFirmware release metadata and firmware assets were downloaded through a custom `TLSSocketFactory`. That helper was originally added to enable TLS 1.2 on Android versions older than 5.0.\n\nThe app now requires Android 8.0 or newer, where this compatibility workaround is no longer needed. Keeping it adds a custom TLS policy to firmware downloads without providing compatibility for supported devices.\n\n## Changes\n\n- Remove `TLSSocketFactory`.\n- Use the platform `HttpsURLConnection` defaults when fetching the firmware release list.\n- Use the platform `HttpsURLConnection` defaults when downloading firmware assets.\n\nThis keeps the existing HTTPS certificate and hostname validation behavior while allowing the platform to negotiate its supported TLS version.\n\n## Verification\n\nRelease-list fetching and firmware asset downloads should be checked on a supported Android 8.0+ device before merge."
+      },
+      "status": "PUBLISHED",
+      "changed_files": [
+        "src/se/bitcraze/crazyfliecontrol/bootloader/BootloaderActivity.java",
+        "src/se/bitcraze/crazyfliecontrol/bootloader/FirmwareDownloader.java",
+        "src/se/bitcraze/crazyfliecontrol/bootloader/TLSSocketFactory.java"
+      ],
+      "deleted_files": [
+        "src/se/bitcraze/crazyfliecontrol/bootloader/TLSSocketFactory.java"
+      ],
+      "pr_metadata_update": {
+        "title": "Remove obsolete TLS socket factory from firmware downloads",
+        "body": "## What does this implement/fix?\n\nFirmware release metadata and firmware assets were downloaded through a custom `TLSSocketFactory`. That helper was originally added to enable TLS 1.2 on Android versions older than 5.0.\n\nThe app now requires Android 8.0 or newer, where this compatibility workaround is no longer needed. Keeping it adds a custom TLS policy to firmware downloads without providing compatibility for supported devices.\n\n## Changes\n\n- Remove `TLSSocketFactory`.\n- Use the platform `HttpsURLConnection` defaults when fetching the firmware release list.\n- Use the platform `HttpsURLConnection` defaults when downloading firmware assets.\n\nThis keeps the existing HTTPS certificate and hostname validation behavior while allowing the platform to negotiate its supported TLS version.\n\n## Verification\n\nRelease-list fetching and firmware asset downloads should be checked on a supported Android 8.0+ device before merge."
+      },
+      "compile_validation": {
+        "status": "SUCCESS",
+        "tasks": [
+          "assembleDebug"
+        ],
+        "returncode": 0,
+        "build_result": {
+          "project_name": "1a143b57d4",
+          "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/se.bitcraze.crazyfliecontrol2_22.apk/73c0f0471033/1a143b57d4",
+          "gradle_root": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/se.bitcraze.crazyfliecontrol2_22.apk/73c0f0471033/1a143b57d4",
+          "task": "assembleDebug",
+          "status": "success",
+          "return_code": 0,
+          "duration_seconds": 194.79,
+          "apk_count": 1,
+          "copied_apks": [
+            "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260902_134852/application_results/fix_prs_revalidation/se.bitcraze.crazyfliecontrol2_22.apk/_init_/apks/1a143b57d4/1a143b57d4-debug.apk"
+          ],
+          "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260902_134852/application_results/fix_prs_revalidation/se.bitcraze.crazyfliecontrol2_22.apk/_init_/logs/projects/1a143b57d4.log",
+          "reason": ""
+        }
+      },
+      "style_validation": {
+        "status": "NOT_CONFIGURED",
+        "reason": "ktlint not configured"
+      },
+      "commit": "9c539eac131b8c47ebddf38617084e16f7093cf8",
+      "pr_metadata_updated": [
+        "body",
+        "title"
+      ]
+    }
+  ]
+}

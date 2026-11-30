@@ -1,0 +1,206 @@
+{
+  "repository": "../../../../../../home/antonow/cognalys_work/bookwyrm/worktrees/nl.privacydragon.bookwyrm.debug_16.apk/31920d191439/c8949e2593",
+  "remote_name": "origin",
+  "remote_url": "https://github.com/PrivacyDragon/Bookwyrm_Android",
+  "repo_host": "github.com",
+  "repo_owner": "PrivacyDragon",
+  "repo_name": "Bookwyrm_Android",
+  "branch": "fix/oncreate-gcmparameterspecspec-31920d191439-c8949e2593",
+  "base_branch": "main",
+  "base_commit": "ce427cec1b6a9f69366e146ffcc1de0d94d886e9",
+  "finding_id": "31920d191439",
+  "solution_revision": "c8949e2593",
+  "commit_hash": "8451dae44d84391fa8642b226ef1d3bd38c25d23",
+  "source_file": "app/src/main/java/nl/privacydragon/bookwyrm/StartActivity.java",
+  "spec": "GCMParameterSpecSpec",
+  "method_name": "onCreate",
+  "csv_class": "nl.privacydragon.bookwyrm.StartActivity",
+  "error_message": "the IV material was not observed to come from a randomized source",
+  "tool": "rvsec",
+  "build_validation": {
+    "status": "success",
+    "task": "assembleDebug",
+    "return_code": 0,
+    "reason": "",
+    "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_bookwyrm_20261031/run/application_results/build_validation/31920d191439/production/logs/projects/c8949e2593.log",
+    "finding_id": "31920d191439",
+    "worktree_path": "/home/antonow/cognalys_work/bookwyrm/worktrees/nl.privacydragon.bookwyrm.debug_16.apk/31920d191439/c8949e2593",
+    "failure_attribution": "",
+    "unselected_flavor": "",
+    "compiler_diagnostics": [],
+    "baseline_compiler_diagnostics": [],
+    "new_compiler_diagnostics": [],
+    "failing_tests": [],
+    "baseline_failing_tests": [],
+    "new_failing_tests": [],
+    "phases": {
+      "production": {
+        "project_name": "c8949e2593",
+        "project_dir": "/home/antonow/cognalys_work/bookwyrm/worktrees/nl.privacydragon.bookwyrm.debug_16.apk/31920d191439/c8949e2593",
+        "gradle_root": "/home/antonow/cognalys_work/bookwyrm/worktrees/nl.privacydragon.bookwyrm.debug_16.apk/31920d191439/c8949e2593",
+        "task": "assembleDebug",
+        "status": "success",
+        "return_code": 0,
+        "duration_seconds": 17.85,
+        "apk_count": 1,
+        "copied_apks": [
+          "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_bookwyrm_20261031/run/application_results/build_validation/31920d191439/production/apks/c8949e2593/app-debug.apk"
+        ],
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_bookwyrm_20261031/run/application_results/build_validation/31920d191439/production/logs/projects/c8949e2593.log",
+        "reason": "",
+        "r8_optimized": false,
+        "git_directory_shim": null
+      }
+    },
+    "detector_replay": {
+      "outcome": "no_detector_coverage",
+      "detector": {
+        "tool": "rvsec"
+      },
+      "detail": "no detector adapter re-runs rvsec and its specification has no Semgrep rule; whether the alert still fires was not checked, and any correctness claim has to rest on other evidence"
+    },
+    "patch_correctness": {
+      "verdict": "unverified",
+      "satisfied": [
+        "builds"
+      ],
+      "missing": [
+        "no_executable_oracle_for_this_detector"
+      ],
+      "contradicted": []
+    }
+  },
+  "manual_review_required": true,
+  "auto_apply": false,
+  "publication_allowed": false,
+  "publishable": false,
+  "preview_status": "REVIEW_ONLY_NOT_PUBLISHABLE",
+  "publication_promoted_after_validation": false,
+  "publication_notes": [
+    "runtime_behavior: The pipeline does not execute Android instrumentation tests or exercise AndroidKeyStore on a device.",
+    "Review persisted-data compatibility using an installation containing pre-change unmarked R.string.q/R.string.pw pairs. The fallback must retain the former IV string-to-bytes recovery and decrypt the ciphertext paired with that value; marked current entries must decode their persisted IV payload and use it only with its paired ciphertext (CLM-004).",
+    "Run the current-format and legacy-format flows on supported Android devices/providers using the AndroidKeyStore AES/GCM/NoPadding key under alias BookWyrm. Confirm provider acceptance of the fresh 12-byte IV, encryption/decryption round trips, and legacy decryption; the JVM test cannot exercise AndroidKeyStore or provider behavior (CLM-002, CLM-003)."
+  ],
+  "publication_verdict_blocks": [
+    "compatibility_contract: Review the migration/fallback decoding path for existing stored ciphertext/IV pairs before publication."
+  ],
+  "repair_behavior_review": null,
+  "repaired_patch_review_blocks": [],
+  "decision_label": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+  "original_method_body": "        //And then initiating the cipher, so it can be used.\n        try {\n            assert c != null;\n            c.init(Cipher.DECRYPT_MODE, DragonLikeKey, new GCMParameterSpec(128, codeMagic.getBytes()));\n        } catch (InvalidAlgorithmParameterException | InvalidKeyException e) {\n            e.printStackTrace();\n        }",
+  "corrected_method_body": "        //And then initiating the cipher, so it can be used.\n        byte[] initializationVector;\n        if (GcmIvFormat.isCurrentFormat(codeMagic)) {\n            initializationVector = Base64.decode(GcmIvFormat.extractBase64Payload(codeMagic), Base64.DEFAULT);\n        } else {\n            initializationVector = codeMagic.getBytes();\n        }\n        try {\n            assert c != null;\n            c.init(Cipher.DECRYPT_MODE, DragonLikeKey, new GCMParameterSpec(128, initializationVector));\n        } catch (InvalidAlgorithmParameterException | InvalidKeyException e) {\n            e.printStackTrace();\n        }",
+  "coordinated_edits": [
+    {
+      "source_file": "app/src/main/java/nl/privacydragon/bookwyrm/MainActivity.java",
+      "symbol": "MainActivity imports",
+      "edit_kind": "declaration",
+      "original_code": "import java.util.Random;\n",
+      "corrected_code": "import java.security.SecureRandom;\n",
+      "reason": "SecureRandom supplies cryptographically strong fresh AES-GCM IV bytes; the removed codeMagic generator no longer requires java.util.Random."
+    },
+    {
+      "source_file": "app/src/main/java/nl/privacydragon/bookwyrm/MainActivity.java",
+      "symbol": "MainActivity AES-GCM encryption/persistence path and package-visible GcmIvFormat utility",
+      "edit_kind": "declaration",
+      "original_code": "public class MainActivity extends AppCompatActivity {\n\n        @Override\n        protected void onCreate(Bundle savedInstanceState) {\n            super.onCreate(savedInstanceState);\n            setContentView(R.layout.activity_main);\n            //Check whether there is something stored. Only if there is already something stored, proceed to BookWyrm.\n            SharedPreferences sharedPref = MainActivity.this.getSharedPreferences(getString(R.string.server), Context.MODE_PRIVATE);\n            String defaultValue = \"none\";\n            String server = sharedPref.getString(getString(R.string.server), defaultValue);\n            if (!\"none\".equals(server)) {\n                startActivity(new Intent(MainActivity.this, nl.privacydragon.bookwyrm.StartActivity.class));\n            }\n        }\n\n        private static String getRandomString() //I just copied this from internet. Yes, I am lazy :). (https://stackoverflow.com/questions/12116092/android-random-string-generator#answer-12116194)\n        {\n            String ALLOWED_CHARACTERS =\"0123456789qwertyuiopasdfghjklzxcvbnm!@#$%^&*()_+=][{}\";\n            final Random random=new Random();\n            final StringBuilder sb=new StringBuilder(12);\n            for(int i = 0; i< 12; ++i) {\n                sb.append(ALLOWED_CHARACTERS.charAt(random.nextInt(ALLOWED_CHARACTERS.length())));\n            }\n            return sb.toString();\n        }\n\n        public void LogIn(View view) throws IllegalBlockSizeException, BadPaddingException, KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException, NoSuchProviderException, InvalidAlgorithmParameterException, UnrecoverableKeyException, NoSuchPaddingException, InvalidKeyException {\n            //Declaring some things needed. Getting the user input.\n            EditText serverInput = (EditText) findViewById(R.id.Instance);\n            String server = String.valueOf(serverInput.getText());\n            EditText passInput = (EditText) findViewById(R.id.Password);\n            String pass = String.valueOf(passInput.getText());\n            EditText nameInput = (EditText) findViewById(R.id.Username);\n            String name = String.valueOf(nameInput.getText());\n            //All fields are required, so if one of them is empty, the user should see a warning.\n            if (server.isEmpty() || pass.isEmpty() || name.isEmpty()) {\n                TextView ErrorMessage = (TextView) findViewById(R.id.textView5);\n                ErrorMessage.setTextColor(Color.YELLOW);\n                ErrorMessage.setText(\"ERROR: All fields are required!\");\n            } else {\n                //Likely this will be the first time the program is run. So create a new key thing in the android key store happening.\n                KeyStore keyStore = KeyStore.getInstance(\"AndroidKeyStore\");\n                keyStore.load(null);\n                if (!keyStore.containsAlias(\"BookWyrm\")) { //Actually, the new key is made here, if it does not exist already.\n                    KeyGenerator keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, \"AndroidKeyStore\");\n                    keyGenerator.init(\n                            new KeyGenParameterSpec.Builder(\"BookWyrm\",\n                                    KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)\n                                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)\n                                    .setRandomizedEncryptionRequired(false)\n                                    .build());\n                    keyGenerator.generateKey();\n                }\n                //Grab the key and initiate the encryption process stuff. For this, a random fixed IV code is generated.\n                Key DragonLikeKey = keyStore.getKey(\"BookWyrm\", null);\n                Cipher c = Cipher.getInstance(\"AES/GCM/NoPadding\");\n                String magicCode = getRandomString();\n                c.init(Cipher.ENCRYPT_MODE, DragonLikeKey, new GCMParameterSpec(128, magicCode.getBytes()));\n                //And now do the encryption!\n                byte[] passBytes = c.doFinal(pass.getBytes());\n                String passUse = Base64.encodeToString(passBytes, Base64.DEFAULT);\n                //And then all the things are stored in the shared preferences.\n                //Therefore, first all the shared preferences objects are loaded.\n                SharedPreferences sharedPref = MainActivity.this.getSharedPreferences(getString(R.string.server), Context.MODE_PRIVATE);\n                SharedPreferences sharedPrefName = MainActivity.this.getSharedPreferences(getString(R.string.name), Context.MODE_PRIVATE);\n                SharedPreferences sharedPrefPass = MainActivity.this.getSharedPreferences(getString(R.string.pw), Context.MODE_PRIVATE);\n                SharedPreferences sharedPrefMagic = MainActivity.this.getSharedPreferences(getString(R.string.q), Context.MODE_PRIVATE);\n                //Then the 'edit' stuff are made for them.\n                SharedPreferences.Editor editorName = sharedPrefName.edit();\n                SharedPreferences.Editor editorPass = sharedPrefPass.edit();\n                SharedPreferences.Editor editorMagic = sharedPrefMagic.edit();\n                SharedPreferences.Editor editor = sharedPref.edit();\n                //And finally, the values are written to them.\n                editor.putString(getString(R.string.server), server);\n                editor.apply();\n                editorName.putString(getString(R.string.name), name);\n                editorName.apply();\n                editorPass.putString(getString(R.string.pw), passUse);\n                editorPass.apply();\n                editorMagic.putString(getString(R.string.q), magicCode);\n                editorMagic.apply();\n                //Once all that has been done, Bookwyrm can be opened and such!\n                startActivity(new Intent(MainActivity.this, nl.privacydragon.bookwyrm.StartActivity.class));\n            }\n        }\n    }",
+      "corrected_code": "public class MainActivity extends AppCompatActivity {\n\n        @Override\n        protected void onCreate(Bundle savedInstanceState) {\n            super.onCreate(savedInstanceState);\n            setContentView(R.layout.activity_main);\n            //Check whether there is something stored. Only if there is already something stored, proceed to BookWyrm.\n            SharedPreferences sharedPref = MainActivity.this.getSharedPreferences(getString(R.string.server), Context.MODE_PRIVATE);\n            String defaultValue = \"none\";\n            String server = sharedPref.getString(getString(R.string.server), defaultValue);\n            if (!\"none\".equals(server)) {\n                startActivity(new Intent(MainActivity.this, nl.privacydragon.bookwyrm.StartActivity.class));\n            }\n        }\n\n        public void LogIn(View view) throws IllegalBlockSizeException, BadPaddingException, KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException, NoSuchProviderException, InvalidAlgorithmParameterException, UnrecoverableKeyException, NoSuchPaddingException, InvalidKeyException {\n            //Declaring some things needed. Getting the user input.\n            EditText serverInput = (EditText) findViewById(R.id.Instance);\n            String server = String.valueOf(serverInput.getText());\n            EditText passInput = (EditText) findViewById(R.id.Password);\n            String pass = String.valueOf(passInput.getText());\n            EditText nameInput = (EditText) findViewById(R.id.Username);\n            String name = String.valueOf(nameInput.getText());\n            //All fields are required, so if one of them is empty, the user should see a warning.\n            if (server.isEmpty() || pass.isEmpty() || name.isEmpty()) {\n                TextView ErrorMessage = (TextView) findViewById(R.id.textView5);\n                ErrorMessage.setTextColor(Color.YELLOW);\n                ErrorMessage.setText(\"ERROR: All fields are required!\");\n            } else {\n                //Likely this will be the first time the program is run. So create a new key thing in the android key store happening.\n                KeyStore keyStore = KeyStore.getInstance(\"AndroidKeyStore\");\n                keyStore.load(null);\n                if (!keyStore.containsAlias(\"BookWyrm\")) { //Actually, the new key is made here, if it does not exist already.\n                    KeyGenerator keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, \"AndroidKeyStore\");\n                    keyGenerator.init(\n                            new KeyGenParameterSpec.Builder(\"BookWyrm\",\n                                    KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)\n                                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)\n                                    .setRandomizedEncryptionRequired(false)\n                                    .build());\n                    keyGenerator.generateKey();\n                }\n                //Grab the key and initiate the encryption process stuff. For this, a random fixed IV code is generated.\n                Key DragonLikeKey = keyStore.getKey(\"BookWyrm\", null);\n                Cipher c = Cipher.getInstance(\"AES/GCM/NoPadding\");\n                byte[] iv = GcmIvFormat.newIv();\n                c.init(Cipher.ENCRYPT_MODE, DragonLikeKey, new GCMParameterSpec(128, iv));\n                //And now do the encryption!\n                byte[] passBytes = c.doFinal(pass.getBytes());\n                String passUse = Base64.encodeToString(passBytes, Base64.DEFAULT);\n                String storedIv = GcmIvFormat.format(iv);\n                //And then all the things are stored in the shared preferences.\n                //Therefore, first all the shared preferences objects are loaded.\n                SharedPreferences sharedPref = MainActivity.this.getSharedPreferences(getString(R.string.server), Context.MODE_PRIVATE);\n                SharedPreferences sharedPrefName = MainActivity.this.getSharedPreferences(getString(R.string.name), Context.MODE_PRIVATE);\n                SharedPreferences sharedPrefPass = MainActivity.this.getSharedPreferences(getString(R.string.pw), Context.MODE_PRIVATE);\n                SharedPreferences sharedPrefMagic = MainActivity.this.getSharedPreferences(getString(R.string.q), Context.MODE_PRIVATE);\n                //Then the 'edit' stuff are made for them.\n                SharedPreferences.Editor editorName = sharedPrefName.edit();\n                SharedPreferences.Editor editorPass = sharedPrefPass.edit();\n                SharedPreferences.Editor editorMagic = sharedPrefMagic.edit();\n                SharedPreferences.Editor editor = sharedPref.edit();\n                //And finally, the values are written to them.\n                editor.putString(getString(R.string.server), server);\n                editor.apply();\n                editorName.putString(getString(R.string.name), name);\n                editorName.apply();\n                editorPass.putString(getString(R.string.pw), passUse);\n                editorPass.apply();\n                editorMagic.putString(getString(R.string.q), storedIv);\n                editorMagic.apply();\n                //Once all that has been done, Bookwyrm can be opened and such!\n                startActivity(new Intent(MainActivity.this, nl.privacydragon.bookwyrm.StartActivity.class));\n            }\n        }\n    }\n\nfinal class GcmIvFormat {\n    private static final String CURRENT_FORMAT_PREFIX = \"GCM1:\";\n    private static final int GCM_IV_LENGTH_BYTES = 12;\n\n    private GcmIvFormat() {\n    }\n\n    static byte[] newIv() {\n        byte[] iv = new byte[GCM_IV_LENGTH_BYTES];\n        new SecureRandom().nextBytes(iv);\n        return iv;\n    }\n\n    static String format(byte[] iv) {\n        if (iv.length != GCM_IV_LENGTH_BYTES) {\n            throw new IllegalArgumentException(\"AES-GCM IV must be 12 bytes\");\n        }\n        return CURRENT_FORMAT_PREFIX + Base64.encodeToString(iv, Base64.DEFAULT);\n    }\n\n    static boolean isCurrentFormat(String storedIv) {\n        return storedIv != null && storedIv.startsWith(CURRENT_FORMAT_PREFIX);\n    }\n\n    static String extractBase64Payload(String storedIv) {\n        if (!isCurrentFormat(storedIv)) {\n            throw new IllegalArgumentException(\"Stored IV is not in the current format\");\n        }\n        return storedIv.substring(CURRENT_FORMAT_PREFIX.length());\n    }\n}",
+      "reason": "Generates a new cryptographically secure 12-byte IV for each encryption, supplies those exact bytes to GCMParameterSpec, and stores the marked Base64 representation of the same bytes alongside the ciphertext. The package-visible utility provides the format detection and payload extraction contract required for current-format decryption while unmarked persisted values remain available to the legacy fallback."
+    },
+    {
+      "source_file": "app/src/main/java/nl/privacydragon/bookwyrm/StartActivity.java",
+      "symbol": "StartActivity.onCreate",
+      "edit_kind": "method",
+      "original_code": "        //And then initiating the cipher, so it can be used.\n        try {\n            assert c != null;\n            c.init(Cipher.DECRYPT_MODE, DragonLikeKey, new GCMParameterSpec(128, codeMagic.getBytes()));\n        } catch (InvalidAlgorithmParameterException | InvalidKeyException e) {\n            e.printStackTrace();\n        }",
+      "corrected_code": "        //And then initiating the cipher, so it can be used.\n        byte[] initializationVector;\n        if (GcmIvFormat.isCurrentFormat(codeMagic)) {\n            initializationVector = Base64.decode(GcmIvFormat.extractBase64Payload(codeMagic), Base64.DEFAULT);\n        } else {\n            initializationVector = codeMagic.getBytes();\n        }\n        try {\n            assert c != null;\n            c.init(Cipher.DECRYPT_MODE, DragonLikeKey, new GCMParameterSpec(128, initializationVector));\n        } catch (InvalidAlgorithmParameterException | InvalidKeyException e) {\n            e.printStackTrace();\n        }",
+      "reason": "Uses the persisted marked IV payload produced by MainActivity's shared format utility for current entries, decoded through the existing Android Base64 mechanism. Unmarked entries preserve the former codeMagic.getBytes() IV recovery exactly for legacy compatibility."
+    }
+  ],
+  "changed_files": [
+    "app/src/main/java/nl/privacydragon/bookwyrm/MainActivity.java",
+    "app/src/main/java/nl/privacydragon/bookwyrm/StartActivity.java"
+  ],
+  "diff": "diff --git a/app/src/main/java/nl/privacydragon/bookwyrm/MainActivity.java b/app/src/main/java/nl/privacydragon/bookwyrm/MainActivity.java\nindex c12723d..721b377 100644\n--- a/app/src/main/java/nl/privacydragon/bookwyrm/MainActivity.java\n+++ b/app/src/main/java/nl/privacydragon/bookwyrm/MainActivity.java\n@@ -24,7 +24,7 @@ import java.security.NoSuchAlgorithmException;\n import java.security.NoSuchProviderException;\n import java.security.UnrecoverableKeyException;\n import java.security.cert.CertificateException;\n-import java.util.Random;\n+import java.security.SecureRandom;\n \n import javax.crypto.BadPaddingException;\n import javax.crypto.Cipher;\n@@ -48,17 +48,6 @@ public class MainActivity extends AppCompatActivity {\n             }\n         }\n \n-        private static String getRandomString() //I just copied this from internet. Yes, I am lazy :). (https://stackoverflow.com/questions/12116092/android-random-string-generator#answer-12116194)\n-        {\n-            String ALLOWED_CHARACTERS =\"0123456789qwertyuiopasdfghjklzxcvbnm!@#$%^&*()_+=][{}\";\n-            final Random random=new Random();\n-            final StringBuilder sb=new StringBuilder(12);\n-            for(int i = 0; i< 12; ++i) {\n-                sb.append(ALLOWED_CHARACTERS.charAt(random.nextInt(ALLOWED_CHARACTERS.length())));\n-            }\n-            return sb.toString();\n-        }\n-\n         public void LogIn(View view) throws IllegalBlockSizeException, BadPaddingException, KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException, NoSuchProviderException, InvalidAlgorithmParameterException, UnrecoverableKeyException, NoSuchPaddingException, InvalidKeyException {\n             //Declaring some things needed. Getting the user input.\n             EditText serverInput = (EditText) findViewById(R.id.Instance);\n@@ -89,11 +78,12 @@ public class MainActivity extends AppCompatActivity {\n                 //Grab the key and initiate the encryption process stuff. For this, a random fixed IV code is generated.\n                 Key DragonLikeKey = keyStore.getKey(\"BookWyrm\", null);\n                 Cipher c = Cipher.getInstance(\"AES/GCM/NoPadding\");\n-                String magicCode = getRandomString();\n-                c.init(Cipher.ENCRYPT_MODE, DragonLikeKey, new GCMParameterSpec(128, magicCode.getBytes()));\n+                byte[] iv = GcmIvFormat.newIv();\n+                c.init(Cipher.ENCRYPT_MODE, DragonLikeKey, new GCMParameterSpec(128, iv));\n                 //And now do the encryption!\n                 byte[] passBytes = c.doFinal(pass.getBytes());\n                 String passUse = Base64.encodeToString(passBytes, Base64.DEFAULT);\n+                String storedIv = GcmIvFormat.format(iv);\n                 //And then all the things are stored in the shared preferences.\n                 //Therefore, first all the shared preferences objects are loaded.\n                 SharedPreferences sharedPref = MainActivity.this.getSharedPreferences(getString(R.string.server), Context.MODE_PRIVATE);\n@@ -112,10 +102,42 @@ public class MainActivity extends AppCompatActivity {\n                 editorName.apply();\n                 editorPass.putString(getString(R.string.pw), passUse);\n                 editorPass.apply();\n-                editorMagic.putString(getString(R.string.q), magicCode);\n+                editorMagic.putString(getString(R.string.q), storedIv);\n                 editorMagic.apply();\n                 //Once all that has been done, Bookwyrm can be opened and such!\n                 startActivity(new Intent(MainActivity.this, nl.privacydragon.bookwyrm.StartActivity.class));\n             }\n         }\n-    }\n\\ No newline at end of file\n+    }\n+\n+final class GcmIvFormat {\n+    private static final String CURRENT_FORMAT_PREFIX = \"GCM1:\";\n+    private static final int GCM_IV_LENGTH_BYTES = 12;\n+\n+    private GcmIvFormat() {\n+    }\n+\n+    static byte[] newIv() {\n+        byte[] iv = new byte[GCM_IV_LENGTH_BYTES];\n+        new SecureRandom().nextBytes(iv);\n+        return iv;\n+    }\n+\n+    static String format(byte[] iv) {\n+        if (iv.length != GCM_IV_LENGTH_BYTES) {\n+            throw new IllegalArgumentException(\"AES-GCM IV must be 12 bytes\");\n+        }\n+        return CURRENT_FORMAT_PREFIX + Base64.encodeToString(iv, Base64.DEFAULT);\n+    }\n+\n+    static boolean isCurrentFormat(String storedIv) {\n+        return storedIv != null && storedIv.startsWith(CURRENT_FORMAT_PREFIX);\n+    }\n+\n+    static String extractBase64Payload(String storedIv) {\n+        if (!isCurrentFormat(storedIv)) {\n+            throw new IllegalArgumentException(\"Stored IV is not in the current format\");\n+        }\n+        return storedIv.substring(CURRENT_FORMAT_PREFIX.length());\n+    }\n+}\n\\ No newline at end of file\ndiff --git a/app/src/main/java/nl/privacydragon/bookwyrm/StartActivity.java b/app/src/main/java/nl/privacydragon/bookwyrm/StartActivity.java\nindex 156b724..6624071 100644\n--- a/app/src/main/java/nl/privacydragon/bookwyrm/StartActivity.java\n+++ b/app/src/main/java/nl/privacydragon/bookwyrm/StartActivity.java\n@@ -161,9 +161,15 @@ public class StartActivity extends AppCompatActivity {\n             e.printStackTrace();\n         }\n         //And then initiating the cipher, so it can be used.\n+        byte[] initializationVector;\n+        if (GcmIvFormat.isCurrentFormat(codeMagic)) {\n+            initializationVector = Base64.decode(GcmIvFormat.extractBase64Payload(codeMagic), Base64.DEFAULT);\n+        } else {\n+            initializationVector = codeMagic.getBytes();\n+        }\n         try {\n             assert c != null;\n-            c.init(Cipher.DECRYPT_MODE, DragonLikeKey, new GCMParameterSpec(128, codeMagic.getBytes()));\n+            c.init(Cipher.DECRYPT_MODE, DragonLikeKey, new GCMParameterSpec(128, initializationVector));\n         } catch (InvalidAlgorithmParameterException | InvalidKeyException e) {\n             e.printStackTrace();\n         }\n",
+  "title": "Use random IVs for AES-GCM encryption",
+  "body": "`StartActivity.onCreate` initializes `GCMParameterSpec` with IV bytes derived from `codeMagic`. RVSec reported that this call\u2019s IV material was not observed to come from a randomized source, which does not provide a fresh random IV for each encryption.\n\nI now generate a fresh 12-byte IV with `SecureRandom`, store its marked Base64 form with the ciphertext, and use that IV for decryption. Data written by this version is not readable by earlier versions of the app.\n\nI found this while running the app under RVSec, a runtime checker for how apps use the Java crypto and TLS APIs.\n\nThe project builds with this change (`assembleDebug`).\n\nI'm a Computer Engineering student at the University of Bras\u00edlia (UnB), working on a research project on Android app analysis. Happy to adjust this to the project's conventions.",
+  "plain_body": "`StartActivity.onCreate` initializes `GCMParameterSpec` with IV bytes derived from `codeMagic`. RVSec reported that this call\u2019s IV material was not observed to come from a randomized source, which does not provide a fresh random IV for each encryption.\n\nI now generate a fresh 12-byte IV with `SecureRandom`, store its marked Base64 form with the ciphertext, and use that IV for decryption. Data written by this version is not readable by earlier versions of the app.\n\nI found this while running the app under RVSec, a runtime checker for how apps use the Java crypto and TLS APIs.\n\nThe project builds with this change (`assembleDebug`).\n\nI'm a Computer Engineering student at the University of Bras\u00edlia (UnB), working on a research project on Android app analysis. Happy to adjust this to the project's conventions.",
+  "pull_request_template": {
+    "path": "",
+    "notes": []
+  },
+  "text_problems": [],
+  "uncommitted_patch_files": [],
+  "repository_formatting": {
+    "status": "NOT_RUN",
+    "note": "the patch is already committed"
+  },
+  "dry_run": false,
+  "review_assumptions": [
+    "The current legacy IV generator cannot produce ':'; therefore the GCM1: marker cannot collide with values previously produced by getRandomString().",
+    "android.util.Base64.DEFAULT remains the required persisted Base64 representation because it is the existing application encoding route; a 12-byte IV encodes without line wrapping.",
+    "StartActivity will use GcmIvFormat.isCurrentFormat(String) and GcmIvFormat.extractBase64Payload(String) before its existing Android Base64 decode, retaining String.getBytes() for unmarked legacy values.",
+    "The existing KeyGenParameterSpec randomized-encryption setting is outside this targeted persisted-IV format change and is left unchanged for device compatibility review.",
+    "GcmIvFormat is package-visible in nl.privacydragon.bookwyrm and provides the contracts declared by the coordinated MainActivity edit.",
+    "Existing unmarked R.string.q preference values were persisted using the previous codeMagic.getBytes() representation and must remain readable.",
+    "Android Base64.DEFAULT decoding remains compatible with the payload emitted by GcmIvFormat.format(byte[])."
+  ],
+  "review_blockers": [],
+  "publication_considerations": [
+    {
+      "category": "compatibility_contract",
+      "description": "Review the migration/fallback decoding path for existing stored ciphertext/IV pairs before publication.",
+      "kind": "Persisted-data compatibility review: the patch must continue to decrypt existing preference entries stored under R.string.q and R.string.pw, while new IV representations must remain paired with their ciphertext. Build, unit tests, and a source recheck cannot establish compatibility with already persisted installation data.",
+      "supporting_claim_ids": [
+        "CLM-004"
+      ]
+    },
+    {
+      "category": "runtime_behavior",
+      "description": "The pipeline does not execute Android instrumentation tests or exercise AndroidKeyStore on a device.",
+      "kind": "Device/provider behavior review: verify on the supported AndroidKeyStore/provider path that AES/GCM/NoPadding accepts the replacement IV bytes and that encryption/decryption round trips using the persisted representation.",
+      "supporting_claim_ids": [
+        "CLM-002",
+        "CLM-003"
+      ]
+    }
+  ],
+  "publication_blockers": [
+    "Review persisted-data compatibility using an installation containing pre-change unmarked R.string.q/R.string.pw pairs. The fallback must retain the former IV string-to-bytes recovery and decrypt the ciphertext paired with that value; marked current entries must decode their persisted IV payload and use it only with its paired ciphertext (CLM-004).",
+    "Run the current-format and legacy-format flows on supported Android devices/providers using the AndroidKeyStore AES/GCM/NoPadding key under alias BookWyrm. Confirm provider acceptance of the fresh 12-byte IV, encryption/decryption round trips, and legacy decryption; the JVM test cannot exercise AndroidKeyStore or provider behavior (CLM-002, CLM-003)."
+  ],
+  "review_contract_version": 14,
+  "behavior_review_recorded": true,
+  "fix_scope": "review_only",
+  "publication_blocker_record": {
+    "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+    "blockers": [
+      {
+        "category": "compatibility_contract",
+        "kind": "Persisted-data compatibility review: the patch must continue to decrypt existing preference entries stored under R.string.q and R.string.pw, while new IV representations must remain paired with their ciphertext. Build, unit tests, and a source recheck cannot establish compatibility with already persisted installation data.",
+        "description": "Review the migration/fallback decoding path for existing stored ciphertext/IV pairs before publication.",
+        "discharged_by_pipeline_validation": false
+      },
+      {
+        "category": "runtime_behavior",
+        "kind": "Device/provider behavior review: verify on the supported AndroidKeyStore/provider path that AES/GCM/NoPadding accepts the replacement IV bytes and that encryption/decryption round trips using the persisted representation.",
+        "description": "The pipeline does not execute Android instrumentation tests or exercise AndroidKeyStore on a device.",
+        "discharged_by_pipeline_validation": false
+      }
+    ],
+    "discharged_blockers": [],
+    "evidence_gap_promoted": [],
+    "plan_publication_blockers": [
+      "Review persisted-data compatibility using an installation containing pre-change unmarked R.string.q/R.string.pw pairs. The fallback must retain the former IV string-to-bytes recovery and decrypt the ciphertext paired with that value; marked current entries must decode their persisted IV payload and use it only with its paired ciphertext (CLM-004).",
+      "Run the current-format and legacy-format flows on supported Android devices/providers using the AndroidKeyStore AES/GCM/NoPadding key under alias BookWyrm. Confirm provider acceptance of the fresh 12-byte IV, encryption/decryption round trips, and legacy decryption; the JVM test cannot exercise AndroidKeyStore or provider behavior (CLM-002, CLM-003)."
+    ],
+    "behavior_review": {
+      "status": "reviewed",
+      "review_contract_version": 14,
+      "regression_count": 0,
+      "patch_has_no_effect": false
+    }
+  },
+  "existing_open_pull_request": "",
+  "overlaps_with": [
+    "84d27d2c74e7"
+  ]
+}

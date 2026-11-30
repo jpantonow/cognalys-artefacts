@@ -1,0 +1,508 @@
+2026-08-30 15:03:25,071 - INFO - Evidence analysis for <init>:
+{
+  "architecture_version": "v2",
+  "versions": {
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "spec_version": "2",
+    "context_builder_version": "2.0",
+    "semantic_resolver_version": "tree-sitter-semantic-v1"
+  },
+  "input_hashes": {
+    "finding_sha256": "45e4c8cba71634a5eaa19115914bee731e95266d0b3026d49204e84c9b592c08",
+    "policy_sha256": "7957b3727f79ca7a2d326961acbf205e622829104630013df230256ad8dc1946",
+    "evidence_sha256": "3fac635f9d74583680af9a1f01aa73b865c0dd5ced78f907e428c3e96f68051c",
+    "packet_sha256": "543f3e5db14350503e57b2bdaeb84fdbcfebdcd38c805555c9450e4995859600",
+    "external_research_sha256": "376175917a77b3f0ab4c4daf299531f434e00717720612633e47ed56d852748c"
+  },
+  "external_sources": [
+    {
+      "title": "primary",
+      "url": "https://github.com/CROSSINGTUD/Crypto-API-Rules/blob/master/JavaCryptographicArchitecture/src/SSLContext.crysl",
+      "supported_claim": "The current upstream SSLContext CrySL rule permits protocol literals TLSv1.2 and TLSv1.3, forbids getDefault(), requires a getInstance-to-init usage path, and models createSSLEngine(). The file has no embedded semantic version or stated rationale for these constraints."
+    },
+    {
+      "title": "primary",
+      "url": "https://github.com/CROSSINGTUD/Crypto-API-Rules/tree/master/JavaCryptographicArchitecture/src",
+      "supported_claim": "The current upstream Java Cryptographic Architecture rule directory contains separate SSLContext, SSLEngine, and SSLParameters rules."
+    },
+    {
+      "title": "primary",
+      "url": "https://github.com/CROSSINGTUD/Crypto-API-Rules/blob/master/JavaCryptographicArchitecture/src/SSLEngine.crysl",
+      "supported_claim": "The current SSLEngine rule addresses enabled protocols and cipher suites on SSLEngine objects."
+    },
+    {
+      "title": "primary",
+      "url": "https://github.com/CROSSINGTUD/Crypto-API-Rules/blob/master/JavaCryptographicArchitecture/src/SSLParameters.crysl",
+      "supported_claim": "The current SSLParameters rule addresses SSLParameters construction and protocol/cipher-suite configuration."
+    },
+    {
+      "title": "official",
+      "url": "https://crossingtud.github.io/CryptoAnalysis/latest/error-types/",
+      "supported_claim": "CryptoAnalysis documents ConstraintError as a violation of a CrySL CONSTRAINTS expression and Im­preciseValueExtractionError as inability to extract a value required to evaluate a constraint."
+    },
+    {
+      "title": "primary",
+      "url": "https://github.com/CROSSINGTUD/CryptoAnalysis/releases",
+      "supported_claim": "CryptoAnalysis publishes releases, but the supplied record has no artifact/version metadata connecting it to any release."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/11/docs/specs/security/standard-names.html",
+      "supported_claim": "The Java security standard-name specification describes TLS as supporting some TLS version and potentially other SSL/TLS versions; version-specific context names identify particular TLS versions."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/21/security/oracle-providers.html",
+      "supported_claim": "Oracle's JDK 21 provider documentation lists TLS 1.2 and TLS 1.3 as enabled by default for a TLS context in client mode, while warning that defaults can vary with release and security configuration."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/26/docs/api/java.base/javax/net/ssl/SSLContext.html",
+      "supported_claim": "SSLContext.getDefault() returns the installed default context or obtains a Default context on first use; it returns an immediately usable context. SSLContext also exposes default and supported SSL parameters."
+    },
+    {
+      "title": "primary",
+      "url": "https://raw.githubusercontent.com/paroj/DSub2000/edge/app/src/main/java/github/paroj/dsub2000/service/RESTMusicService.java",
+      "supported_claim": "At the published edge revision, RESTMusicService directly calls SSLContext.getInstance(\"TLS\"), init(null, trustAllCerts, new SecureRandom()), and getSocketFactory(). Under an insecure-mode conditional for HTTPS connections, it assigns that socket factory to HttpsURLConnection and installs a HostnameVerifier that always returns true. The custom X509TrustManager has empty certificate-check methods."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/privacy-and-security/security-ssl?authuser=2&hl=en",
+      "supported_claim": "Android documents that TLS protocols may be enabled or disabled per connection and that Android's default SSL socket implementation is Conscrypt-based."
+    }
+  ],
+  "observed_events": [
+    "Get: RESTMusicService.<init> invokes javax.net.ssl.SSLContext.getInstance(\"TLS\"). [SRC-001]",
+    "Init: the returned SSLContext receiver invokes init(null, trustAllCerts, new java.security.SecureRandom()) after the Get call in source order. [SRC-001]",
+    "Socket-factory derivation: the initialized context invokes getSocketFactory(), assigning the result to insecureSslSocketFactory. This is not an SSLContextSpec Engine event. [SRC-001]",
+    "Conditional HttpsURLConnection configuration: insecureSslSocketFactory and selfSignedHostnameVerifier are assigned to an HttpsURLConnection only within the insecure-mode condition. [SRC-001]",
+    "No Engine event was observed in the examined constructor path; no ForbiddenDefault event was observed in that examined path. [SRC-001]"
+  ],
+  "predicate_assessment": [
+    {
+      "event": "SSLContextSpec requested-protocol predicate: protocol in {\"TLSv1.2\", \"TLSv1.3\"}",
+      "status": "violated",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001, WEB-001. The call argument is the exact literal \"TLS\", rather than either allowed literal. This establishes a detector-literal mismatch, not an enabled- or negotiated-protocol result."
+    },
+    {
+      "event": "SSLContextSpec event ordering: Get → Init on the same context trace",
+      "status": "confirmed",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001. The local variable initialized by SSLContext.getInstance(\"TLS\") receives the subsequent init call in source order."
+    },
+    {
+      "event": "SSLContextSpec init provenance predicate: generatedKeyManagers[km]",
+      "status": "unknown",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001. The init key-manager argument is null. The supplied source establishes the argument value, but supplies no detector predicate-producing trace."
+    },
+    {
+      "event": "SSLContextSpec init provenance predicate: generatedTrustManagers[tm]",
+      "status": "unknown",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001. The source constructs and passes trustAllCerts, but it supplies no evidence that the detector's generatedTrustManagers predicate is established."
+    },
+    {
+      "event": "SSLContextSpec init provenance predicate: randomized[random]",
+      "status": "unknown",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001. The source passes new java.security.SecureRandom(), but no detector predicate trace or exact detector-rule revision is supplied."
+    },
+    {
+      "event": "Certificate validation by the configured custom X509TrustManager",
+      "status": "violated",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001. The custom manager's checkClientTrusted and checkServerTrusted methods have empty bodies. Its use on an HttpsURLConnection is conditional, so this does not establish deployed runtime execution."
+    },
+    {
+      "event": "Hostname verification by the configured custom HostnameVerifier",
+      "status": "violated",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001. The configured verifier's verify method unconditionally returns true. Its installation on an HttpsURLConnection is conditional, so runtime reachability is not established."
+    },
+    {
+      "event": "Effective connection protocols exclude deprecated TLS/SSL versions",
+      "status": "unknown",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001, WEB-007, WEB-011. No enabled-protocol configuration or runtime enabled-protocol list is supplied. The generic SSLContext algorithm name alone is not such evidence."
+    },
+    {
+      "event": "A TLS handshake negotiates TLSv1.2 or TLSv1.3",
+      "status": "unknown",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001, WEB-007, WEB-011. No handshake evidence, selected provider, connection-level protocol configuration, or peer behavior is supplied."
+    },
+    {
+      "event": "detector_literal_allowlist",
+      "status": "violated",
+      "evidence": "The exact source contains SSLContext.getInstance(\"TLS\") and the concrete finding accepts only TLSv1.2 or TLSv1.3."
+    }
+  ],
+  "confirmed_facts": [
+    "In RESTMusicService.<init>, the imported javax.net.ssl.SSLContext type is used to call SSLContext.getInstance(\"TLS\").",
+    "The source-order trace in RESTMusicService.<init> calls init(null, trustAllCerts, new java.security.SecureRandom()) on the SSLContext returned by getInstance(\"TLS\"), then obtains its socket factory with getSocketFactory().",
+    "The exact requested SSLContext protocol literal is \"TLS\", which does not meet the supplied SSLContextSpec detector predicate requiring TLSv1.2 or TLSv1.3; the supplied finding reports that literal mismatch.",
+    "The generic \"TLS\" SSLContext algorithm request does not establish the effective enabled TLS protocol set or any negotiated handshake version.",
+    "The constructor creates a TrustManager array containing an X509TrustManager whose checkClientTrusted and checkServerTrusted methods have empty bodies.",
+    "The constructor creates a HostnameVerifier whose verify method always returns true.",
+    "On the source path where the insecure-mode condition is true and the opened connection is an HttpsURLConnection, getConnectionDirect assigns insecureSslSocketFactory and selfSignedHostnameVerifier to that connection."
+  ],
+  "unsupported_hypotheses": [],
+  "missing_evidence": [
+    "Which exact detector implementation, version, rule archive/commit, and wrapper mapping produced the SSLContextSpec / UnsafeProtocol finding?",
+    "Whether the supplied repository revision is the exact revision analyzed for the finding.",
+    "Whether the insecure-mode condition is enabled and whether the conditional custom socket-factory and hostname-verifier path is reached in deployed executions.",
+    "Which provider, Android release, security properties, disabled-algorithm configuration, and default protocol settings apply at runtime.",
+    "Which protocols are enabled on the actual HttpsURLConnection-derived TLS connection, socket, engine, or SSLParameters object.",
+    "Whether any handshake occurs and, if so, which protocol, cipher suite, peer identity, and certificate-validation result are negotiated.",
+    "Whether any code outside the examined source configures SSLEngine, SSLSocket, SSLParameters, or HttpsURLConnection protocol settings.",
+    "Whether companion SSLEngine and SSLParameters rules were enabled in the scan that emitted the finding."
+  ],
+  "confirmed_cause": "The application passes the generic literal \"TLS\" to SSLContext.getInstance, while the reported SSLContextSpec predicate accepts only TLSv1.2 or TLSv1.3. The literal mismatch is confirmed; the effective negotiated protocol remains unproven.",
+  "forward_compatibility_assessment": {
+    "status": "preserved",
+    "dimensions_checked": [
+      "provider defaults",
+      "deprecated protocols",
+      "future TLS versions",
+      "API 21",
+      "endpoint interoperability"
+    ],
+    "evidence": "The authorized strategy starts with the provider-enabled set, removes only named legacy protocols, preserves unknown future TLS names, and does not enable provider-disabled protocols.",
+    "strategy": "Preserve the provider-selected generic TLS context so later protocol versions remain negotiable. Enforce the security property at the connection/socket layer by removing only explicit legacy protocol names (SSL variants, TLSv1, and TLSv1.0/TLSv1.1) from the provider-enabled protocols. Start from the provider's enabled protocols rather than constructing a closed TLSv1.2/TLSv1.3 allowlist, retain unknown future TLS versions, and fail closed if filtering leaves no protocol."
+  },
+  "migration_assessment": {
+    "usage_kind": "protocol",
+    "evidence": [
+      "In RESTMusicService.<init>, the imported javax.net.ssl.SSLContext type is used to call SSLContext.getInstance(\"TLS\").",
+      "The source-order trace in RESTMusicService.<init> calls init(null, trustAllCerts, new java.security.SecureRandom()) on the SSLContext returned by getInstance(\"TLS\"), then obtains its socket factory with getSocketFactory().",
+      "The exact requested SSLContext protocol literal is \"TLS\", which does not meet the supplied SSLContextSpec detector predicate requiring TLSv1.2 or TLSv1.3; the supplied finding reports that literal mismatch.",
+      "On the source path where the insecure-mode condition is true and the opened connection is an HttpsURLConnection, getConnectionDirect assigns insecureSslSocketFactory and selfSignedHostnameVerifier to that connection."
+    ],
+    "legacy_compatibility_required": false,
+    "safe_strategy": "Preserve the provider-selected generic TLS context so later protocol versions remain negotiable. Enforce the security property at the connection/socket layer by removing only explicit legacy protocol names (SSL variants, TLSv1, and TLSv1.0/TLSv1.1) from the provider-enabled protocols. Start from the provider's enabled protocols rather than constructing a closed TLSv1.2/TLSv1.3 allowlist, retain unknown future TLS versions, and fail closed if filtering leaves no protocol.",
+    "policy_authorized": true
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "false",
+    "contract_kind": "unknown",
+    "expected_digest_source": "",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [
+      "github.paroj.dsub2000.service.RESTMusicService.<init>",
+      "effective TLS protocol filter"
+    ],
+    "required_edits": [
+      {
+        "source_file_path": "app/src/main/java/github/paroj/dsub2000/service/RESTMusicService.java",
+        "symbol": "<init>",
+        "reason": "Enforce legacy-protocol removal at the effective transport boundary without pinning SSLContext to a version.",
+        "create_new_file": false
+      },
+      {
+        "source_file_path": "app/src/androidTest/java/github/paroj/dsub2000/ApplicationTest.java",
+        "symbol": "TLS protocol filtering tests",
+        "reason": "Prove legacy removal, future retention, and fail-closed behavior.",
+        "create_new_file": false
+      }
+    ],
+    "required_tests": [
+      "Legacy SSL, TLSv1, TLSv1.0, and TLSv1.1 names are removed.",
+      "TLSv1.2 and TLSv1.3 remain when originally enabled.",
+      "An unknown future TLS protocol name remains enabled.",
+      "Filtering fails closed when no acceptable protocol remains."
+    ],
+    "compatibility_policy_required": false,
+    "scope_evidence": [
+      "The target implementation is exact and the test uses an established repository source set.",
+      "The internal transport change preserves the Builder.build signature and return type."
+    ]
+  },
+  "scope_assessment": {
+    "status": "complete",
+    "local_code_scope": "complete",
+    "external_contract_scope": "unresolved",
+    "multi_file_change_required": true,
+    "reviewed_files": [
+      {
+        "source_file_path": "app/src/main/java/github/paroj/dsub2000/service/RESTMusicService.java",
+        "action": "edit",
+        "symbols": [
+          "<init>"
+        ],
+        "evidence": "Exact implementation source is supplied."
+      },
+      {
+        "source_file_path": "app/src/androidTest/java/github/paroj/dsub2000/ApplicationTest.java",
+        "action": "required_test",
+        "symbols": [
+          "TLS protocol filtering tests"
+        ],
+        "evidence": "Exact existing test source is supplied."
+      }
+    ],
+    "unresolved_relations": [
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The required protocol-filtering tests have not been established in the examined scope, including preservation of enabled TLSv1.2, TLSv1.3, and unknown future TLS names and fail-closed behavior."
+      },
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "Runtime reachability of the conditional HttpsURLConnection path, provider-enabled protocol set, and negotiated handshake protocol are not established."
+      },
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The exact detector provenance is unresolved, and the policy explicitly notes that retaining SSLContext.getInstance(\"TLS\") may continue to trigger a literal-only rule. Analyzer acceptance must be established by rerunning the analyzer on the generated change."
+      }
+    ]
+  },
+  "issue_candidate": {
+    "eligible": false,
+    "title": "",
+    "finding_summary": "",
+    "why_no_pr": "",
+    "maintainer_question": "",
+    "proposed_next_step": ""
+  },
+  "v2": {
+    "evidence_packet_sha256": "543f3e5db14350503e57b2bdaeb84fdbcfebdcd38c805555c9450e4995859600",
+    "claims": [
+      {
+        "claim_id": "C1",
+        "statement": "In RESTMusicService.<init>, the imported javax.net.ssl.SSLContext type is used to call SSLContext.getInstance(\"TLS\").",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C2",
+        "statement": "The source-order trace in RESTMusicService.<init> calls init(null, trustAllCerts, new java.security.SecureRandom()) on the SSLContext returned by getInstance(\"TLS\"), then obtains its socket factory with getSocketFactory().",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C3",
+        "statement": "The exact requested SSLContext protocol literal is \"TLS\", which does not meet the supplied SSLContextSpec detector predicate requiring TLSv1.2 or TLSv1.3; the supplied finding reports that literal mismatch.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "WEB-001",
+          "WEB-005"
+        ]
+      },
+      {
+        "claim_id": "C4",
+        "statement": "The generic \"TLS\" SSLContext algorithm request does not establish the effective enabled TLS protocol set or any negotiated handshake version.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "WEB-007",
+          "WEB-011"
+        ]
+      },
+      {
+        "claim_id": "C5",
+        "statement": "The constructor creates a TrustManager array containing an X509TrustManager whose checkClientTrusted and checkServerTrusted methods have empty bodies.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C6",
+        "statement": "The constructor creates a HostnameVerifier whose verify method always returns true.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C7",
+        "statement": "On the source path where the insecure-mode condition is true and the opened connection is an HttpsURLConnection, getConnectionDirect assigns insecureSslSocketFactory and selfSignedHostnameVerifier to that connection.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C8",
+        "statement": "The supplied source does not establish that the insecure-mode condition is enabled in a deployed execution, that the conditional HttpsURLConnection branch is reached, or that a TLS handshake occurs.",
+        "epistemic_status": "unknown",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C9",
+        "statement": "No SSLSocket.setEnabledProtocols, SSLParameters.setProtocols, SSLEngine creation, or handshake-result observation is established on the examined RESTMusicService source path.",
+        "epistemic_status": "unknown",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      }
+    ],
+    "adjudication": {
+      "cause_status": "confirmed",
+      "confirmed_cause": "RESTMusicService.<init> requests SSLContext using the literal \"TLS\", which violates the supplied detector's requested-protocol literal predicate.",
+      "detector_violation": "confirmed",
+      "runtime_security_impact": "not_established",
+      "compatibility_status": "regression_risk",
+      "scope_status": "incomplete",
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "decision_claim_ids": [
+        "C1",
+        "C2",
+        "C3",
+        "C7"
+      ],
+      "blocking_for_generation": [],
+      "blocking_for_publication": [
+        {
+          "kind": "required_test_coverage",
+          "description": "The required protocol-filtering tests have not been established in the examined scope, including preservation of enabled TLSv1.2, TLSv1.3, and unknown future TLS names and fail-closed behavior.",
+          "supporting_claim_ids": [
+            "C9"
+          ]
+        },
+        {
+          "kind": "runtime_transport_validation",
+          "description": "Runtime reachability of the conditional HttpsURLConnection path, provider-enabled protocol set, and negotiated handshake protocol are not established.",
+          "supporting_claim_ids": [
+            "C7",
+            "C8",
+            "C9"
+          ]
+        },
+        {
+          "kind": "detector_acceptance_validation",
+          "description": "The exact detector provenance is unresolved, and the policy explicitly notes that retaining SSLContext.getInstance(\"TLS\") may continue to trigger a literal-only rule. Analyzer acceptance must be established by rerunning the analyzer on the generated change.",
+          "supporting_claim_ids": [
+            "C3"
+          ]
+        }
+      ],
+      "generation_status": "supported_for_review",
+      "publication_status": "blocked",
+      "required_edit_categories": [
+        "Connection/socket-layer enabled-protocol filtering applied to sockets created for the conditional HttpsURLConnection transport path",
+        "Preservation of the provider-selected generic SSLContext(\"TLS\") and provider-enabled protocol baseline",
+        "Removal only of explicit SSL variants, TLSv1, TLSv1.0, and TLSv1.1 protocol names; fail closed if filtering leaves no acceptable protocol",
+        "Protocol-filtering unit tests",
+        "No modification to trust-manager behavior, certificate validation, or hostname-verifier behavior"
+      ],
+      "required_tests": [
+        "Verify SSL variants, TLSv1, TLSv1.0, and TLSv1.1 are removed from a provider-enabled protocol list.",
+        "Verify TLSv1.2 and TLSv1.3 remain enabled when originally enabled.",
+        "Verify an unknown future TLS protocol name remains enabled.",
+        "Verify filtering fails closed when no acceptable protocol remains.",
+        "Rerun the originating analyzer against the patched revision and perform endpoint/runtime validation for the conditional HTTPS transport path."
+      ],
+      "forward_compatibility_strategy": "Retain the generic provider-selected TLS context. At the connection/socket layer, filter the provider's currently enabled protocols by removing only explicit legacy SSL/TLSv1 names, retain all other names including unknown future TLS versions, and fail closed if the resulting set is empty.",
+      "authorized_behavior_change": {
+        "authorized": true,
+        "description": "Disabling explicitly enabled legacy SSL/TLSv1 protocol names on the owned transport path is authorized. The change must not replace the generic TLS context with a closed TLSv1.2/TLSv1.3 allowlist and must not weaken or alter certificate or hostname verification.",
+        "policy_reference": "case_policy.strategy; case_policy.forbidden_changes; case_policy.scope"
+      },
+      "review_assumptions": [
+        "The proposed connection/socket-layer filtering can be applied to sockets produced by the socket factory derived from the identified SSLContext without changing public signatures.",
+        "Removing provider-enabled legacy protocols may affect compatibility with endpoints that only support deprecated protocols; endpoint compatibility has not been established.",
+        "The conditional insecure-mode HttpsURLConnection path is the intended transport consumer for the change, but deployed reachability remains unestablished.",
+        "The detector finding is confirmed as a literal predicate violation, not as evidence that a runtime TLS handshake enables or negotiates a deprecated protocol."
+      ]
+    },
+    "patch_plan": {
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "required_edits": [
+        {
+          "source_file_path": "app/src/main/java/github/paroj/dsub2000/service/RESTMusicService.java",
+          "symbol": "RESTMusicService.<init> and a package-visible protocol-filtering helper plus private SSLSocketFactory decorator",
+          "reason": "Keep SSLContext.getInstance(\"TLS\"), its initialization, and the provider-selected enabled-protocol baseline intact. Wrap the derived socket factory assigned to insecureSslSocketFactory so every SSLSocket it creates has its currently enabled protocols filtered before use: remove SSL protocol variants and exactly TLSv1, TLSv1.0, and TLSv1.1; retain TLSv1.2, TLSv1.3, and all other names, including unknown future TLS names; do not add provider-disabled protocols. Fail socket creation closed when no acceptable enabled protocol remains. The wrapper must delegate all socket-creation overloads and cipher-suite queries, and apply filtering to each returned SSLSocket. Do not modify the existing trust manager, certificate-validation behavior, hostname verifier, or the conditional HttpsURLConnection assignment logic.",
+          "create_new_file": false,
+          "edit_category": "connection/socket-layer enabled-protocol filtering while preserving the generic TLS SSLContext",
+          "supporting_claim_ids": [
+            "C1",
+            "C2",
+            "C3",
+            "C4",
+            "C5",
+            "C6",
+            "C7",
+            "C9"
+          ]
+        },
+        {
+          "source_file_path": "app/src/androidTest/java/github/paroj/dsub2000/service/RESTMusicServiceProtocolFilterTest.java",
+          "symbol": "RESTMusicServiceProtocolFilterTest (new instrumentation test class)",
+          "reason": "Add focused tests for the package-visible pure protocol-filtering helper without constructing a live connection or performing a TLS handshake. Cover removal of SSL variants, TLSv1, TLSv1.0, and TLSv1.1; retention of originally enabled TLSv1.2 and TLSv1.3; retention of an unknown future TLS name; and fail-closed rejection when the input contains no acceptable enabled protocol. Keep the test in the established Android test source root and use the repository's existing Android/JUnit test conventions.",
+          "create_new_file": true,
+          "edit_category": "protocol-filtering unit tests",
+          "supporting_claim_ids": [
+            "C3",
+            "C4",
+            "C9"
+          ]
+        }
+      ],
+      "required_tests": [
+        "Edit app/src/androidTest/java/github/paroj/dsub2000/service/RESTMusicServiceProtocolFilterTest.java to verify that an enabled-protocol input containing SSL variants, TLSv1, TLSv1.0, and TLSv1.1 removes those legacy names while preserving acceptable entries.",
+        "Edit app/src/androidTest/java/github/paroj/dsub2000/service/RESTMusicServiceProtocolFilterTest.java to verify that TLSv1.2 and TLSv1.3 remain in the filtered result when they were originally enabled.",
+        "Edit app/src/androidTest/java/github/paroj/dsub2000/service/RESTMusicServiceProtocolFilterTest.java to verify that an otherwise unknown future TLS protocol name remains in the filtered result.",
+        "Edit app/src/androidTest/java/github/paroj/dsub2000/service/RESTMusicServiceProtocolFilterTest.java to verify that filtering an input containing only excluded legacy protocol names fails closed rather than returning an empty protocol set for use."
+      ],
+      "behavioral_invariants": [
+        "Retain SSLContext.getInstance(\"TLS\") and preserve the existing SSLContext initialization sequence; do not replace it with TLSv1.2, TLSv1.3, or a closed allowlist.",
+        "Start from each provider-created socket's enabled protocol set and only remove explicit SSL variants, TLSv1, TLSv1.0, and TLSv1.1; never enable a protocol that the provider had disabled.",
+        "Retain TLSv1.2, TLSv1.3, and unknown future TLS protocol names when they are present in the provider-enabled baseline.",
+        "A socket for which filtering produces no acceptable protocol must not be returned for connection use.",
+        "Apply the decorated factory only through the existing insecureSslSocketFactory consumer on the conditional HttpsURLConnection path; preserve public signatures and unrelated transport paths.",
+        "Do not alter trust-manager behavior, certificate validation, hostname-verifier behavior, or the existing insecure-mode condition."
+      ],
+      "allowed_apis": [
+        "javax.net.ssl.SSLContext.getInstance(\"TLS\")",
+        "javax.net.ssl.SSLSocketFactory delegation and all createSocket overloads",
+        "javax.net.ssl.SSLSocket.getEnabledProtocols()",
+        "javax.net.ssl.SSLSocket.setEnabledProtocols(String[])",
+        "java.io.IOException to fail socket creation closed",
+        "Existing Android instrumentation/JUnit facilities already used by the app test configuration"
+      ],
+      "forbidden_changes": [
+        "Do not change SSLContext.getInstance(\"TLS\") to TLSv1.2 or TLSv1.3.",
+        "Do not construct a TLSv1.2/TLSv1.3-only allowlist.",
+        "Do not add protocols absent from the provider-enabled socket baseline.",
+        "Do not change trust managers, certificate validation, hostname verification, or the insecure-mode gating condition.",
+        "Do not modify files outside RESTMusicService.java and the new test file for this atomic change.",
+        "Do not claim that the literal-only detector finding is eliminated without analyzer evidence."
+      ],
+      "generation_blockers": [],
+      "publication_blockers": [
+        "Implement and run the new protocol-filtering tests; current examined scope does not establish this coverage.",
+        "Rerun the originating analyzer against the patched revision. Because SSLContext.getInstance(\"TLS\") is intentionally retained, a literal-only rule may continue to report the finding.",
+        "Perform endpoint/runtime validation for the conditional HttpsURLConnection transport path, including its deployed reachability, provider-enabled protocol baseline, and negotiated handshake protocol.",
+        "Review compatibility with endpoints that support only deprecated protocols, because the authorized fail-closed filtering can prevent those connections."
+      ]
+    }
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "provider": "openai",
+  "model": "gpt-5.6-terra",
+  "dry_run": false,
+  "token_usage": {
+    "input": 34895,
+    "output": 5675
+  },
+  "results": [
+    {
+      "project": "github.paroj.dsub2000_217.apk",
+      "pull_request": "https://github.com/paroj/DSub2000/pull/160",
+      "pr_state": {
+        "status": "open"
+      },
+      "feedback_count": 5,
+      "feedback_signature": "2fd8293fedaa902bb0b7ee1ee219f9fa8a094481819e9c5055e4e36a3b34aba8",
+      "checkout": "outputs/finding_worktrees/github.paroj.dsub2000_217.apk/42e63cf76e71/f480a9f320",
+      "branch": "fix/init-sslcontextspec-42e63cf76e71-f480a9f320",
+      "method_name": "<init>",
+      "candidate_files": [
+        "app/src/androidTest/java/github/paroj/dsub2000/ApplicationTest.java",
+        "app/src/main/java/github/paroj/dsub2000/service/RESTMusicService.java"
+      ],
+      "llm_revision": {
+        "decision": "FIX_SUPPORTED",
+        "feedback_analysis": [
+          {
+            "comment": "The constructor unconditionally wraps HttpsURLConnection's global default SSLSocketFactory, causing nested wrappers after multiple RESTMusicService instances and making global TLS behavior construction-order dependent.",
+            "resolution": "Remove the constructor-side global default-factory mutation. Apply the filtering factory to each secure HttpsURLConnection after GoogleCompat provider installation, and use a helper that returns an existing filtering factory unchanged."
+          },
+          {
+            "comment": "Protocol-filtering failures currently escape socket creation as unchecked RuntimeException values.",
+            "resolution": "Close the created socket and translate runtime configuration failures, including an empty filtered protocol set, into SSLException with the original exception retained as its cause."
+          },
+          {
+            "comment": "ApplicationTest's declared package does not match its directory.",
+            "resolution": "Restore the test package to github.paroj.dsub2000, matching app/src/androidTest/java/github/paroj/dsub2000/, and import RESTMusicService. The filter seam is made public so the correctly located test can exercise it."
+          },
+          {
+            "comment": "X509TrustManager.getAcceptedIssuers() must not return null.",
+            "resolution": "Return an empty X509Certificate array."
+          }
+        ],
+        "forward_compatibility_assessment": {
+          "status": "preserved",
+          "dimensions_checked": [
+            "TLS protocol negotiation",
+            "Android security-provider installation",
+            "HttpsURLConnection socket-factory behavior",
+            "TLS socket-creation exception contract",
+            "test package and Java API visibility"
+          ],
+          "reasoning": "The implementation continues to obtain provider-selected TLS contexts and filters only explicitly obsolete SSL/TLSv1.0/TLSv1.1 protocol names from the provider-enabled set, retaining TLSv1.2, TLSv1.3, and unrecognized future TLS versions. Applying the wrapper per connection after GoogleCompat installation avoids freezing or globally replacing the provider-selected factory. Socket-creation failures remain IOException-compatible through SSLException."
+        },
+        "edits": [
+          {
+            "source_file_path": "app/src/main/java/github/paroj/dsub2000/service/RESTMusicService.java",
+            "symbol": "RESTMusicService.<init>",
+            "edit_kind": "method",
+            "original_code": "        public RESTMusicService() {\n    \t\tHttpsURLConnection.setDefaultSSLSocketFactory(new LegacyTlsFilteringSocketFactory(HttpsURLConnection.getDefaultSSLSocketFactory()));\n\n    \t\tTrustManager[] trustAllCerts = new TrustManager[]{\n    \t\t\tnew X509TrustManager() {\n    \t\t\t\tpublic java.security.cert.X509Certificate[] getAcceptedIssuers() {\n    \t\t\t\t\treturn null;\n    \t\t\t\t}\n    \t\t\t\tpublic void checkClientTrusted(\n    \t\t\t\t\t\tjava.security.cert.X509Certificate[] certs, String authType) {\n    \t\t\t\t}\n    \t\t\t\tpublic void checkServerTrusted(\n    \t\t\t\t\t\tjava.security.cert.X509Certificate[] certs, String authType) {\n    \t\t\t\t}\n    \t\t\t}\n    \t\t};\n    \t\ttry {\n    \t\t\tSSLContext insecureSslContext = SSLContext.getInstance(\"TLS\");\n    \t\t\tinsecureSslContext.init(null, trustAllCerts, new java.security.SecureRandom());\n    \t\t\tinsecureSslSocketFactory = new LegacyTlsFilteringSocketFactory(insecureSslContext.getSocketFactory());\n    \t\t} catch (Exception e) {\n    \t\t}\n\n    \t\tselfSignedHostnameVerifier = new HostnameVerifier() {\n    \t\t\tpublic boolean verify(String hostname, SSLSession session) {\n    \t\t\t\treturn true;\n    \t\t\t}\n    \t\t};\n        }",
+            "corrected_code": "    public RESTMusicService() {\n        TrustManager[] trustAllCerts = new TrustManager[] {\n            new X509TrustManager() {\n                public java.security.cert.X509Certificate[] getAcceptedIssuers() {\n                    return new java.security.cert.X509Certificate[0];\n                }\n                public void checkClientTrusted(\n                        java.security.cert.X509Certificate[] certs, String authType) {\n                }\n                public void checkServerTrusted(\n                        java.security.cert.X509Certificate[] certs, String authType) {\n                }\n            }\n        };\n        try {\n            SSLContext insecureSslContext = SSLContext.getInstance(\"TLS\");\n            insecureSslContext.init(null, trustAllCerts, new java.security.SecureRandom());\n            insecureSslSocketFactory = createLegacyTlsFilteringSocketFactory(insecureSslContext.getSocketFactory());\n        } catch (Exception e) {\n        }\n\n        selfSignedHostnameVerifier = new HostnameVerifier() {\n            public boolean verify(String hostname, SSLSession session) {\n                return true;\n            }\n        };\n    }",
+            "reason": "Avoids global default-factory mutation and nested wrappers, while returning a non-null accepted-issuer array and preserving the provider-selected generic TLS context.",
+            "required_imports": []
+          },
+          {
+            "source_file_path": "app/src/main/java/github/paroj/dsub2000/service/RESTMusicService.java",
+            "symbol": "filterLegacyTlsProtocols",
+            "edit_kind": "method",
+            "original_code": "    \tstatic String[] filterLegacyTlsProtocols(String[] enabledProtocols) {\n    \t\tif (enabledProtocols == null) {\n    \t\t\tthrow new IllegalStateException(\"No TLS protocols are enabled\");\n    \t\t}\n\n    \t\tList<String> filteredProtocols = new ArrayList<String>(enabledProtocols.length);\n    \t\tfor (String protocol : enabledProtocols) {\n    \t\t\tif (!isLegacyTlsProtocol(protocol)) {\n    \t\t\t\tfilteredProtocols.add(protocol);\n    \t\t\t}\n    \t\t}\n\n    \t\tif (filteredProtocols.isEmpty()) {\n    \t\t\tthrow new IllegalStateException(\"No acceptable TLS protocols remain enabled\");\n    \t\t}\n    \t\treturn filteredProtocols.toArray(new String[filteredProtocols.size()]);\n    \t}",
+            "corrected_code": "    public static String[] filterLegacyTlsProtocols(String[] enabledProtocols) {\n        if (enabledProtocols == null) {\n            throw new IllegalStateException(\"No TLS protocols are enabled\");\n        }\n\n        List<String> filteredProtocols = new ArrayList<String>(enabledProtocols.length);\n        for (String protocol : enabledProtocols) {\n            if (protocol != null && !isLegacyTlsProtocol(protocol)) {\n                filteredProtocols.add(protocol);\n            }\n        }\n\n        if (filteredProtocols.isEmpty()) {\n            throw new IllegalStateException(\"No acceptable TLS protocols remain enabled\");\n        }\n        return filteredProtocols.toArray(new String[filteredProtocols.size()]);\n    }\n\n    private static SSLSocketFactory createLegacyTlsFilteringSocketFactory(SSLSocketFactory socketFactory) {\n        if (socketFactory instanceof LegacyTlsFilteringSocketFactory) {\n            return socketFactory;\n        }\n        return new LegacyTlsFilteringSocketFactory(socketFactory);\n    }",
+            "reason": "Makes the existing test seam accessible from its directory-aligned package, excludes invalid null protocol names, and centralizes the double-wrapping guard for both secure and insecure factories.",
+            "required_imports": []
+          },
+          {
+            "source_file_path": "app/src/main/java/github/paroj/dsub2000/service/RESTMusicService.java",
+            "symbol": "LegacyTlsFilteringSocketFactory.configureSocket",
+            "edit_kind": "method",
+            "original_code": "    \t\tprivate java.net.Socket configureSocket(java.net.Socket socket) throws IOException {\n    \t\t\tif (!(socket instanceof javax.net.ssl.SSLSocket)) {\n    \t\t\t\tsocket.close();\n    \t\t\t\tthrow new SSLException(\"TLS socket factory returned a non-SSL socket\");\n    \t\t\t}\n\n    \t\t\ttry {\n    \t\t\t\tjavax.net.ssl.SSLSocket sslSocket = (javax.net.ssl.SSLSocket) socket;\n    \t\t\t\tsslSocket.setEnabledProtocols(filterLegacyTlsProtocols(sslSocket.getEnabledProtocols()));\n    \t\t\t\treturn sslSocket;\n    \t\t\t} catch (RuntimeException e) {\n    \t\t\t\ttry {\n    \t\t\t\t\tsocket.close();\n    \t\t\t\t} catch (IOException ignored) {\n    \t\t\t\t}\n    \t\t\t\tthrow e;\n    \t\t\t}\n    \t\t}",
+            "corrected_code": "    \t\tprivate java.net.Socket configureSocket(java.net.Socket socket) throws IOException {\n    \t\t\tif (!(socket instanceof javax.net.ssl.SSLSocket)) {\n    \t\t\t\tsocket.close();\n    \t\t\t\tthrow new SSLException(\"TLS socket factory returned a non-SSL socket\");\n    \t\t\t}\n\n    \t\t\ttry {\n    \t\t\t\tjavax.net.ssl.SSLSocket sslSocket = (javax.net.ssl.SSLSocket) socket;\n    \t\t\t\tsslSocket.setEnabledProtocols(filterLegacyTlsProtocols(sslSocket.getEnabledProtocols()));\n    \t\t\t\treturn sslSocket;\n    \t\t\t} catch (RuntimeException e) {\n    \t\t\t\ttry {\n    \t\t\t\t\tsocket.close();\n    \t\t\t\t} catch (IOException ignored) {\n    \t\t\t\t}\n    \t\t\t\tSSLException sslException = new SSLException(\"Failed to configure TLS socket\");\n    \t\t\t\tsslException.initCause(e);\n    \t\t\t\tthrow sslException;\n    \t\t\t}\n    \t\t}",
+            "reason": "Ensures that filtering and protocol-configuration failures close the created socket and are exposed through the IOException-compatible SSLException contract of SSLSocketFactory.createSocket().",
+            "required_imports": []
+          },
+          {
+            "source_file_path": "app/src/main/java/github/paroj/dsub2000/service/RESTMusicService.java",
+            "symbol": "RESTMusicService.getConnectionDirect",
+            "edit_kind": "method",
+            "original_code": "\t\tif(Util.isAllowInsecureEnabled(context, getInstance(context)) && (connection instanceof HttpsURLConnection)) {\n\t\t\t// if we allow insecure connections, disable ssl checks\n\t\t\tHttpsURLConnection sslConnection = (HttpsURLConnection) connection;\n\t\t\tsslConnection.setSSLSocketFactory(insecureSslSocketFactory);\n\t\t\tsslConnection.setHostnameVerifier(selfSignedHostnameVerifier);\n\t\t}",
+            "corrected_code": "\t\tif(connection instanceof HttpsURLConnection) {\n\t\t\tHttpsURLConnection sslConnection = (HttpsURLConnection) connection;\n\t\t\tif(Util.isAllowInsecureEnabled(context, getInstance(context))) {\n\t\t\t\t// if we allow insecure connections, disable ssl checks\n\t\t\t\tsslConnection.setSSLSocketFactory(insecureSslSocketFactory);\n\t\t\t\tsslConnection.setHostnameVerifier(selfSignedHostnameVerifier);\n\t\t\t} else {\n\t\t\t\tsslConnection.setSSLSocketFactory(createLegacyTlsFilteringSocketFactory(HttpsURLConnection.getDefaultSSLSocketFactory()));\n\t\t\t}\n\t\t}",
+            "reason": "Applies legacy-protocol filtering to each normal HTTPS connection after GoogleCompat provider installation, rather than mutating the process-wide default based on RESTMusicService construction order.",
+            "required_imports": []
+          },
+          {
+            "source_file_path": "app/src/androidTest/java/github/paroj/dsub2000/ApplicationTest.java",
+            "symbol": "ApplicationTest package declaration",
+            "edit_kind": "declaration",
+            "original_code": "package github.paroj.dsub2000.service;\n\nimport junit.framework.TestCase;",
+            "corrected_code": "package github.paroj.dsub2000;\n\nimport github.paroj.dsub2000.service.RESTMusicService;\n\nimport junit.framework.TestCase;",
+            "reason": "Aligns the instrumentation test's declared package with its existing directory while retaining direct coverage of the now-public filtering seam.",
+            "required_imports": [
+              "github.paroj.dsub2000.service.RESTMusicService"
+            ]
+          }
+        ],
+        "explanation": "The revision removes global TLS-factory side effects, prevents wrapper stacking, translates socket-filtering runtime failures to SSLException, fixes the permissive trust manager's issuer contract, and restores the test package to its directory-aligned namespace without narrowing future TLS negotiation.",
+        "unresolved_feedback": []
+      },
+      "status": "PUBLISHED",
+      "changed_files": [
+        "app/src/androidTest/java/github/paroj/dsub2000/ApplicationTest.java",
+        "app/src/main/java/github/paroj/dsub2000/service/RESTMusicService.java"
+      ],
+      "compile_validation": {
+        "status": "SUCCESS",
+        "tasks": [
+          ":app:assembleFlossDebug",
+          ":app:assembleFlossDebugAndroidTest"
+        ],
+        "returncode": 0,
+        "build_result": {
+          "project_name": "f480a9f320",
+          "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/github.paroj.dsub2000_217.apk/42e63cf76e71/f480a9f320",
+          "gradle_root": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/github.paroj.dsub2000_217.apk/42e63cf76e71/f480a9f320",
+          "task": ":app:assembleFlossDebug :app:assembleFlossDebugAndroidTest",
+          "status": "success",
+          "return_code": 0,
+          "duration_seconds": 541.67,
+          "apk_count": 2,
+          "copied_apks": [
+            "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260830_145404/application_results/fix_prs_revalidation/github.paroj.dsub2000_217.apk/_init_/apks/f480a9f320/DSub2000_5.7.4-floss-debug-androidTest.apk",
+            "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260830_145404/application_results/fix_prs_revalidation/github.paroj.dsub2000_217.apk/_init_/apks/f480a9f320/DSub2000_5.7.4-floss-debug.apk"
+          ],
+          "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260830_145404/application_results/fix_prs_revalidation/github.paroj.dsub2000_217.apk/_init_/logs/projects/f480a9f320.log",
+          "reason": ""
+        }
+      },
+      "style_validation": {
+        "status": "NOT_CONFIGURED",
+        "reason": "ktlint not configured"
+      },
+      "commit": "d7d35647f9fb25769100997573032fab47e197b5"
+    }
+  ]
+}

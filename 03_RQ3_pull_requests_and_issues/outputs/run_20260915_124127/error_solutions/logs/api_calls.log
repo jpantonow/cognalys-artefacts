@@ -1,0 +1,1320 @@
+2026-09-15 12:47:27,065 - INFO - Evidence analysis for verifyChannelPassword:
+{
+  "architecture_version": "v2",
+  "versions": {
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "spec_version": "2",
+    "context_builder_version": "2.10",
+    "semantic_resolver_version": "tree-sitter-semantic-v2"
+  },
+  "input_hashes": {
+    "finding_sha256": "76fa5fb005dde481f41e434cde866725a6965ebff4f9c3b4e0b2945e3e43ff2a",
+    "diagnostic_evidence_sha256": "c565ef9a8d6bbf825595b66762ee7b50793a3b567ddb3ea7a7fcbb7c04453388",
+    "policy_sha256": "a030930a94fa4fadd1e8951860239aaa961665b77239b957715b2087c9c29e26",
+    "evidence_sha256": "249896d4aa217d6b0bdeca67f855c33ff0c204511402e64b9788639a744be0c7",
+    "packet_sha256": "a22fbe4230e97f4a01b3b518ba762d3637aed0a1ddce6acdbcdbf92acc4a0973",
+    "external_research_sha256": "4144ae897ccddff1339114e9f3f1b0bbfbaee4e04899526bca0a0ea942735aca"
+  },
+  "diagnostic_evidence": {
+    "evidence_id": "DET-001",
+    "kind": "detector_diagnostic",
+    "trust_level": "reported_detector_output",
+    "informational_only": true,
+    "decision_authority": "none",
+    "sha256": "43b2aa0338cdff40b623dc9883aac9e56a62cc61920a2d9e67a5edd22299b027",
+    "data": {
+      "finding_id": "com.roman.zemzeme.ui.ChannelManager:::verifyChannelPassword:::ChannelPasswordSpec:::PasswordVerificationBypass:::expecting password-protected channels to verify the supplied password but verifyChannelPassword unconditionally returns true.",
+      "tool": "manual_static_review",
+      "specification": "ChannelPasswordSpec",
+      "message": "expecting password-protected channels to verify the supplied password but verifyChannelPassword unconditionally returns true.",
+      "reported_class": "com.roman.zemzeme.ui.ChannelManager",
+      "reported_method": "verifyChannelPassword",
+      "source_file_path": "app/src/main/java/com/roman/zemzeme/ui/ChannelManager.kt"
+    }
+  },
+  "cause_status": "unknown",
+  "detector_violation": "not_confirmed",
+  "runtime_security_impact": "not_established",
+  "generation_status": "blocked",
+  "publication_status": "blocked",
+  "evidence_status": {
+    "cause_status": "unknown",
+    "detector_violation": "not_confirmed",
+    "runtime_security_impact": "not_established",
+    "scope_status": "complete",
+    "generation_status": "blocked",
+    "publication_status": "blocked"
+  },
+  "external_sources": [
+    {
+      "title": "primary",
+      "url": "https://raw.githubusercontent.com/whisperbit-labs/zemzeme-android/main/app/src/main/java/com/roman/zemzeme/ui/ChannelManager.kt",
+      "supported_claim": "The file declares ChannelManager and contains a private verifyChannelPassword(channel: String, password: String): Boolean implementation whose body has a testing-only TODO comment and returns true. It also contains calls to that method in joinChannel."
+    },
+    {
+      "title": "primary",
+      "url": "https://raw.githubusercontent.com/whisperbit-labs/zemzeme-android/main/README.md",
+      "supported_claim": "The README identifies password-protected channels as a feature and states a general Android 8.0/API 26-or-higher requirement."
+    },
+    {
+      "title": "primary",
+      "url": "https://github.com/whisperbit-labs/zemzeme-android",
+      "supported_claim": "This is the primary project repository consulted for project documentation and source context."
+    }
+  ],
+  "observed_events": [
+    "The private verifyChannelPassword(channel: String, password: String) declaration is present in ChannelManager.",
+    "The body of verifyChannelPassword contains a testing-only TODO comment followed by return true.",
+    "joinChannel contains a resolved call to verifyChannelPassword(channelTag, password) in its non-creator, supplied-password branch.",
+    "setChannelPassword records a supplied password, derives a key, and marks the channel as password-protected in local state."
+  ],
+  "predicate_assessment": [
+    {
+      "event": "The local verifier evaluates the supplied channel or password through validation logic before accepting the candidate password.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001. verifyChannelPassword immediately returns true. Its body contains no use of either parameter and no validation operation.",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "For the relevant new-membership join path, a false verifier result causes joinChannel to return false before it adds the channel to local joined-channel state or adds the caller as a member.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, CALL-001. The resolved call is negated in an if condition whose body returns false. The joined-channel update and member addition occur later in the method.",
+      "rule_section": "order"
+    },
+    {
+      "event": "For the relevant new-membership join path, joinChannel invokes the verifier only when the channel is locally marked password-protected, no local key is present, the caller is not the channel creator, and a non-null password is supplied.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, CALL-001. The call is nested under the local password-protected and no-local-key condition, follows the creator branch, and is guarded by password != null.",
+      "rule_section": "order"
+    },
+    {
+      "event": "A locally password-protected channel is identified by membership in state.getPasswordProtectedChannelsValue().",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001. joinChannel and isChannelPasswordProtected use contains on state.getPasswordProtectedChannelsValue() to test this local condition.",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "The reported target method is governed by an established formal ChannelPasswordSpec for com.roman.zemzeme.ui.ChannelPassword.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: . The supplied source declares ChannelManager rather than ChannelPassword, and the supplied materials provide no formal ChannelPassword specification or authoritative type declaration establishing applicability.",
+      "rule_section": "other"
+    }
+  ],
+  "collateral_violations": [
+    {
+      "predicate": "The local verifier evaluates the supplied channel or password through validation logic before accepting the candidate password.",
+      "evidence_ids": [
+        "SRC-001"
+      ],
+      "explanation": "verifyChannelPassword immediately returns true. Its body contains no use of either parameter and no validation operation."
+    }
+  ],
+  "confirmed_facts": [
+    "ChannelManager.verifyChannelPassword(channel: String, password: String) has a body that immediately returns true and contains no channel- or password-dependent validation expression.",
+    "On the new-membership path where the channel is locally marked password-protected, no local key exists, the caller is not the channel creator, and a non-null password is supplied, joinChannel invokes verifyChannelPassword(channelTag, password); a false result returns false before membership additions.",
+    "setChannelPassword stores the supplied password in channelPasswords, derives and stores a channel key, and adds the channel to the local password-protected-channel state.",
+    "The supplied evidence does not establish that the reported ChannelManager method is governed by a formal specification for com.roman.zemzeme.ui.ChannelPassword."
+  ],
+  "unsupported_hypotheses": [],
+  "missing_evidence": [
+    "Whether a canonical ChannelPasswordSpec or CrySL rule exists and, if so, whether it applies to ChannelManager.verifyChannelPassword.",
+    "What password-validation predicate distinguishes a valid password from an invalid password for a locally protected channel.",
+    "Whether password data, commitments, or derived keys are persisted, exchanged with peers, or subject to compatibility requirements.",
+    "Whether remote peers or transport independently enforce membership credentials.",
+    "Whether the supplied main-branch source corresponds to the built or released artifact being assessed."
+  ],
+  "confirmed_cause": "No source-level cause exists for the reported ChannelPasswordSpec violation: the rule governs com.roman.zemzeme.ui.ChannelPassword, while the reviewed declaration is ChannelManager.verifyChannelPassword. The rule patterns do not constrain the receiver or declaring type, so this is a same-named-method overmatch rather than a confirmed violation of the governed API.",
+  "forward_compatibility_assessment": {
+    "status": "unknown",
+    "dimensions_checked": [],
+    "evidence": "Claim IDs: CLM-001, CLM-002, CLM-004, CLM-005",
+    "strategy": "First establish an authoritative mapping between the reported specification and the reviewed type. If the local ChannelManager behavior is separately triaged, obtain the authoritative credential source and valid-password predicate, while preserving the existing channel-password/key representation and any peer admission contract."
+  },
+  "migration_assessment": {
+    "usage_kind": "unknown",
+    "evidence": [
+      "ChannelManager.verifyChannelPassword(channel: String, password: String) has a body that immediately returns true and contains no channel- or password-dependent validation expression.",
+      "On the new-membership path where the channel is locally marked password-protected, no local key exists, the caller is not the channel creator, and a non-null password is supplied, joinChannel invokes verifyChannelPassword(channelTag, password); a false result returns false before membership additions.",
+      "The supplied evidence does not establish that the reported ChannelManager method is governed by a formal specification for com.roman.zemzeme.ui.ChannelPassword.",
+      "The supplied evidence does not establish the intended password-validation algorithm, credential representation, persistence format, peer-side enforcement, or runtime behavior of a released artifact."
+    ],
+    "legacy_compatibility_required": true,
+    "safe_strategy": "First establish an authoritative mapping between the reported specification and the reviewed type. If the local ChannelManager behavior is separately triaged, obtain the authoritative credential source and valid-password predicate, while preserving the existing channel-password/key representation and any peer admission contract.",
+    "policy_authorized": false
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "false",
+    "contract_kind": "unknown",
+    "expected_digest_source": "",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "NO_SAFE_FIX",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [],
+    "required_edits": [],
+    "required_tests": [],
+    "compatibility_policy_required": true,
+    "scope_evidence": [
+      "Claim IDs: CLM-001, CLM-002, CLM-004, CLM-005"
+    ]
+  },
+  "scope_assessment": {
+    "status": "complete",
+    "local_code_scope": "complete",
+    "external_contract_scope": "unresolved",
+    "multi_file_change_required": false,
+    "reviewed_files": [
+      {
+        "source_file_path": "app/src/main/java/com/roman/zemzeme/ui/ChannelManager.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "ChannelManager#verifyChannelPassword"
+        ],
+        "evidence": "CALL-001 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      }
+    ],
+    "unresolved_relations": [
+      {
+        "kind": "other",
+        "blocking_for_generation": true,
+        "blocking_for_publication": true,
+        "description": "The reported ChannelPasswordSpec governs ChannelPassword, but the reviewed source declares ChannelManager. The supplied rule patterns identify verifyChannelPassword by name/signature without establishing that this method is an API on the governed type; therefore no finding-directed edit is justified."
+      },
+      {
+        "kind": "other",
+        "blocking_for_generation": true,
+        "blocking_for_publication": true,
+        "description": "Independently of the rule overmatch, the source shows a local verifier that always accepts, but it does not establish the credential source or validation predicate that a replacement must implement. Replacing the stub with an arbitrary comparison could reject legitimate joins or diverge from peer-side credential semantics."
+      },
+      {
+        "kind": "other",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "A build, unit tests, and source-level removal of the unconditional return cannot establish that ChannelPasswordSpec applies to ChannelManager rather than to its governed ChannelPassword type."
+      },
+      {
+        "kind": "other",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "Pipeline validation could show that a new predicate compiles and that the unconditional-acceptance source pattern is absent, but cannot establish that the predicate uses the correct credential representation or preserves the intended admission semantics."
+      }
+    ]
+  },
+  "issue_candidate": {
+    "eligible": false,
+    "title": "",
+    "finding_summary": "",
+    "why_no_pr": "",
+    "maintainer_question": "",
+    "proposed_next_step": ""
+  },
+  "v2": {
+    "evidence_packet_sha256": "a22fbe4230e97f4a01b3b518ba762d3637aed0a1ddce6acdbcdbf92acc4a0973",
+    "claims": [
+      {
+        "claim_id": "CLM-001",
+        "statement": "ChannelManager.verifyChannelPassword(channel: String, password: String) has a body that immediately returns true and contains no channel- or password-dependent validation expression.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-002",
+        "statement": "On the new-membership path where the channel is locally marked password-protected, no local key exists, the caller is not the channel creator, and a non-null password is supplied, joinChannel invokes verifyChannelPassword(channelTag, password); a false result returns false before membership additions.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "CALL-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-003",
+        "statement": "setChannelPassword stores the supplied password in channelPasswords, derives and stores a channel key, and adds the channel to the local password-protected-channel state.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-004",
+        "statement": "The supplied evidence does not establish that the reported ChannelManager method is governed by a formal specification for com.roman.zemzeme.ui.ChannelPassword.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "WEB-001",
+          "WEB-003"
+        ]
+      },
+      {
+        "claim_id": "CLM-005",
+        "statement": "The supplied evidence does not establish the intended password-validation algorithm, credential representation, persistence format, peer-side enforcement, or runtime behavior of a released artifact.",
+        "epistemic_status": "unknown",
+        "evidence_ids": []
+      }
+    ],
+    "adjudication": {
+      "cause_status": "unknown",
+      "confirmed_cause": "No source-level cause exists for the reported ChannelPasswordSpec violation: the rule governs com.roman.zemzeme.ui.ChannelPassword, while the reviewed declaration is ChannelManager.verifyChannelPassword. The rule patterns do not constrain the receiver or declaring type, so this is a same-named-method overmatch rather than a confirmed violation of the governed API.",
+      "cause_rule_section": "other",
+      "detector_violation": "not_confirmed",
+      "runtime_security_impact": "not_established",
+      "compatibility_status": "unknown",
+      "scope_status": "complete",
+      "decision": "NO_SAFE_FIX",
+      "decision_claim_ids": [
+        "CLM-001",
+        "CLM-002",
+        "CLM-004",
+        "CLM-005"
+      ],
+      "blocking_for_generation": [
+        {
+          "kind": "Reported-rule applicability is unconfirmed",
+          "category": "cause_unconfirmed",
+          "description": "The reported ChannelPasswordSpec governs ChannelPassword, but the reviewed source declares ChannelManager. The supplied rule patterns identify verifyChannelPassword by name/signature without establishing that this method is an API on the governed type; therefore no finding-directed edit is justified.",
+          "supporting_claim_ids": [
+            "CLM-004"
+          ],
+          "discharged_by_pipeline_validation": false
+        },
+        {
+          "kind": "Safe remediation predicate is unavailable",
+          "category": "code_evidence_missing",
+          "description": "Independently of the rule overmatch, the source shows a local verifier that always accepts, but it does not establish the credential source or validation predicate that a replacement must implement. Replacing the stub with an arbitrary comparison could reject legitimate joins or diverge from peer-side credential semantics.",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-005"
+          ],
+          "discharged_by_pipeline_validation": false
+        }
+      ],
+      "blocking_for_publication": [
+        {
+          "kind": "Reported-rule applicability is unconfirmed",
+          "category": "cause_unconfirmed",
+          "description": "A build, unit tests, and source-level removal of the unconditional return cannot establish that ChannelPasswordSpec applies to ChannelManager rather than to its governed ChannelPassword type.",
+          "supporting_claim_ids": [
+            "CLM-004"
+          ],
+          "discharged_by_pipeline_validation": false
+        },
+        {
+          "kind": "Safe remediation predicate is unavailable",
+          "category": "code_evidence_missing",
+          "description": "Pipeline validation could show that a new predicate compiles and that the unconditional-acceptance source pattern is absent, but cannot establish that the predicate uses the correct credential representation or preserves the intended admission semantics.",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-005"
+          ],
+          "discharged_by_pipeline_validation": false
+        }
+      ],
+      "generation_status": "blocked",
+      "publication_status": "blocked",
+      "required_edit_categories": [],
+      "required_tests": [],
+      "forward_compatibility_strategy": "First establish an authoritative mapping between the reported specification and the reviewed type. If the local ChannelManager behavior is separately triaged, obtain the authoritative credential source and valid-password predicate, while preserving the existing channel-password/key representation and any peer admission contract.",
+      "authorized_behavior_change": {
+        "authorized": false,
+        "description": "No finding-directed behavior change is authorized because the reported rule is inapplicable to the reviewed declaring type, and no safe replacement validation predicate is established.",
+        "policy_reference": ""
+      },
+      "review_assumptions": [
+        "The detector rendered a message, but its reported condition is not corroborated as a ChannelPasswordSpec violation because the reviewed method belongs to ChannelManager rather than the rule's sole governed API type, ChannelPassword.",
+        "Separate from the detector classification, the reviewed source establishes that ChannelManager.verifyChannelPassword unconditionally returns true and that, on the identified local protected-channel join path, this permits execution to reach local membership updates (CLM-001, CLM-002). This is a source-level local verification concern, not a confirmed violation of the reported ChannelPasswordSpec.",
+        "The source does not establish whether local membership updates confer security-sensitive access, whether a peer or transport independently enforces credentials, or what validation algorithm is correct; runtime security impact is therefore not established rather than negated."
+      ]
+    },
+    "patch_plan": {
+      "decision": "NO_SAFE_FIX",
+      "required_edits": [],
+      "required_tests": [],
+      "behavioral_invariants": [],
+      "allowed_apis": [],
+      "forbidden_changes": [],
+      "generation_blockers": [],
+      "publication_blockers": [
+        "A build, unit tests, and source-level removal of the unconditional return cannot establish that ChannelPasswordSpec applies to ChannelManager rather than to its governed ChannelPassword type.",
+        "Pipeline validation could show that a new predicate compiles and that the unconditional-acceptance source pattern is absent, but cannot establish that the predicate uses the correct credential representation or preserves the intended admission semantics."
+      ]
+    }
+  }
+}
+2026-09-15 12:49:35,929 - INFO - Evidence analysis for processFile:
+{
+  "architecture_version": "v2",
+  "versions": {
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "spec_version": "2",
+    "context_builder_version": "2.10",
+    "semantic_resolver_version": "tree-sitter-semantic-v2"
+  },
+  "input_hashes": {
+    "finding_sha256": "20e35a56449410377950ee894b85af2e66ea0877b86fdbb72f3cbfc3b5d96dec",
+    "diagnostic_evidence_sha256": "6b484a6a356ef9aaa86d234a8799bcdd8fc6a98898c1b804edd46e02bfdc8d19",
+    "policy_sha256": "bedd9217d70bae89177b5b89f401447c9774175b89d6c88bf595afbe48105d24",
+    "evidence_sha256": "01e8cfd6feebf0c49e1f99c9e11ea7f2b75c333cc0a28fbae8eb1e581fac1a9f",
+    "packet_sha256": "f28226f09126f4ea480ae240a88288308dd2b990efcdc6cdbddf47c072774c48",
+    "external_research_sha256": "7e5eed9dae850a0f49a2a26821ef0807bda0a8b2696d1bd8d2de98fcb8361119"
+  },
+  "diagnostic_evidence": {
+    "evidence_id": "DET-001",
+    "kind": "detector_diagnostic",
+    "trust_level": "reported_detector_output",
+    "informational_only": true,
+    "decision_authority": "none",
+    "sha256": "18c9e92acac0b3b14e4ac0c19044179642acefd19522f6fd2bd3613cf794c9dc",
+    "data": {
+      "finding_id": "org.ligi.passandroid.ui.UnzipPassController:::processFile:::PathTraversalSpec:::UntrustedPathComponent:::Static candidate (not executed): manifest.json pass.json value or main.json id reaches File(spec.targetPath, uuid) without path containment validation before renameTo and optional deleteRecursively (CWE-22).",
+      "tool": "static:manual",
+      "specification": "PathTraversalSpec",
+      "message": "Static candidate (not executed): manifest.json pass.json value or main.json id reaches File(spec.targetPath, uuid) without path containment validation before renameTo and optional deleteRecursively (CWE-22).",
+      "reported_class": "org.ligi.passandroid.ui.UnzipPassController",
+      "reported_method": "processFile",
+      "source_file_path": "android/src/main/java/org/ligi/passandroid/ui/UnzipPassController.kt"
+    }
+  },
+  "cause_status": "inferred",
+  "detector_violation": "unknown",
+  "runtime_security_impact": "not_established",
+  "generation_status": "blocked",
+  "publication_status": "blocked",
+  "evidence_status": {
+    "cause_status": "inferred",
+    "detector_violation": "unknown",
+    "runtime_security_impact": "not_established",
+    "scope_status": "complete",
+    "generation_status": "blocked",
+    "publication_status": "blocked"
+  },
+  "external_sources": [],
+  "observed_events": [
+    "processInputStream constructs FileUnzipControllerSpec and calls processFile.",
+    "processFile attempts ZipFile(spec.zipFileString).extractAll(path.absolutePath).",
+    "processFile reads manifest.json and assigns manifestJSON.getString(\"pass.json\") to uuid on the manifest branch.",
+    "processFile reads main.json and assigns manifestJSON.getString(\"id\") to uuid on the main-file branch.",
+    "processFile constructs renamedFile with File(spec.targetPath, uuid).",
+    "processFile conditionally invokes renamedFile.deleteRecursively().",
+    "processFile conditionally invokes path.renameTo(renamedFile) after the deletion branch and an exists check."
+  ],
+  "predicate_assessment": [
+    {
+      "event": "The destination File used by the deletion and rename logic is constructed from spec.targetPath and uuid.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SRC-014. renamedFile is assigned File(spec.targetPath, uuid); it is the receiver of deleteRecursively() and the destination argument of path.renameTo(renamedFile). UnzipControllerSpec declares targetPath as File.",
+      "rule_section": "other"
+    },
+    {
+      "event": "A path-component-aware containment check compares a resolved renamedFile destination with its resolved intended base before a filesystem mutation is attempted.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001. The complete reviewed method constructs renamedFile and reaches the conditional deletion and possible rename logic without canonicalization, normalization, real-path resolution, or a comparison of a resolved destination against a resolved base.",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "The JSON-derived uuid value is attacker-controlled.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: . The supplied code establishes JSON-field-to-uuid assignments, but does not establish whether the archive or its metadata can be controlled by an attacker, or whether controls outside the reviewed method constrain those values.",
+      "rule_section": "other"
+    },
+    {
+      "event": "The resolved renamedFile destination remains within the intended targetPath base at runtime.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: . The supplied source does not resolve or compare the paths. Runtime containment also depends on the actual uuid value and filesystem path resolution, including platform and symlink behavior.",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "The conditional recursive deletion attempt completes successfully.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: . The source invokes deleteRecursively() but does not establish its boolean result or its runtime filesystem effects.",
+      "rule_section": "other"
+    },
+    {
+      "event": "The conditional rename attempt completes successfully.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: . The source invokes renameTo(renamedFile) but does not inspect or otherwise establish its boolean result.",
+      "rule_section": "other"
+    }
+  ],
+  "collateral_violations": [
+    {
+      "predicate": "A path-component-aware containment check compares a resolved renamedFile destination with its resolved intended base before a filesystem mutation is attempted.",
+      "evidence_ids": [
+        "SRC-001"
+      ],
+      "explanation": "The complete reviewed method constructs renamedFile and reaches the conditional deletion and possible rename logic without canonicalization, normalization, real-path resolution, or a comparison of a resolved destination against a resolved base."
+    }
+  ],
+  "confirmed_facts": [
+    "processInputStream calls processFile with a FileUnzipControllerSpec constructed from the temporary file's absolute path and the input-stream specification.",
+    "Within processFile, uuid is initialized to a random UUID string and is reassigned from manifestJSON.getString(\"pass.json\") when manifest.json exists or from manifestJSON.getString(\"id\") when main.json exists.",
+    "The value assigned to uuid from either JSON field flows directly to the child argument of File(spec.targetPath, uuid), whose result is stored in renamedFile.",
+    "processFile conditionally invokes deleteRecursively() on renamedFile when overwrite is true and renamedFile exists, and subsequently invokes path.renameTo(renamedFile) only when renamedFile does not exist.",
+    "The reviewed processFile source does not perform a qualifying resolved-target versus resolved-base containment comparison before its conditional deletion attempt or possible rename attempt.",
+    "The supplied source establishes attempted filesystem operations, but does not establish successful deletion, successful rename, or an out-of-base filesystem effect."
+  ],
+  "unsupported_hypotheses": [],
+  "missing_evidence": [
+    "Whether PathTraversalSpec maps to an authoritative, applicable API rule and what its formal event ordering and containment requirements are.",
+    "Whether a caller-controlled archive can supply the manifest.json pass.json value or main.json id value used as uuid.",
+    "Whether uuid can contain an absolute path, traversal components, separator characters, or a symlink-relevant value at runtime.",
+    "What resolved paths spec.targetPath and renamedFile denote on the target filesystem.",
+    "Whether deleteRecursively() or renameTo() is reached and succeeds for any relevant input.",
+    "Whether any runtime filesystem effect can occur outside the intended storage boundary."
+  ],
+  "confirmed_cause": "JSON metadata fields (`manifest.json` `pass.json` or `main.json` `id`) can become the child component of `File(spec.targetPath, uuid)`, which is then used for recursive deletion and rename attempts without a resolved-target-versus-resolved-base containment check. Whether those fields are untrusted under this deployment and whether this satisfies the detector's unverified PathTraversalSpec are not established.",
+  "forward_compatibility_assessment": {
+    "status": "unknown",
+    "dimensions_checked": [
+      "resolved-path containment validation before delete or rename",
+      "negative tests for traversal, absolute-path, and separator-bearing metadata values"
+    ],
+    "evidence": "Claim IDs: CLM-002, CLM-003, CLM-004, CLM-005, CLM-006",
+    "strategy": "If the governing rule and archive-format contract are confirmed, preserve supported in-base identifiers while resolving the intended base and candidate destination under the applicable platform semantics and rejecting candidates outside that base before either deletion or rename is attempted; do not silently rewrite identifiers without a documented contract."
+  },
+  "migration_assessment": {
+    "usage_kind": "unknown",
+    "evidence": [
+      "Within processFile, uuid is initialized to a random UUID string and is reassigned from manifestJSON.getString(\"pass.json\") when manifest.json exists or from manifestJSON.getString(\"id\") when main.json exists.",
+      "The value assigned to uuid from either JSON field flows directly to the child argument of File(spec.targetPath, uuid), whose result is stored in renamedFile.",
+      "processFile conditionally invokes deleteRecursively() on renamedFile when overwrite is true and renamedFile exists, and subsequently invokes path.renameTo(renamedFile) only when renamedFile does not exist.",
+      "The reviewed processFile source does not perform a qualifying resolved-target versus resolved-base containment comparison before its conditional deletion attempt or possible rename attempt.",
+      "The supplied source establishes attempted filesystem operations, but does not establish successful deletion, successful rename, or an out-of-base filesystem effect."
+    ],
+    "legacy_compatibility_required": true,
+    "safe_strategy": "If the governing rule and archive-format contract are confirmed, preserve supported in-base identifiers while resolving the intended base and candidate destination under the applicable platform semantics and rejecting candidates outside that base before either deletion or rename is attempted; do not silently rewrite identifiers without a documented contract.",
+    "policy_authorized": false
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "false",
+    "contract_kind": "unknown",
+    "expected_digest_source": "",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "NO_SAFE_FIX",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [],
+    "required_edits": [],
+    "required_tests": [],
+    "compatibility_policy_required": true,
+    "scope_evidence": [
+      "Claim IDs: CLM-002, CLM-003, CLM-004, CLM-005, CLM-006"
+    ]
+  },
+  "scope_assessment": {
+    "status": "complete",
+    "local_code_scope": "complete",
+    "external_contract_scope": "unresolved",
+    "multi_file_change_required": false,
+    "reviewed_files": [
+      {
+        "source_file_path": "android/src/main/java/org/ligi/passandroid/ui/UnzipPassController.kt",
+        "action": "semantic_resolved_caller",
+        "symbols": [
+          "org.ligi.passandroid.ui.UnzipPassController#processFile(FileUnzipControllerSpec)"
+        ],
+        "evidence": "CALL-001 records a resolved_caller relation; it is accounted for but is not automatically an edit target."
+      }
+    ],
+    "unresolved_relations": [
+      {
+        "kind": "other",
+        "blocking_for_generation": true,
+        "blocking_for_publication": true,
+        "description": "The source proves the metadata-to-filesystem-destination flow and absence of a containment check, but does not establish that an attacker can control the relevant archive metadata. The reported violation is specifically UntrustedPathComponent, so its source-level cause is not fully established."
+      },
+      {
+        "kind": "other",
+        "blocking_for_generation": true,
+        "blocking_for_publication": true,
+        "description": "No authoritative PathTraversalSpec/rule evidence establishes the governed API, required normalization or resolution semantics, and precise containment requirement. A source recheck can confirm an added check but cannot establish that it satisfies the detector's actual predicate."
+      },
+      {
+        "kind": "other",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "Publication requires confirmation that attacker-controlled archive metadata can reach the JSON fields used as uuid, or an authoritative basis showing the repair is required independently of that condition."
+      },
+      {
+        "kind": "other",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The pipeline does not rerun the dynamic analyzer or consult an authoritative PathTraversalSpec, so build, unit tests, androidTest compilation, and a source-level predicate recheck cannot confirm detector-rule compliance."
+      },
+      {
+        "kind": "other",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "A containment repair may reject archive identifiers that existing producers or consumers intentionally use as path-like names. The bounded repository scope does not establish the external archive-format contract; a reviewer must decide whether identifiers are required to be single in-base names and preserve any supported format behavior."
+      },
+      {
+        "kind": "other",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The source establishes attempts to delete and rename but not their successful effects, resolved paths, or symlink behavior. A reviewer must assess platform/filesystem semantics for any eventual containment implementation; the listed pipeline validations do not exercise a device or filesystem scenario."
+      }
+    ]
+  },
+  "issue_candidate": {
+    "eligible": false,
+    "title": "",
+    "finding_summary": "",
+    "why_no_pr": "",
+    "maintainer_question": "",
+    "proposed_next_step": ""
+  },
+  "v2": {
+    "evidence_packet_sha256": "f28226f09126f4ea480ae240a88288308dd2b990efcdc6cdbddf47c072774c48",
+    "claims": [
+      {
+        "claim_id": "CLM-001",
+        "statement": "processInputStream calls processFile with a FileUnzipControllerSpec constructed from the temporary file's absolute path and the input-stream specification.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "CALL-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-002",
+        "statement": "Within processFile, uuid is initialized to a random UUID string and is reassigned from manifestJSON.getString(\"pass.json\") when manifest.json exists or from manifestJSON.getString(\"id\") when main.json exists.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-003",
+        "statement": "The value assigned to uuid from either JSON field flows directly to the child argument of File(spec.targetPath, uuid), whose result is stored in renamedFile.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "SRC-014"
+        ]
+      },
+      {
+        "claim_id": "CLM-004",
+        "statement": "processFile conditionally invokes deleteRecursively() on renamedFile when overwrite is true and renamedFile exists, and subsequently invokes path.renameTo(renamedFile) only when renamedFile does not exist.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-005",
+        "statement": "The reviewed processFile source does not perform a qualifying resolved-target versus resolved-base containment comparison before its conditional deletion attempt or possible rename attempt.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-006",
+        "statement": "The supplied source establishes attempted filesystem operations, but does not establish successful deletion, successful rename, or an out-of-base filesystem effect.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      }
+    ],
+    "adjudication": {
+      "cause_status": "inferred",
+      "confirmed_cause": "JSON metadata fields (`manifest.json` `pass.json` or `main.json` `id`) can become the child component of `File(spec.targetPath, uuid)`, which is then used for recursive deletion and rename attempts without a resolved-target-versus-resolved-base containment check. Whether those fields are untrusted under this deployment and whether this satisfies the detector's unverified PathTraversalSpec are not established.",
+      "cause_rule_section": "required_predicate",
+      "detector_violation": "unknown",
+      "runtime_security_impact": "not_established",
+      "compatibility_status": "unknown",
+      "scope_status": "complete",
+      "decision": "NO_SAFE_FIX",
+      "decision_claim_ids": [
+        "CLM-002",
+        "CLM-003",
+        "CLM-004",
+        "CLM-005",
+        "CLM-006"
+      ],
+      "blocking_for_generation": [
+        {
+          "kind": "Unconfirmed reported-condition applicability",
+          "category": "cause_unconfirmed",
+          "description": "The source proves the metadata-to-filesystem-destination flow and absence of a containment check, but does not establish that an attacker can control the relevant archive metadata. The reported violation is specifically UntrustedPathComponent, so its source-level cause is not fully established.",
+          "supporting_claim_ids": [
+            "CLM-002",
+            "CLM-003",
+            "CLM-005"
+          ],
+          "discharged_by_pipeline_validation": false
+        },
+        {
+          "kind": "Unverified governing specification",
+          "category": "cause_unconfirmed",
+          "description": "No authoritative PathTraversalSpec/rule evidence establishes the governed API, required normalization or resolution semantics, and precise containment requirement. A source recheck can confirm an added check but cannot establish that it satisfies the detector's actual predicate.",
+          "supporting_claim_ids": [
+            "CLM-003",
+            "CLM-004",
+            "CLM-005"
+          ],
+          "discharged_by_pipeline_validation": false
+        }
+      ],
+      "blocking_for_publication": [
+        {
+          "kind": "Unconfirmed reported-condition applicability",
+          "category": "cause_unconfirmed",
+          "description": "Publication requires confirmation that attacker-controlled archive metadata can reach the JSON fields used as uuid, or an authoritative basis showing the repair is required independently of that condition.",
+          "supporting_claim_ids": [
+            "CLM-002",
+            "CLM-003",
+            "CLM-005"
+          ],
+          "discharged_by_pipeline_validation": false
+        },
+        {
+          "kind": "Unverified governing specification",
+          "category": "cause_unconfirmed",
+          "description": "The pipeline does not rerun the dynamic analyzer or consult an authoritative PathTraversalSpec, so build, unit tests, androidTest compilation, and a source-level predicate recheck cannot confirm detector-rule compliance.",
+          "supporting_claim_ids": [
+            "CLM-003",
+            "CLM-004",
+            "CLM-005"
+          ],
+          "discharged_by_pipeline_validation": false
+        },
+        {
+          "kind": "Destination-name compatibility",
+          "category": "compatibility_contract",
+          "description": "A containment repair may reject archive identifiers that existing producers or consumers intentionally use as path-like names. The bounded repository scope does not establish the external archive-format contract; a reviewer must decide whether identifiers are required to be single in-base names and preserve any supported format behavior.",
+          "supporting_claim_ids": [
+            "CLM-002",
+            "CLM-003"
+          ],
+          "discharged_by_pipeline_validation": false
+        },
+        {
+          "kind": "Filesystem resolution behavior",
+          "category": "runtime_behavior",
+          "description": "The source establishes attempts to delete and rename but not their successful effects, resolved paths, or symlink behavior. A reviewer must assess platform/filesystem semantics for any eventual containment implementation; the listed pipeline validations do not exercise a device or filesystem scenario.",
+          "supporting_claim_ids": [
+            "CLM-004",
+            "CLM-006"
+          ],
+          "discharged_by_pipeline_validation": false
+        }
+      ],
+      "generation_status": "blocked",
+      "publication_status": "blocked",
+      "required_edit_categories": [
+        "resolved-path containment validation before delete or rename",
+        "negative tests for traversal, absolute-path, and separator-bearing metadata values"
+      ],
+      "required_tests": [
+        "Once rule applicability and intended archive-name semantics are established, add unit coverage proving out-of-base destination values are rejected before deleteRecursively or renameTo is attempted.",
+        "Add regression coverage for valid in-base identifiers and overwrite behavior consistent with the established archive-format contract."
+      ],
+      "forward_compatibility_strategy": "If the governing rule and archive-format contract are confirmed, preserve supported in-base identifiers while resolving the intended base and candidate destination under the applicable platform semantics and rejecting candidates outside that base before either deletion or rename is attempted; do not silently rewrite identifiers without a documented contract.",
+      "authorized_behavior_change": {
+        "authorized": false,
+        "description": "No case policy authorizes changing accepted archive identifier/path semantics, and the evidence does not establish that the reported untrusted-input condition applies.",
+        "policy_reference": ""
+      },
+      "review_assumptions": [
+        "The bounded source scope establishes that processFile constructs renamedFile from JSON-derived uuid and lacks a qualifying containment comparison before its filesystem-operation attempts (CLM-002 through CLM-005).",
+        "The detector rendered a message, but no authoritative reported-by-rule evidence is supplied; therefore detector attribution cannot be corroborated from the packet.",
+        "Runtime impact is not established rather than confirmed: filesystem operations are attempted, but attacker control, resolved containment, and operation success are not established (CLM-006).",
+        "Scope is complete for the supplied repository target and callers, but that bounded result does not establish an external archive-format compatibility contract."
+      ]
+    },
+    "patch_plan": {
+      "decision": "NO_SAFE_FIX",
+      "required_edits": [],
+      "required_tests": [],
+      "behavioral_invariants": [],
+      "allowed_apis": [],
+      "forbidden_changes": [],
+      "generation_blockers": [],
+      "publication_blockers": [
+        "Publication requires confirmation that attacker-controlled archive metadata can reach the JSON fields used as uuid, or an authoritative basis showing the repair is required independently of that condition.",
+        "The pipeline does not rerun the dynamic analyzer or consult an authoritative PathTraversalSpec, so build, unit tests, androidTest compilation, and a source-level predicate recheck cannot confirm detector-rule compliance.",
+        "A containment repair may reject archive identifiers that existing producers or consumers intentionally use as path-like names. The bounded repository scope does not establish the external archive-format contract; a reviewer must decide whether identifiers are required to be single in-base names and preserve any supported format behavior.",
+        "The source establishes attempts to delete and rename but not their successful effects, resolved paths, or symlink behavior. A reviewer must assess platform/filesystem semantics for any eventual containment implementation; the listed pipeline validations do not exercise a device or filesystem scenario."
+      ]
+    }
+  }
+}
+2026-09-15 12:59:07,475 - INFO - Evidence analysis for createHttpClient:
+{
+  "architecture_version": "v2",
+  "versions": {
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "spec_version": "2",
+    "context_builder_version": "2.10",
+    "semantic_resolver_version": "tree-sitter-semantic-v2"
+  },
+  "input_hashes": {
+    "finding_sha256": "12d368f46ec1f59441121e194df7f3d441a4b9ecefd95b78b1a06e5105d9a029",
+    "diagnostic_evidence_sha256": "54ce8d5190441b6e971fda32b6a9222b2a0d79570ab02d66b75183c24afe9608",
+    "policy_sha256": "7f8e75666abb17f1622a4b7660d9c50c41ace01771e530d8c9dba63dc296d177",
+    "evidence_sha256": "51ecfb7e8dae7c7d71c6f37e8a8a5a26d8f3c21d2b7ae0a20be69c0f9534c1b4",
+    "packet_sha256": "dd4da0b0aeb90328648838d00bc680798d20e47341cc9f749ea5f7fb74678bcd",
+    "external_research_sha256": "87c60090ef7aecc120a37ff3c66f68eb38f37c27c77618b472e7ee8328de073d"
+  },
+  "diagnostic_evidence": {
+    "evidence_id": "DET-001",
+    "kind": "detector_diagnostic",
+    "trust_level": "reported_detector_output",
+    "informational_only": true,
+    "decision_authority": "none",
+    "sha256": "b557612f42ed97a2d6185f62f77f8f780a09b29788eacbfd2b25d4b7b2df7a62",
+    "data": {
+      "finding_id": "com.ivanovsky.passnotes.data.repository.file.webdav.HttpClientFactory:::createHttpClient:::SSLContextSpec:::UnsafeProtocol:::expecting one of {TLSv1.2, TLSv1.3} but found TLS.",
+      "tool": "ape",
+      "specification": "SSLContextSpec",
+      "message": "expecting one of {TLSv1.2, TLSv1.3} but found TLS.",
+      "reported_class": "com.ivanovsky.passnotes.data.repository.file.webdav.HttpClientFactory",
+      "reported_method": "createHttpClient",
+      "source_file_path": "app/src/main/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactory.kt"
+    }
+  },
+  "cause_status": "confirmed",
+  "detector_violation": "confirmed",
+  "runtime_security_impact": "not_established",
+  "generation_status": "supported_for_review",
+  "publication_status": "blocked",
+  "evidence_status": {
+    "cause_status": "confirmed",
+    "detector_violation": "confirmed",
+    "runtime_security_impact": "not_established",
+    "scope_status": "complete",
+    "generation_status": "supported_for_review",
+    "publication_status": "blocked"
+  },
+  "external_sources": [
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLContext.html",
+      "supported_claim": "SSLContext is an engine class for secure socket protocols. It is initialized with key managers, trust managers, and a SecureRandom source, and it creates SSLSocketFactory, SSLServerSocketFactory, and SSLEngine objects. Its getProtocol() method returns the protocol name supplied to getInstance()."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/docs/specs/security/standard-names.html#sslcontext-algorithms",
+      "supported_claim": "TLS is a documented standard SSLContext algorithm name meaning support for some version of TLS and possibly other SSL/TLS versions. TLSv1.2 and TLSv1.3 are separately documented version-specific names, each of which may also support other SSL/TLS versions."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/security/java-secure-socket-extension-jsse-reference-guide.html",
+      "supported_claim": "An SSLContext implementation returned for a requested protocol can support other protocols; enabled protocols on the created SSLSocket, SSLServerSocket, or SSLEngine control the protocols enabled for a connection. The guide also documents TLS 1.3 compatibility differences and advises against protocol fallback unless it is necessary and understood."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/javase/8/docs/api/javax/net/ssl/SSLContext.html",
+      "supported_claim": "Java SE 8 required support for TLSv1 and directs readers to release documentation for other supported algorithms."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/about/versions/10/behavior-changes-all#tls-1.3",
+      "supported_claim": "Android documents TLS 1.3 as enabled by default for TLS connections on Android 10 and documents per-connection enabled-protocol control and TLS version negotiation."
+    },
+    {
+      "title": "primary",
+      "url": "https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/refs/heads/master/JavaCryptographicArchitecture/src/SSLContext.crysl",
+      "supported_claim": "The rule declares `SPEC javax.net.ssl.SSLContext`; defines `getInstance(protocol)` and `getInstance(protocol, _)` as the Get event; and constrains `protocol in {\"TLSv1.2\", \"TLSv1.3\"}`. It also defines init and createSSLEngine events, requires predicates for the init arguments, orders `Get, Init, Engine?`, and forbids `getDefault() => Get`."
+    }
+  ],
+  "observed_events": [
+    "A Get event is evidenced by SSLContext.getInstance(\"TLS\") in HttpClientFactory.createHttpClient.",
+    "An Init invocation on the sslContext local is evidenced immediately after the Get invocation as sslContext.init(null, arrayOf(unsecuredTrustManager), SecureRandom()).",
+    "The sslContext.socketFactory value is passed with unsecuredTrustManager to OkHttpClient.Builder.sslSocketFactory.",
+    "A hostnameVerifier lambda returning true is configured on the same OkHttpClient.Builder.",
+    "WebDavNetworkLayer.setupClient invokes HttpClientFactory.createHttpClient(clientType) through the resolved direct caller."
+  ],
+  "predicate_assessment": [
+    {
+      "event": "The SSLContext.getInstance protocol argument is exactly \"TLSv1.2\" or \"TLSv1.3\".",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The reviewed call supplies the exact literal \"TLS\", while the supplied CrySL constraint permits only \"TLSv1.2\" and \"TLSv1.3\".",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "The SSLContext Init invocation follows the Get invocation on the reviewed sslContext value.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001, SEQ-001. The source assigns the result of getInstance(\"TLS\") to sslContext and invokes sslContext.init on the next statement; this preserves the required Get-before-Init ordering.",
+      "rule_section": "order"
+    },
+    {
+      "event": "The key-manager argument passed to SSLContext.init has the generatedKeyManagers provenance required by SSLContextSpec.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The reviewed init invocation passes null as its key-manager argument. The supplied specification states that an API-valid null initialization does not directly satisfy its required non-null manager provenance predicates.",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "The trust-manager argument passed to SSLContext.init has the generatedTrustManagers provenance required by SSLContextSpec.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The source passes an array containing a locally constructed X509TrustManager, but it supplies no predicate-producing trace establishing generatedTrustManagers for that argument.",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "The SecureRandom argument passed to SSLContext.init has the randomized provenance required by SSLContextSpec.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The source constructs SecureRandom(), but the supplied evidence does not establish the CrySL randomized provenance predicate.",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "No forbidden SSLContext.getDefault event occurs on the complete relevant SSLContext trace.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. No getDefault call appears in the reviewed target method, but absence in the examined method body does not establish its absence from every relevant trace.",
+      "rule_section": "forbidden_call"
+    },
+    {
+      "event": "The DEBUG and UNSECURE branch's trust manager performs certificate rejection checks and its hostname verifier accepts only acceptable hostnames.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001. The branch uses a trust manager whose client and server trust-check methods are empty and configures a hostname-verifier lambda that always returns true.",
+      "rule_section": "other"
+    },
+    {
+      "event": "Connections derived from this SSLContext have an enabled protocol set excluding legacy SSL, TLSv1, TLSv1.0, and TLSv1.1 names.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001, WEB-003. The reviewed source contains no derived SSLSocket, SSLEngine, or SSLParameters enabled-protocol configuration. Enabled protocols depend on the derived connection object and provider/runtime configuration.",
+      "rule_section": "other"
+    },
+    {
+      "event": "The TLS handshake negotiated by connections using this client is TLSv1.2 or TLSv1.3.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, WEB-003. No handshake evidence, peer configuration, or negotiated-protocol record is supplied.",
+      "rule_section": "other"
+    }
+  ],
+  "collateral_violations": [
+    {
+      "predicate": "The key-manager argument passed to SSLContext.init has the generatedKeyManagers provenance required by SSLContextSpec.",
+      "evidence_ids": [
+        "SRC-001",
+        "SPEC-001"
+      ],
+      "explanation": "The reviewed init invocation passes null as its key-manager argument. The supplied specification states that an API-valid null initialization does not directly satisfy its required non-null manager provenance predicates."
+    },
+    {
+      "predicate": "The DEBUG and UNSECURE branch's trust manager performs certificate rejection checks and its hostname verifier accepts only acceptable hostnames.",
+      "evidence_ids": [
+        "SRC-001"
+      ],
+      "explanation": "The branch uses a trust manager whose client and server trust-check methods are empty and configures a hostname-verifier lambda that always returns true."
+    }
+  ],
+  "confirmed_facts": [
+    "HttpClientFactory.createHttpClient imports javax.net.ssl.SSLContext and, in its DEBUG and UNSECURE branch, invokes SSLContext.getInstance with the literal argument \"TLS\" followed by init on the resulting sslContext.",
+    "The supplied SSLContextSpec requires the first argument of a matching SSLContext.getInstance call to be exactly \"TLSv1.2\" or \"TLSv1.3\", requires Get before Init, requires provenance predicates for all three init arguments, and forbids getDefault().",
+    "The target method passes sslContext.socketFactory and the custom unsecuredTrustManager to OkHttpClient.Builder.sslSocketFactory in the DEBUG and UNSECURE branch, then configures a hostname verifier that always returns true.",
+    "The custom X509TrustManager returned by createUnsecuredTrustManager has empty checkClientTrusted and checkServerTrusted method bodies.",
+    "WebDavNetworkLayer.setupClient selects HttpClientType.UNSECURE only when isIgnoreSslValidation and BuildConfig.DEBUG are both true; otherwise it selects HttpClientType.SECURE, and it passes that selection to HttpClientFactory.createHttpClient.",
+    "An SSLContext factory algorithm name does not by itself establish the enabled protocols on a derived connection or the protocol negotiated in a TLS handshake."
+  ],
+  "unsupported_hypotheses": [],
+  "missing_evidence": [
+    "Whether the DEBUG and UNSECURE branch is reached in any deployed build or runtime session remains dependent on BuildConfig.DEBUG and the runtime isIgnoreSslValidation value.",
+    "Which JSSE/Android provider, security properties, and default enabled protocol set apply to the actual deployment environment is not supplied.",
+    "Whether OkHttp or another downstream component changes enabled protocols after receiving the socket factory is not established in the supplied scope.",
+    "Which protocols are enabled on the actual derived connection and which protocol is negotiated with each endpoint are not supplied.",
+    "The supplied evidence does not establish the CrySL generatedTrustManagers or randomized provenance predicates for the target init arguments.",
+    "The supplied evidence does not establish the exact detector artifact and analyzer version that emitted the diagnostic, although the reviewed literal mismatch is directly decided by the supplied specification."
+  ],
+  "confirmed_cause": "The DEBUG and UNSECURE branch invokes javax.net.ssl.SSLContext.getInstance(\"TLS\"), which violates SSLContextSpec's reported constraint requiring the requested protocol argument to be exactly \"TLSv1.2\" or \"TLSv1.3\".",
+  "forward_compatibility_assessment": {
+    "status": "regression_risk",
+    "dimensions_checked": [
+      "connection/socket-layer enabled-protocol filtering that starts from provider-enabled protocols",
+      "fail-closed handling when filtering leaves no acceptable protocol",
+      "unit tests for legacy-name removal, TLSv1.2/TLSv1.3 retention, unknown-future-TLS retention, and empty-result failure",
+      "preservation of existing SSLContext(\"TLS\") context selection and all certificate/hostname-verification behavior"
+    ],
+    "evidence": "Claim IDs: CLM-001, CLM-002, CLM-006",
+    "strategy": "Retain the provider-selected generic SSLContext(\"TLS\") and filter only explicit legacy protocol names from the provider's enabled protocol set on each derived connection/socket. Do not construct a TLSv1.2/TLSv1.3 closed allowlist; retain unknown future TLS protocol names and fail closed on an empty acceptable set."
+  },
+  "migration_assessment": {
+    "usage_kind": "protocol",
+    "evidence": [
+      "HttpClientFactory.createHttpClient imports javax.net.ssl.SSLContext and, in its DEBUG and UNSECURE branch, invokes SSLContext.getInstance with the literal argument \"TLS\" followed by init on the resulting sslContext.",
+      "The supplied SSLContextSpec requires the first argument of a matching SSLContext.getInstance call to be exactly \"TLSv1.2\" or \"TLSv1.3\", requires Get before Init, requires provenance predicates for all three init arguments, and forbids getDefault().",
+      "An SSLContext factory algorithm name does not by itself establish the enabled protocols on a derived connection or the protocol negotiated in a TLS handshake."
+    ],
+    "legacy_compatibility_required": true,
+    "safe_strategy": "Retain the provider-selected generic SSLContext(\"TLS\") and filter only explicit legacy protocol names from the provider's enabled protocol set on each derived connection/socket. Do not construct a TLSv1.2/TLSv1.3 closed allowlist; retain unknown future TLS protocol names and fail closed on an empty acceptable set.",
+    "policy_authorized": true
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "false",
+    "contract_kind": "unknown",
+    "expected_digest_source": "",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [
+      "HttpClientFactory protocol-filtering unit tests",
+      "HttpClientFactory.createHttpClient and a new internal protocol-filtering SSLSocketFactory/helper"
+    ],
+    "required_edits": [
+      {
+        "source_file_path": "app/src/main/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactory.kt",
+        "symbol": "HttpClientFactory.createHttpClient and a new internal protocol-filtering SSLSocketFactory/helper",
+        "reason": "Keep the existing SSLContext.getInstance(\"TLS\") and its immediate initialization unchanged, but wrap its provider SSLSocketFactory in the DEBUG/UNSECURE branch. For every derived SSL socket, start with that socket's provider-enabled protocols; remove SSL protocol variants and the explicit legacy names TLSv1, TLSv1.0, and TLSv1.1; retain TLSv1.2, TLSv1.3, and unknown future TLS names; and assign the filtered set back to the socket before it is used. The helper must fail closed when filtering leaves no acceptable protocols. Pass the wrapper, rather than the raw sslContext.socketFactory, to the existing OkHttp sslSocketFactory call without changing the trust manager or hostname verifier.",
+        "create_new_file": false,
+        "edit_category": "connection/socket-layer enabled-protocol filtering and fail-closed handling",
+        "supporting_claim_ids": [
+          "CLM-001",
+          "CLM-002",
+          "CLM-003",
+          "CLM-006"
+        ]
+      },
+      {
+        "source_file_path": "app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt",
+        "symbol": "HttpClientFactory protocol-filtering unit tests",
+        "reason": "Add focused unit tests for the internal protocol-filtering helper: verify SSL variants, TLSv1, TLSv1.0, and TLSv1.1 are removed; TLSv1.2 and TLSv1.3 remain when provider-enabled; an unknown future TLS protocol remains; and an input containing only removed legacy protocols fails closed. Keep the tests independent of live network, endpoint, and provider-negotiation behavior.",
+        "create_new_file": true,
+        "edit_category": "unit tests",
+        "supporting_claim_ids": [
+          "CLM-001",
+          "CLM-002",
+          "CLM-006"
+        ]
+      }
+    ],
+    "required_tests": [
+      "In app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt, verify SSL protocol variants, TLSv1, TLSv1.0, and TLSv1.1 are removed from a provider-enabled protocol input.",
+      "In app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt, verify TLSv1.2 and TLSv1.3 remain when they were provider-enabled.",
+      "In app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt, verify an unknown future TLS protocol name remains enabled.",
+      "In app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt, verify filtering throws or otherwise aborts socket configuration when no acceptable protocol remains."
+    ],
+    "compatibility_policy_required": false,
+    "scope_evidence": [
+      "Claim IDs: CLM-001, CLM-002, CLM-006"
+    ]
+  },
+  "scope_assessment": {
+    "status": "complete",
+    "local_code_scope": "complete",
+    "external_contract_scope": "unresolved",
+    "multi_file_change_required": false,
+    "reviewed_files": [
+      {
+        "source_file_path": "app/src/main/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactory.kt",
+        "action": "edit",
+        "symbols": [
+          "HttpClientFactory.createHttpClient and a new internal protocol-filtering SSLSocketFactory/helper"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-001, CLM-002, CLM-003, CLM-006"
+      },
+      {
+        "source_file_path": "app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt",
+        "action": "required_test",
+        "symbols": [
+          "HttpClientFactory protocol-filtering unit tests"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-001, CLM-002, CLM-006"
+      },
+      {
+        "source_file_path": "app/src/main/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/WebDavNetworkLayer.kt",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-002 records a related_source relation; it is accounted for but is not automatically an edit target."
+      }
+    ],
+    "unresolved_relations": [
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The patch must preserve the provider-selected generic TLS context while filtering the provider-enabled protocols at the connection/socket layer. The supplied source does not establish that OkHttp's downstream transport uses that filtering for actual connections, nor what protocols are ultimately enabled or negotiated on deployed providers and endpoints. Device/endpoint validation is required before publication."
+      },
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "Removing legacy SSL, TLSv1, TLSv1.0, and TLSv1.1 protocol names can prevent connections to endpoints that require those protocols. The internal signature remains unchanged, but compatibility with external WebDAV endpoints is not established and requires reviewer validation against supported endpoint contracts."
+      },
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The authorized strategy deliberately retains SSLContext.getInstance(\"TLS\") to preserve negotiation of future TLS versions. The rule is a literal whitelist and may therefore continue to report the source even after effective connections reject legacy protocols. The pipeline does not rerun the dynamic analyzer, so analyzer acceptance cannot be established by its build, unit-test, Android-test compilation, or source-level predicate recheck."
+      }
+    ]
+  },
+  "issue_candidate": {
+    "eligible": false,
+    "title": "",
+    "finding_summary": "",
+    "why_no_pr": "",
+    "maintainer_question": "",
+    "proposed_next_step": ""
+  },
+  "v2": {
+    "evidence_packet_sha256": "dd4da0b0aeb90328648838d00bc680798d20e47341cc9f749ea5f7fb74678bcd",
+    "claims": [
+      {
+        "claim_id": "CLM-001",
+        "statement": "HttpClientFactory.createHttpClient imports javax.net.ssl.SSLContext and, in its DEBUG and UNSECURE branch, invokes SSLContext.getInstance with the literal argument \"TLS\" followed by init on the resulting sslContext.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-002",
+        "statement": "The supplied SSLContextSpec requires the first argument of a matching SSLContext.getInstance call to be exactly \"TLSv1.2\" or \"TLSv1.3\", requires Get before Init, requires provenance predicates for all three init arguments, and forbids getDefault().",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SPEC-001",
+          "WEB-006"
+        ]
+      },
+      {
+        "claim_id": "CLM-003",
+        "statement": "The target method passes sslContext.socketFactory and the custom unsecuredTrustManager to OkHttpClient.Builder.sslSocketFactory in the DEBUG and UNSECURE branch, then configures a hostname verifier that always returns true.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-004",
+        "statement": "The custom X509TrustManager returned by createUnsecuredTrustManager has empty checkClientTrusted and checkServerTrusted method bodies.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-005",
+        "statement": "WebDavNetworkLayer.setupClient selects HttpClientType.UNSECURE only when isIgnoreSslValidation and BuildConfig.DEBUG are both true; otherwise it selects HttpClientType.SECURE, and it passes that selection to HttpClientFactory.createHttpClient.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-002",
+          "CONST-001",
+          "CALL-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-006",
+        "statement": "An SSLContext factory algorithm name does not by itself establish the enabled protocols on a derived connection or the protocol negotiated in a TLS handshake.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SPEC-001",
+          "WEB-002",
+          "WEB-003"
+        ]
+      }
+    ],
+    "adjudication": {
+      "cause_status": "confirmed",
+      "confirmed_cause": "The DEBUG and UNSECURE branch invokes javax.net.ssl.SSLContext.getInstance(\"TLS\"), which violates SSLContextSpec's reported constraint requiring the requested protocol argument to be exactly \"TLSv1.2\" or \"TLSv1.3\".",
+      "cause_rule_section": "constraint",
+      "detector_violation": "confirmed",
+      "runtime_security_impact": "not_established",
+      "compatibility_status": "regression_risk",
+      "scope_status": "complete",
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "decision_claim_ids": [
+        "CLM-001",
+        "CLM-002",
+        "CLM-006"
+      ],
+      "blocking_for_generation": [],
+      "blocking_for_publication": [
+        {
+          "kind": "runtime transport validation",
+          "category": "runtime_behavior",
+          "description": "The patch must preserve the provider-selected generic TLS context while filtering the provider-enabled protocols at the connection/socket layer. The supplied source does not establish that OkHttp's downstream transport uses that filtering for actual connections, nor what protocols are ultimately enabled or negotiated on deployed providers and endpoints. Device/endpoint validation is required before publication.",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-003",
+            "CLM-006"
+          ],
+          "discharged_by_pipeline_validation": false
+        },
+        {
+          "kind": "endpoint compatibility",
+          "category": "compatibility_contract",
+          "description": "Removing legacy SSL, TLSv1, TLSv1.0, and TLSv1.1 protocol names can prevent connections to endpoints that require those protocols. The internal signature remains unchanged, but compatibility with external WebDAV endpoints is not established and requires reviewer validation against supported endpoint contracts.",
+          "supporting_claim_ids": [
+            "CLM-005",
+            "CLM-006"
+          ],
+          "discharged_by_pipeline_validation": false
+        },
+        {
+          "kind": "analyzer acceptance",
+          "category": "runtime_behavior",
+          "description": "The authorized strategy deliberately retains SSLContext.getInstance(\"TLS\") to preserve negotiation of future TLS versions. The rule is a literal whitelist and may therefore continue to report the source even after effective connections reject legacy protocols. The pipeline does not rerun the dynamic analyzer, so analyzer acceptance cannot be established by its build, unit-test, Android-test compilation, or source-level predicate recheck.",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-006"
+          ],
+          "discharged_by_pipeline_validation": false
+        }
+      ],
+      "generation_status": "supported_for_review",
+      "publication_status": "blocked",
+      "required_edit_categories": [
+        "connection/socket-layer enabled-protocol filtering that starts from provider-enabled protocols",
+        "fail-closed handling when filtering leaves no acceptable protocol",
+        "unit tests for legacy-name removal, TLSv1.2/TLSv1.3 retention, unknown-future-TLS retention, and empty-result failure",
+        "preservation of existing SSLContext(\"TLS\") context selection and all certificate/hostname-verification behavior"
+      ],
+      "required_tests": [
+        "Verify SSL variants, TLSv1, TLSv1.0, and TLSv1.1 are removed from an input provider-enabled protocol set.",
+        "Verify TLSv1.2 and TLSv1.3 remain when originally enabled.",
+        "Verify an unknown future TLS protocol name remains enabled.",
+        "Verify filtering fails closed if no acceptable protocol remains."
+      ],
+      "forward_compatibility_strategy": "Retain the provider-selected generic SSLContext(\"TLS\") and filter only explicit legacy protocol names from the provider's enabled protocol set on each derived connection/socket. Do not construct a TLSv1.2/TLSv1.3 closed allowlist; retain unknown future TLS protocol names and fail closed on an empty acceptable set.",
+      "authorized_behavior_change": {
+        "authorized": true,
+        "description": "The maintained case policy authorizes a signature-preserving internal transport change that removes only explicit legacy protocol names at the connection/socket layer, preserves future protocol negotiation, and does not alter trust managers, certificate validation, or hostname verification.",
+        "policy_reference": "case_policy.strategy; case_policy.scope; case_policy.forbidden_changes; case_policy.required_tests"
+      },
+      "review_assumptions": [
+        "The rendered detector message is present and the reviewed SSLContext call, receiver type, literal argument, and immediate Init trace establish the reported constraint violation directly; detector attribution is therefore confirmed rather than merely source-established.",
+        "SSLContext(\"TLS\") alone neither proves enabled legacy protocols nor a legacy negotiated handshake. The runtime security impact of this reported protocol-argument violation is consequently not established from the bounded source evidence, despite the source-level rule violation being confirmed.",
+        "The policy authorization conditions are satisfied by a local, signature-preserving transport change that filters provider-enabled protocols, retains unknown future TLS versions, and fails closed when filtering yields none.",
+        "The DEBUG and UNSECURE path also uses an empty-check X509TrustManager and an always-true hostname verifier. Those are separately confirmed insecure validation predicates in this debug-gated path, not the cause of this reported protocol-constraint finding; the authorized change must not weaken or otherwise modify those verification behaviors.",
+        "The examined target and resolved direct caller scope is complete. That bounded result supports classification of reachable in-repository callers but cannot establish external endpoint compatibility, downstream transport behavior, or deployed provider behavior.",
+        "The conclusion that the generic TLS context should be retained depends on the maintained case policy and official JSSE documentation distinguishing context algorithm names from enabled and negotiated protocols; those sources do not establish this repository's deployed provider or endpoint behavior."
+      ]
+    },
+    "patch_plan": {
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "required_edits": [
+        {
+          "source_file_path": "app/src/main/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactory.kt",
+          "symbol": "HttpClientFactory.createHttpClient and a new internal protocol-filtering SSLSocketFactory/helper",
+          "reason": "Keep the existing SSLContext.getInstance(\"TLS\") and its immediate initialization unchanged, but wrap its provider SSLSocketFactory in the DEBUG/UNSECURE branch. For every derived SSL socket, start with that socket's provider-enabled protocols; remove SSL protocol variants and the explicit legacy names TLSv1, TLSv1.0, and TLSv1.1; retain TLSv1.2, TLSv1.3, and unknown future TLS names; and assign the filtered set back to the socket before it is used. The helper must fail closed when filtering leaves no acceptable protocols. Pass the wrapper, rather than the raw sslContext.socketFactory, to the existing OkHttp sslSocketFactory call without changing the trust manager or hostname verifier.",
+          "create_new_file": false,
+          "edit_category": "connection/socket-layer enabled-protocol filtering and fail-closed handling",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-003",
+            "CLM-006"
+          ]
+        },
+        {
+          "source_file_path": "app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt",
+          "symbol": "HttpClientFactory protocol-filtering unit tests",
+          "reason": "Add focused unit tests for the internal protocol-filtering helper: verify SSL variants, TLSv1, TLSv1.0, and TLSv1.1 are removed; TLSv1.2 and TLSv1.3 remain when provider-enabled; an unknown future TLS protocol remains; and an input containing only removed legacy protocols fails closed. Keep the tests independent of live network, endpoint, and provider-negotiation behavior.",
+          "create_new_file": true,
+          "edit_category": "unit tests",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-006"
+          ]
+        }
+      ],
+      "required_tests": [
+        "In app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt, verify SSL protocol variants, TLSv1, TLSv1.0, and TLSv1.1 are removed from a provider-enabled protocol input.",
+        "In app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt, verify TLSv1.2 and TLSv1.3 remain when they were provider-enabled.",
+        "In app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt, verify an unknown future TLS protocol name remains enabled.",
+        "In app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt, verify filtering throws or otherwise aborts socket configuration when no acceptable protocol remains."
+      ],
+      "behavioral_invariants": [
+        "The existing createHttpClient entry point and its caller-facing signature remain unchanged.",
+        "The DEBUG and UNSECURE branch retains provider-selected SSLContext.getInstance(\"TLS\") and retains its existing Get-before-Init ordering and initialization inputs.",
+        "Deliberate reviewed deviation from the literal SSLContextSpec whitelist: SSLContext.getInstance(\"TLS\") remains because the authorized policy requires forward-compatible provider context selection; protocol restrictions are enforced at the derived connection/socket layer instead.",
+        "Each SSL socket created through the wrapped factory starts from its provider-enabled protocol set; the change must not enable a protocol the provider had disabled.",
+        "Explicit legacy SSL protocol variants and TLSv1, TLSv1.0, and TLSv1.1 are removed before the socket is used.",
+        "Provider-enabled TLSv1.2 and TLSv1.3 remain enabled.",
+        "Unknown future TLS protocol names remain enabled rather than being rejected by a closed allowlist.",
+        "If removal produces an empty acceptable protocol set, socket configuration fails closed rather than falling back to unfiltered protocols.",
+        "The existing custom trust manager, certificate-validation behavior, and always-true hostname-verification behavior are not changed.",
+        "The existing DEBUG and UNSECURE branch selection behavior is not changed."
+      ],
+      "allowed_apis": [
+        "javax.net.ssl.SSLContext.getInstance(\"TLS\")",
+        "javax.net.ssl.SSLContext.init(...)",
+        "javax.net.ssl.SSLSocketFactory delegation and all required createSocket overloads",
+        "javax.net.ssl.SSLSocket.enabledProtocols for reading provider-enabled protocols and assigning the filtered subset",
+        "Existing OkHttpClient.Builder.sslSocketFactory(SSLSocketFactory, X509TrustManager) integration"
+      ],
+      "forbidden_changes": [
+        "Do not replace the generic SSLContext(\"TLS\") with SSLContext(\"TLSv1.2\") or SSLContext(\"TLSv1.3\").",
+        "Do not use a closed allowlist containing only TLSv1.2 and TLSv1.3.",
+        "Do not enable protocols that the provider had disabled by default.",
+        "Do not use SSLContext.getDefault().",
+        "Do not change HttpClientFactory.createHttpClient's signature or require caller changes.",
+        "Do not modify WebDavNetworkLayer client-type selection.",
+        "Do not change trust managers, certificate validation, or hostname verification.",
+        "Do not claim the literal-only analyzer finding is resolved unless the dynamic analyzer is rerun and accepts the patch."
+      ],
+      "generation_blockers": [],
+      "publication_blockers": [
+        "Runtime transport validation: validate on supported devices/providers and representative WebDAV endpoints that OkHttp uses the wrapped socket factory for actual connections, that legacy protocols are not enabled on derived sockets, and that negotiated behavior remains acceptable. Source evidence does not establish downstream transport behavior or deployed protocol negotiation. [CLM-001, CLM-003, CLM-006]",
+        "Endpoint compatibility: validate supported external WebDAV endpoint contracts after removing SSL, TLSv1, TLSv1.0, and TLSv1.1, because endpoints requiring those legacy protocols will no longer connect. [CLM-005, CLM-006]",
+        "Analyzer acceptance: rerun the applicable dynamic analyzer. The authorized implementation retains SSLContext.getInstance(\"TLS\"), while the reported rule is a literal whitelist and may continue to report despite connection-level legacy-protocol filtering. Build and unit tests cannot establish analyzer acceptance. [CLM-001, CLM-002, CLM-006]"
+      ]
+    }
+  }
+}

@@ -1,0 +1,243 @@
+{
+  "execution_timestamp": "2026-08-30T01:50:26.561417+00:00",
+  "workflow_status": "SUCCESS",
+  "execution_time_seconds": 22.111244,
+  "config": {
+    "error_solutions_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260829_224334/error_solutions/com.etesync.syncadapter_20700.apk",
+    "cloned_projects_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/cloned_projects",
+    "output_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260829_224334/application_results",
+    "worktrees_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees",
+    "save_backups": true,
+    "backup_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260829_224334/application_results/method_backups",
+    "dry_run": false,
+    "max_solutions": 0,
+    "git_user_name": "jpantonow",
+    "git_user_email": "jpantonow@gmail.com"
+  },
+  "total_solutions": 1,
+  "results": {
+    "successfully_applied": 1,
+    "failed": 0,
+    "dry_run": 0,
+    "review_only_not_applied": 0
+  },
+  "per_solution_details": [
+    {
+      "apk_name": "com.etesync.syncadapter_20700.apk",
+      "method_name": "build",
+      "csv_class": "com.etesync.syncadapter.HttpClient$Builder",
+      "source_file": "app/src/main/java/com/etesync/syncadapter/HttpClient.kt",
+      "spec": "SSLContextSpec",
+      "error_message": "expecting one of {TLSv1.2, TLSv1.3} but found TLS.",
+      "tool": "ape",
+      "repository_guidance": [
+        {
+          "path": "README.md",
+          "content": "# Building\n\nEteSync uses `git-submodules`, so cloning the code requires slightly different commands.\n\n1. Clone the repo: `git clone --recurse-submodules https://github.com/etesync/android etesync-android`\n2. Change to the directory `cd etesync-android`\n3. Open with Android studio or build with gradle:\n  1. Android studio (easier): `android-studio .`\n  2. Gradle: `./gradlew assembleDebug`\n  \nTo update the code to the latest version, run: `git pull --rebase --recurse-submodules`"
+        }
+      ],
+      "branch_policy": {},
+      "compatibility_policy": {
+        "allow_cache_invalidation": true,
+        "scope": "Confirmed derived, disposable cache entries may become cache misses and be regenerated; user-owned, offline-only, credential, preference, protocol, fingerprint, and ID data are excluded.",
+        "case_migration_policy": {
+          "authorized": true,
+          "usage_classification": "protocol",
+          "scope": "TLS transport configuration owned by the application; do not weaken certificate or hostname verification.",
+          "strategy": "Preserve the provider-selected generic TLS context so later protocol versions remain negotiable. Enforce the security property at the connection/socket layer by removing only explicit legacy protocol names (SSL variants, TLSv1, and TLSv1.0/TLSv1.1) from the provider-enabled protocols. Start from the provider's enabled protocols rather than constructing a closed TLSv1.2/TLSv1.3 allowlist, retain unknown future TLS versions, and fail closed if filtering leaves no protocol.",
+          "finding_semantics": "A literal-only rule may continue to report SSLContext('TLS') even when effective connections reject deprecated versions. Do not claim the detector is silenced unless the generated patch is rerun through the analyzer.",
+          "consumer_scope": "signature_preserving_internal_transport_change",
+          "forbidden_changes": [
+            "Do not replace the generic context with TLSv1.2 or TLSv1.3.",
+            "Do not create a closed allowlist containing only today's TLS versions.",
+            "Do not enable protocols that the provider had disabled by default.",
+            "Do not change trust managers, certificate validation, or hostname verification."
+          ],
+          "required_tests": [
+            "Legacy SSL, TLSv1, TLSv1.0, and TLSv1.1 names are removed.",
+            "TLSv1.2 and TLSv1.3 remain when originally enabled.",
+            "An unknown future TLS protocol name remains enabled.",
+            "Filtering fails closed when no acceptable protocol remains."
+          ],
+          "review_fallback": "Generate MULTI_FILE_FIX_PROPOSED_FOR_REVIEW when the local transport edit and tests are complete but endpoint/runtime validation or analyzer acceptance remains unresolved."
+        }
+      },
+      "migration_assessment": {
+        "usage_kind": "protocol",
+        "evidence": [
+          "HttpClient.Builder.build invokes SSLContext.getInstance with the literal \"TLS\".",
+          "The initialized context's socketFactory property is passed with the selected trustManager to orig.sslSocketFactory, and hostnameVerifier is passed to orig.hostnameVerifier before orig.build constructs the returned HttpClient's OkHttpClient.",
+          "The literal \"TLS\" is a documented Android SSLContext algorithm name; it is not by itself evidence of a particular negotiated TLS version.",
+          "The supplied finding establishes a source-level whitelist mismatch: the reported literal is \"TLS\", rather than either \"TLSv1.2\" or \"TLSv1.3\".",
+          "The source does not establish the effective enabled protocol set on concrete sockets or engines created for this client.",
+          "The source does not establish that TLSv1, TLSv1.0, TLSv1.1, or any SSL variant can be negotiated by an application connection.",
+          "The source does not establish a completed TLS handshake or the protocol negotiated by any connection.",
+          "Resolved call sites construct HttpClient.Builder instances and invoke this build method in synchronization, UI, setup, and resource-download paths."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Retain SSLContext(\"TLS\") and begin with each provider-created socket's enabled-protocol set. Remove only explicit legacy SSL and TLSv1/TLSv1.0/TLSv1.1 names, retain recognized and unknown non-legacy future protocol names, never enable provider-disabled protocols, and fail closed if no acceptable protocol remains.",
+        "policy_authorized": true
+      },
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "The Android instrumentation test compilation is configured as a Kotlin friend of the main module, permitting access to this file's internal top-level filtering seam.",
+        "The project's Android/Kotlin toolchain accepts nullable parameter overrides for the unannotated Java SSLSocketFactory overloads; this is the standard platform-type override form but should be compiled on the supported toolchain.",
+        "Supported TLS endpoints negotiate at least one protocol that remains provider-enabled after the per-socket legacy filtering; endpoint/runtime validation remains required.",
+        "The analyzer may continue to report the retained SSLContext.getInstance(\"TLS\") literal even though effective socket configuration rejects legacy protocols.",
+        "The coordinated production edit exposes filterEnabledTlsProtocols as the specified top-level internal function in the same package, allowing this Android test source to access it through Kotlin module friend-path configuration.",
+        "JUnit 4 APIs are available to the androidTest source set, as is customary for Android instrumentation tests.",
+        "The production filter treats every SSL-prefixed name as legacy and preserves non-legacy future TLS names such as TLSv1.4 exactly as required by the supplied contract."
+      ],
+      "review_blockers": [],
+      "required_tests": [
+        "In app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt, verify removal of representative SSL-prefixed names plus TLSv1, TLSv1.0, and TLSv1.1.",
+        "In app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt, verify TLSv1.2, TLSv1.3, and an unknown future non-legacy TLS name remain in original order and no absent provider protocol is introduced.",
+        "In app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt, verify an input containing only filtered legacy protocols fails closed with SSLException.",
+        "Verify SSL-prefixed names and TLSv1/TLSv1.0/TLSv1.1 are removed from a representative provider-enabled list.",
+        "Verify TLSv1.2, TLSv1.3, and an unknown future TLS protocol remain in original order and that no provider-disabled protocol is introduced.",
+        "Verify an all-legacy provider-enabled list throws SSLException to fail closed."
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "fix_scope": "validation_only",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "class HttpClient private constructor(\n        val okHttpClient: OkHttpClient,\n        private val certManager: CustomCertManager?\n): AutoCloseable {",
+      "corrected_method_body": "internal fun filterEnabledTlsProtocols(enabledProtocols: Array<String>): Array<String> {\n    val filteredProtocols = enabledProtocols.filterNot { protocol ->\n        protocol.startsWith(\"SSL\") ||\n                protocol == \"TLSv1\" ||\n                protocol == \"TLSv1.0\" ||\n                protocol == \"TLSv1.1\"\n    }\n\n    if (filteredProtocols.isEmpty())\n        throw SSLException(\"No supported TLS protocols remain after filtering legacy protocols\")\n\n    return filteredProtocols.toTypedArray()\n}\n\ninternal class TlsProtocolFilteringSocketFactory internal constructor(\n        private val delegate: SSLSocketFactory\n) : SSLSocketFactory() {\n\n    override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites\n\n    override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites\n\n    override fun createSocket(): Socket = configure(delegate.createSocket())\n\n    override fun createSocket(host: String?, port: Int): Socket =\n            configure(delegate.createSocket(host, port))\n\n    override fun createSocket(host: String?, port: Int, localHost: java.net.InetAddress?, localPort: Int): Socket =\n            configure(delegate.createSocket(host, port, localHost, localPort))\n\n    override fun createSocket(host: java.net.InetAddress?, port: Int): Socket =\n            configure(delegate.createSocket(host, port))\n\n    override fun createSocket(host: java.net.InetAddress?, port: Int, localHost: java.net.InetAddress?, localPort: Int): Socket =\n            configure(delegate.createSocket(host, port, localHost, localPort))\n\n    override fun createSocket(socket: Socket?, host: String?, port: Int, autoClose: Boolean): Socket =\n            configure(delegate.createSocket(socket, host, port, autoClose))\n\n    private fun configure(socket: Socket): Socket {\n        val sslSocket = socket as? SSLSocket\n                ?: throw SSLException(\"TLS socket factory created a non-SSL socket\")\n        sslSocket.enabledProtocols = filterEnabledTlsProtocols(sslSocket.enabledProtocols)\n        return sslSocket\n    }\n}\n\nclass HttpClient private constructor(\n        val okHttpClient: OkHttpClient,\n        private val certManager: CustomCertManager?\n): AutoCloseable {",
+      "finding_id": "d28032440293",
+      "branch": "fix/build-sslcontextspec-d28032440293-7704eb55e9",
+      "base_branch": "master",
+      "base_commit": "e1de5c281729e656ec755ee41f140ffe6411ade0",
+      "solution_revision": "7704eb55e9",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/com.etesync.syncadapter_20700.apk/d28032440293/7704eb55e9",
+      "base_repository_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/cloned_projects/com.etesync.syncadapter_20700.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "app/src/main/java/com/etesync/syncadapter/HttpClient.kt",
+          "symbol": "filterEnabledTlsProtocols and TlsProtocolFilteringSocketFactory",
+          "edit_kind": "declaration",
+          "original_code": "class HttpClient private constructor(\n        val okHttpClient: OkHttpClient,\n        private val certManager: CustomCertManager?\n): AutoCloseable {",
+          "corrected_code": "internal fun filterEnabledTlsProtocols(enabledProtocols: Array<String>): Array<String> {\n    val filteredProtocols = enabledProtocols.filterNot { protocol ->\n        protocol.startsWith(\"SSL\") ||\n                protocol == \"TLSv1\" ||\n                protocol == \"TLSv1.0\" ||\n                protocol == \"TLSv1.1\"\n    }\n\n    if (filteredProtocols.isEmpty())\n        throw SSLException(\"No supported TLS protocols remain after filtering legacy protocols\")\n\n    return filteredProtocols.toTypedArray()\n}\n\ninternal class TlsProtocolFilteringSocketFactory internal constructor(\n        private val delegate: SSLSocketFactory\n) : SSLSocketFactory() {\n\n    override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites\n\n    override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites\n\n    override fun createSocket(): Socket = configure(delegate.createSocket())\n\n    override fun createSocket(host: String?, port: Int): Socket =\n            configure(delegate.createSocket(host, port))\n\n    override fun createSocket(host: String?, port: Int, localHost: java.net.InetAddress?, localPort: Int): Socket =\n            configure(delegate.createSocket(host, port, localHost, localPort))\n\n    override fun createSocket(host: java.net.InetAddress?, port: Int): Socket =\n            configure(delegate.createSocket(host, port))\n\n    override fun createSocket(host: java.net.InetAddress?, port: Int, localHost: java.net.InetAddress?, localPort: Int): Socket =\n            configure(delegate.createSocket(host, port, localHost, localPort))\n\n    override fun createSocket(socket: Socket?, host: String?, port: Int, autoClose: Boolean): Socket =\n            configure(delegate.createSocket(socket, host, port, autoClose))\n\n    private fun configure(socket: Socket): Socket {\n        val sslSocket = socket as? SSLSocket\n                ?: throw SSLException(\"TLS socket factory created a non-SSL socket\")\n        sslSocket.enabledProtocols = filterEnabledTlsProtocols(sslSocket.enabledProtocols)\n        return sslSocket\n    }\n}\n\nclass HttpClient private constructor(\n        val okHttpClient: OkHttpClient,\n        private val certManager: CustomCertManager?\n): AutoCloseable {",
+          "reason": "Provides a top-level internal, non-reflective test seam and an internal delegating SSLSocketFactory. Each createSocket overload configures only the newly created socket, filtering its current provider-enabled protocol list in order. The helper removes all SSL-prefixed names and exactly TLSv1, TLSv1.0, and TLSv1.1, retains all other provider-enabled names, and throws SSLException before any enabledProtocols assignment when no acceptable protocol remains."
+        },
+        {
+          "source_file": "app/src/main/java/com/etesync/syncadapter/HttpClient.kt",
+          "symbol": "HttpClient.Builder.build",
+          "edit_kind": "method",
+          "original_code": "        fun build(): HttpClient {\n            val trustManager = certManager ?: {\n                val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())\n                factory.init(null as KeyStore?)\n                factory.trustManagers.first() as X509TrustManager\n            }()\n\n            val hostnameVerifier = certManager?.hostnameVerifier(OkHostnameVerifier)\n                    ?: OkHostnameVerifier\n\n            var keyManager: KeyManager? = null\n            certificateAlias?.let { alias ->\n                try {\n                    val context = requireNotNull(context)\n\n                    // get provider certificate and private key\n                    val certs = KeyChain.getCertificateChain(context, alias) ?: return@let\n                    val key = KeyChain.getPrivateKey(context, alias) ?: return@let\n                    logger.fine(\"Using provider certificate $alias for authentication (chain length: ${certs.size})\")\n\n                    // create Android KeyStore (performs key operations without revealing secret data to DAVx5)\n                    val keyStore = KeyStore.getInstance(\"AndroidKeyStore\")\n                    keyStore.load(null)\n\n                    // create KeyManager\n                    keyManager = object: X509ExtendedKeyManager() {\n                        override fun getServerAliases(p0: String?, p1: Array<out Principal>?): Array<String>? = null\n                        override fun chooseServerAlias(p0: String?, p1: Array<out Principal>?, p2: Socket?) = null\n\n                        override fun getClientAliases(p0: String?, p1: Array<out Principal>?) =\n                                arrayOf(alias)\n\n                        override fun chooseClientAlias(p0: Array<out String>?, p1: Array<out Principal>?, p2: Socket?) =\n                                alias\n\n                        override fun getCertificateChain(forAlias: String?) =\n                                certs.takeIf { forAlias == alias }\n\n                        override fun getPrivateKey(forAlias: String?) =\n                                key.takeIf { forAlias == alias }\n                    }\n\n                    // HTTP/2 doesn't support client certificates (yet)\n                    // see https://tools.ietf.org/html/draft-ietf-httpbis-http2-secondary-certs-04\n                    orig.protocols(listOf(Protocol.HTTP_1_1))\n                } catch (e: Exception) {\n                    logger.log(Level.SEVERE, \"Couldn't set up provider certificate authentication\", e)\n                }\n            }\n\n            val sslContext = SSLContext.getInstance(\"TLS\")\n            sslContext.init(\n                    if (keyManager != null) arrayOf(keyManager) else null,\n                    arrayOf(trustManager),\n                    null)\n            orig.sslSocketFactory(sslContext.socketFactory, trustManager)\n            orig.hostnameVerifier(hostnameVerifier)\n\n            return HttpClient(orig.build(), certManager)\n        }",
+          "corrected_code": "        fun build(): HttpClient {\n            val trustManager = certManager ?: {\n                val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())\n                factory.init(null as KeyStore?)\n                factory.trustManagers.first() as X509TrustManager\n            }()\n\n            val hostnameVerifier = certManager?.hostnameVerifier(OkHostnameVerifier)\n                    ?: OkHostnameVerifier\n\n            var keyManager: KeyManager? = null\n            certificateAlias?.let { alias ->\n                try {\n                    val context = requireNotNull(context)\n\n                    // get provider certificate and private key\n                    val certs = KeyChain.getCertificateChain(context, alias) ?: return@let\n                    val key = KeyChain.getPrivateKey(context, alias) ?: return@let\n                    logger.fine(\"Using provider certificate $alias for authentication (chain length: ${certs.size})\")\n\n                    // create Android KeyStore (performs key operations without revealing secret data to DAVx5)\n                    val keyStore = KeyStore.getInstance(\"AndroidKeyStore\")\n                    keyStore.load(null)\n\n                    // create KeyManager\n                    keyManager = object: X509ExtendedKeyManager() {\n                        override fun getServerAliases(p0: String?, p1: Array<out Principal>?): Array<String>? = null\n                        override fun chooseServerAlias(p0: String?, p1: Array<out Principal>?, p2: Socket?) = null\n\n                        override fun getClientAliases(p0: String?, p1: Array<out Principal>?) =\n                                arrayOf(alias)\n\n                        override fun chooseClientAlias(p0: Array<out String>?, p1: Array<out Principal>?, p2: Socket?) =\n                                alias\n\n                        override fun getCertificateChain(forAlias: String?) =\n                                certs.takeIf { forAlias == alias }\n\n                        override fun getPrivateKey(forAlias: String?) =\n                                key.takeIf { forAlias == alias }\n                    }\n\n                    // HTTP/2 doesn't support client certificates (yet)\n                    // see https://tools.ietf.org/html/draft-ietf-httpbis-http2-secondary-certs-04\n                    orig.protocols(listOf(Protocol.HTTP_1_1))\n                } catch (e: Exception) {\n                    logger.log(Level.SEVERE, \"Couldn't set up provider certificate authentication\", e)\n                }\n            }\n\n            val sslContext = SSLContext.getInstance(\"TLS\")\n            sslContext.init(\n                    if (keyManager != null) arrayOf(keyManager) else null,\n                    arrayOf(trustManager),\n                    null)\n            orig.sslSocketFactory(TlsProtocolFilteringSocketFactory(sslContext.socketFactory), trustManager)\n            orig.hostnameVerifier(hostnameVerifier)\n\n            return HttpClient(orig.build(), certManager)\n        }",
+          "reason": "Retains the generic TLS SSLContext and its existing key-manager/trust-manager initialization, but installs the filtering wrapper as the socket factory. The same selected trustManager remains the second sslSocketFactory argument, and the existing hostnameVerifier wiring is unchanged."
+        },
+        {
+          "source_file": "app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt",
+          "symbol": "HttpClientProtocolFilterTest",
+          "edit_kind": "create",
+          "original_code": "",
+          "corrected_code": "package com.etesync.syncadapter\n\nimport java.util.Arrays\nimport javax.net.ssl.SSLException\nimport org.junit.Assert.assertEquals\nimport org.junit.Assert.assertFalse\nimport org.junit.Assert.assertTrue\nimport org.junit.Assert.fail\nimport org.junit.Test\n\nclass HttpClientProtocolFilterTest {\n    @Test\n    fun filterEnabledTlsProtocols_removesLegacyProtocolsWithoutAddingOrReorderingProtocols() {\n        val providerEnabledProtocols = arrayOf(\n            \"SSL\",\n            \"SSLv2Hello\",\n            \"SSLv3\",\n            \"TLSv1\",\n            \"TLSv1.0\",\n            \"TLSv1.1\",\n            \"TLSv1.2\",\n            \"TLSv1.3\",\n            \"TLSv1.4\"\n        )\n\n        val filteredProtocols = filterEnabledTlsProtocols(providerEnabledProtocols)\n\n        assertEquals(\n            Arrays.asList(\"TLSv1.2\", \"TLSv1.3\", \"TLSv1.4\"),\n            filteredProtocols.toList()\n        )\n        assertTrue(filteredProtocols.size < providerEnabledProtocols.size)\n        for (protocol in filteredProtocols) {\n            assertTrue(\n                \"Filtered protocol $protocol was not enabled by the provider\",\n                providerEnabledProtocols.contains(protocol)\n            )\n        }\n        assertFalse(filteredProtocols.contains(\"TLSv1.5\"))\n    }\n\n    @Test\n    fun filterEnabledTlsProtocols_failsClosedWhenOnlyLegacyProtocolsAreEnabled() {\n        try {\n            filterEnabledTlsProtocols(\n                arrayOf(\"SSL\", \"SSLv2Hello\", \"SSLv3\", \"TLSv1\", \"TLSv1.0\", \"TLSv1.1\")\n            )\n            fail(\"Filtering an all-legacy provider protocol list must fail closed\")\n        } catch (_: SSLException) {\n            // Expected: assigning an empty or broadened protocol list is forbidden.\n        }\n    }\n}\n",
+          "reason": "Exercises the top-level internal filterEnabledTlsProtocols seam supplied by the coordinated HttpClient.kt edit. The first test verifies removal of SSL-prefixed names and TLSv1/TLSv1.0/TLSv1.1, preservation of TLSv1.2, TLSv1.3, and an unknown future TLSv1.4 name in provider order, and confirms that no absent provider protocol is introduced. The second test verifies that an all-legacy input fails with SSLException rather than yielding an empty or broadened enabled-protocol configuration."
+        },
+        {
+          "source_file": "app/src/androidTest/java/com/etesync/syncadapter/ui/setup/DavResourceFinderTest.java",
+          "symbol": "DavResourceFinderTest.initServerAndClient",
+          "edit_kind": "validation_repair",
+          "original_code": "        client = HttpClient.create(null);",
+          "corrected_code": "        client = new HttpClient.Builder(null, null, java.util.logging.Logger.getLogger(HttpClient.class.getName())).build().getOkHttpClient();",
+          "reason": "HttpClient.create(Context) no longer exists. The current API constructs an HttpClient through Builder and exposes its OkHttpClient through the generated getOkHttpClient() accessor.",
+          "original_code_sha256": "f3d46f231a3b727747e901e9813ea2fab43a03a0de9bff61108e57b8bc95ff6d"
+        },
+        {
+          "source_file": "app/src/androidTest/java/com/etesync/syncadapter/ui/setup/DavResourceFinderTest.java",
+          "symbol": "DavResourceFinderTest.TestDispatcher.dispatch",
+          "edit_kind": "validation_repair",
+          "original_code": "                App.Companion.getLog().info(\"Sending props: \" + props);",
+          "corrected_code": "                java.util.logging.Logger.getLogger(DavResourceFinderTest.class.getName()).info(\"Sending props: \" + props);",
+          "reason": "App no longer exposes a log property. Logging through the standard Java logger retains the test's informational diagnostic without depending on the removed accessor.",
+          "original_code_sha256": "4090df9a6282fd44babb31874a506e847d6e214644c6ca8ee2b1132d21f18962"
+        }
+      ],
+      "changed_files": [
+        "app/src/main/java/com/etesync/syncadapter/HttpClient.kt",
+        "app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt",
+        "app/src/androidTest/java/com/etesync/syncadapter/ui/setup/DavResourceFinderTest.java"
+      ],
+      "quality_score": 70,
+      "explanation": "### Observed dynamic-analysis failure\n\nThe dynamic-analysis run by `ape` reported (`SSLContextSpec`) while exercising `com.etesync.syncadapter.HttpClient$Builder.build`:\n\n> expecting one of {TLSv1.2, TLSv1.3} but found TLS.\n\n### Root cause\n\nA source-level literal whitelist mismatch is confirmed: HttpClient.Builder.build creates an SSLContext with the generic algorithm literal \"TLS\", rather than either listed literal \"TLSv1.2\" or \"TLSv1.3\". This confirms the bounded detector predicate mismatch, but does not establish that legacy TLS is enabled or negotiated at runtime.\n\n### Correction strategy\n\nRetain SSLContext(\"TLS\") and begin with each provider-created socket's enabled-protocol set. Remove only explicit legacy SSL and TLSv1/TLSv1.0/TLSv1.1 names, retain recognized and unknown non-legacy future protocol names, never enable provider-disabled protocols, and fail closed if no acceptable protocol remains.\n\n### Coordinated changes\n\n- `app/src/main/java/com/etesync/syncadapter/HttpClient.kt`: Provides a top-level internal, non-reflective test seam and an internal delegating SSLSocketFactory. Each createSocket overload configures only the newly created socket, filtering its current provider-enabled protocol list in order. The helper removes all SSL-prefixed names and exactly TLSv1, TLSv1.0, and TLSv1.1, retains all other provider-enabled names, and throws SSLException before any enabledProtocols assignment when no acceptable protocol remains.; Retains the generic TLS SSLContext and its existing key-manager/trust-manager initialization, but installs the filtering wrapper as the socket factory. The same selected trustManager remains the second sslSocketFactory argument, and the existing hostnameVerifier wiring is unchanged.\n- `app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt`: Exercises the top-level internal filterEnabledTlsProtocols seam supplied by the coordinated HttpClient.kt edit. The first test verifies removal of SSL-prefixed names and TLSv1/TLSv1.0/TLSv1.1, preservation of TLSv1.2, TLSv1.3, and an unknown future TLSv1.4 name in provider order, and confirms that no absent provider protocol is introduced. The second test verifies that an all-legacy input fails with SSLException rather than yielding an empty or broadened enabled-protocol configuration.\n\n### Verification included\n\n- In app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt, verify removal of representative SSL-prefixed names plus TLSv1, TLSv1.0, and TLSv1.1.\n- In app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt, verify TLSv1.2, TLSv1.3, and an unknown future non-legacy TLS name remain in original order and no absent provider protocol is introduced.\n- In app/src/androidTest/java/com/etesync/syncadapter/HttpClientProtocolFilterTest.kt, verify an input containing only filtered legacy protocols fails closed with SSLException.\n- Verify SSL-prefixed names and TLSv1/TLSv1.0/TLSv1.1 are removed from a representative provider-enabled list.\n- Verify TLSv1.2, TLSv1.3, and an unknown future TLS protocol remain in original order and that no provider-disabled protocol is introduced.\n- Verify an all-legacy provider-enabled list throws SSLException to fail closed.\n\n### Residual review requirements\n\nThe patch remains review-only until these assumptions are confirmed:\n\n- The Android instrumentation test compilation is configured as a Kotlin friend of the main module, permitting access to this file's internal top-level filtering seam.\n- The project's Android/Kotlin toolchain accepts nullable parameter overrides for the unannotated Java SSLSocketFactory overloads; this is the standard platform-type override form but should be compiled on the supported toolchain.\n- Supported TLS endpoints negotiate at least one protocol that remains provider-enabled after the per-socket legacy filtering; endpoint/runtime validation remains required.\n- The analyzer may continue to report the retained SSLContext.getInstance(\"TLS\") literal even though effective socket configuration rejects legacy protocols.\n- The coordinated production edit exposes filterEnabledTlsProtocols as the specified top-level internal function in the same package, allowing this Android test source to access it through Kotlin module friend-path configuration.\n- JUnit 4 APIs are available to the androidTest source set, as is customary for Android instrumentation tests.\n- The production filter treats every SSL-prefixed name as legacy and preserves non-legacy future TLS names such as TLSv1.4 exactly as required by the supplied contract.",
+      "applied_timestamp": "2026-08-30T01:50:26.561201+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": ":app:assembleDebugAndroidTest",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260829_224334/application_results/build_validation/d28032440293/patched_tests/logs/projects/7704eb55e9.log",
+        "finding_id": "d28032440293",
+        "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/com.etesync.syncadapter_20700.apk/d28032440293/7704eb55e9",
+        "failure_attribution": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "phases": {
+          "production": {
+            "project_name": "7704eb55e9",
+            "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/com.etesync.syncadapter_20700.apk/d28032440293/7704eb55e9",
+            "gradle_root": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/com.etesync.syncadapter_20700.apk/d28032440293/7704eb55e9",
+            "task": "assembleDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 731.66,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260829_224334/application_results/build_validation/d28032440293/production/apks/7704eb55e9/debug-app-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260829_224334/application_results/build_validation/d28032440293/production/logs/projects/7704eb55e9.log",
+            "reason": ""
+          },
+          "patched_tests": {
+            "project_name": "7704eb55e9",
+            "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/com.etesync.syncadapter_20700.apk/d28032440293/7704eb55e9",
+            "gradle_root": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/com.etesync.syncadapter_20700.apk/d28032440293/7704eb55e9",
+            "task": ":app:assembleDebugAndroidTest",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 156.68,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260829_224334/application_results/build_validation/d28032440293/patched_tests/apks/7704eb55e9/debug-app-debug-androidTest.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260829_224334/application_results/build_validation/d28032440293/patched_tests/logs/projects/7704eb55e9.log",
+            "reason": ""
+          }
+        }
+      },
+      "validation_fix": {
+        "status": "success",
+        "artifact": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260829_224334/application_results/validation_fixes/d28032440293_validation_fix.json",
+        "commit_hash": "d0dda255b946fd00fdb7bc3038a2bd84d31d67f3"
+      },
+      "commit_hash": "d0dda255b946fd00fdb7bc3038a2bd84d31d67f3"
+    }
+  ],
+  "errors": [],
+  "build_validation": {
+    "report_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260829_224334/application_results/build_validation/build_report.json",
+    "projects": 1,
+    "solutions_enriched": 1
+  }
+}

@@ -1,0 +1,351 @@
+{
+  "execution_timestamp": "2026-10-26T00:28:17.472844+00:00",
+  "workflow_status": "SUCCESS",
+  "execution_time_seconds": 0.475755,
+  "config": {
+    "error_solutions_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_orgzlyrevived_20261025/run/error_solutions",
+    "cloned_projects_dir": "/home/antonow/cognalys_work/orgzlyrevived/clones",
+    "output_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_orgzlyrevived_20261025/run/application_results",
+    "worktrees_dir": "/home/antonow/cognalys_work/orgzlyrevived/worktrees",
+    "save_backups": true,
+    "backup_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_orgzlyrevived_20261025/run/application_results/method_backups",
+    "dry_run": false,
+    "max_solutions": 0,
+    "git_user_name": "jpantonow",
+    "git_user_email": "jpantonow@gmail.com"
+  },
+  "total_solutions": 2,
+  "results": {
+    "successfully_applied": 2,
+    "failed": 0,
+    "dry_run": 0,
+    "review_only_not_applied": 0,
+    "not_applicable_to_base_branch": 0
+  },
+  "per_solution_details": [
+    {
+      "apk_name": "com.orgzlyrevived.debug_292.apk",
+      "method_name": "generateKeystoreNativeKey",
+      "csv_class": "com.orgzly.android.git.SshKey",
+      "source_file": "app/src/main/java/com/orgzly/android/git/SshKey.kt",
+      "spec": "KeyPairGeneratorSpec",
+      "error_message": "no preparation of the AlgorithmParameterSpec given to KeyPairGenerator.initialize was observed",
+      "tool": "rvsec",
+      "detector_context": {
+        "code": "KEYPAIRGENERATOR-NOBS-00",
+        "site_kind": "NOBS: a required origin was not observed (not a positive contradiction)",
+        "label": "not-observed",
+        "label_meaning": "NOT OBSERVED: the runtime monitor tracks the producers a rule requires by object identity within one process, and saw none for this object. No admitted producer was seen (e.g. SecureRandom for an IV, salt or seed; Key.getEncoded() for key bytes). The monitor cannot tell innocent cases -- bytes read back from storage, an IV parsed from the ciphertext, a producer it does not see -- from the defective one: bytes that are constants compiled into the application or derived from constants. Where the bytes come from decides it.",
+        "value": "EC",
+        "expected": "preparedEC",
+        "source_location": "SshKey.kt:202",
+        "codes": "KEYPAIRGENERATOR-NOBS-00 [not-observed] (1)",
+        "tools": "ape:sata",
+        "runtime_observation": "Reported in 1 run(s) of the app; each run starts from a clean, read-only emulator.",
+        "runtime_coverage_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_orgzlyrevived_20261025/findings_all.coverage.json"
+      },
+      "repository_guidance": [],
+      "branch_policy": {},
+      "compatibility_policy": {},
+      "migration_assessment": {
+        "usage_kind": "unknown",
+        "evidence": [
+          "generateKeystoreNativeKey obtains a java.security.KeyPairGenerator using algorithm.algorithm and the AndroidKeyStore provider, initializes it with parameterSpec, and then invokes generateKeyPair().",
+          "parameterSpec is built by KeyGenParameterSpec.Builder with KEYSTORE_ALIAS and PURPOSE_SIGN; the selected Algorithm configuration is applied before build().",
+          "The source defines an RSA configuration that calls setKeySize(3072) and an ECDSA configuration that calls setKeySize(256) and setAlgorithmParameterSpec(ECGenParameterSpec(\"secp256r1\")).",
+          "One measured execution reached the governed call with algorithm value EC.",
+          "The supplied evidence does not establish the formal preparedEC or preparedRSA predicate required by the applicable conditional CrySL requirements.",
+          "The method writes the generated public key in SSH text form to publicKeyFile; the supplied source does not establish a broader persistence or interoperability contract for a changed key-generation configuration."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "No source edit can be safely selected until an authoritative producer contract or rule establishes how a KeyGenParameterSpec obtains preparedEC[params] or preparedRSA[params]. Retain the explicit Get → Init → Gen sequence and AndroidKeyStore KeyGenParameterSpec initialization when reassessing the finding.",
+        "policy_authorized": false
+      },
+      "publication_considerations": [
+        {
+          "category": "compatibility_contract",
+          "description": "Any change to key-generation algorithm or parameters must preserve compatibility with the SSH public-key output and any external users of previously generated keys; the supplied bounded evidence does not establish that contract.",
+          "kind": "Existing key/interoperability compatibility",
+          "supporting_claim_ids": [
+            "CLM-006"
+          ]
+        },
+        {
+          "category": "runtime_behavior",
+          "description": "A reviewer must verify on supported Android runtimes that AndroidKeyStore accepts the selected RSA and EC configurations and generates usable keys. The pipeline does not run on a device or exercise provider behavior.",
+          "kind": "AndroidKeyStore provider behavior",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-003",
+            "CLM-004"
+          ]
+        }
+      ],
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "No separate authoritative parameter-spec producer contract was supplied in previous_file_contracts. This edit treats the existing Algorithm.applyToSpec lambda, which constructs the RSA and EC KeyGenParameterSpec configuration, as that producer and requires review confirmation that it is the intended approved mechanism.",
+        "KeyGenParameterSpec is expected to implement java.security.spec.AlgorithmParameterSpec on the supported Android API levels, so KeyPairGenerator.initialize(parameterSpec) continues selecting the parameter-spec overload.",
+        "androidx.test.ext:junit provides the JUnit 4 @Test annotation used by existing Android instrumentation test infrastructure.",
+        "SshKey.Algorithm.Rsa and SshKey.Algorithm.Ecdsa are the enum constants identified by the supplied previous-file contract.",
+        "The application entry point owns its keystore alias and output handling; no public API in the supplied sibling API surface permits a test to select isolated aliases/output files or retrieve the produced SSH public-key text.",
+        "A future public/package-private test seam would be required to add the requested non-empty SSH public-key text assertion without reflection or unsupported assumptions."
+      ],
+      "review_blockers": [],
+      "required_tests": [
+        "After an evidenced application output seam is available, extend this instrumentation test to use isolated aliases/output files and assert non-empty SSH public-key text."
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "stored_value_contract": {},
+      "fix_scope": "validation_only",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "    fun generateKeystoreNativeKey(algorithm: Algorithm, requireAuthentication: Boolean) {\n        delete()\n\n        // Generate Keystore-backed private key.\n        val parameterSpec =\n            KeyGenParameterSpec.Builder(KEYSTORE_ALIAS, KeyProperties.PURPOSE_SIGN).run {\n                apply(algorithm.applyToSpec)\n                if (requireAuthentication) {\n                    setUserAuthenticationRequired(true)\n                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {\n                        setUserAuthenticationParameters(AUTH_VALIDITY_DURATION, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)\n                    } else {\n                        @Suppress(\"DEPRECATION\") setUserAuthenticationValidityDurationSeconds(\n                            AUTH_VALIDITY_DURATION)\n                    }\n                }\n                build()\n            }\n        val keyPair =\n            KeyPairGenerator.getInstance(algorithm.algorithm, PROVIDER_ANDROID_KEY_STORE).run {\n                initialize(parameterSpec)\n                generateKeyPair()\n            }\n\n        // Write public key in SSH format to ssh_key.pub\n        publicKeyFile.writeText(toSshPublicKey(keyPair.public))\n\n        type = Type.KeystoreNative\n    }",
+      "corrected_method_body": "    fun generateKeystoreNativeKey(algorithm: Algorithm, requireAuthentication: Boolean) {\n        delete()\n\n        // Generate Keystore-backed private key.\n        val parameterSpec: java.security.spec.AlgorithmParameterSpec =\n            KeyGenParameterSpec.Builder(KEYSTORE_ALIAS, KeyProperties.PURPOSE_SIGN).run {\n                apply(algorithm.applyToSpec)\n                if (requireAuthentication) {\n                    setUserAuthenticationRequired(true)\n                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {\n                        setUserAuthenticationParameters(AUTH_VALIDITY_DURATION, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)\n                    } else {\n                        @Suppress(\"DEPRECATION\") setUserAuthenticationValidityDurationSeconds(\n                            AUTH_VALIDITY_DURATION)\n                    }\n                }\n                build()\n            }\n        val keyPair =\n            KeyPairGenerator.getInstance(algorithm.algorithm, PROVIDER_ANDROID_KEY_STORE).run {\n                initialize(parameterSpec)\n                generateKeyPair()\n            }\n\n        // Write public key in SSH format to ssh_key.pub\n        publicKeyFile.writeText(toSshPublicKey(keyPair.public))\n\n        type = Type.KeystoreNative\n    }",
+      "finding_id": "352f0818e1ef",
+      "branch": "fix/generatekeystorenativekey-keypairgeneratorspec-352f0818e1ef-dc799ea2ee",
+      "base_branch": "master",
+      "base_commit": "747dbb272b385f8b9f12cbffbba2bc3b91b416cd",
+      "solution_revision": "dc799ea2ee",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/home/antonow/cognalys_work/orgzlyrevived/worktrees/com.orgzlyrevived.debug_292.apk/352f0818e1ef/dc799ea2ee",
+      "base_repository_path": "/home/antonow/cognalys_work/orgzlyrevived/clones/com.orgzlyrevived.debug_292.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "app/src/main/java/com/orgzly/android/git/SshKey.kt",
+          "symbol": "SshKey.generateKeystoreNativeKey",
+          "edit_kind": "method",
+          "original_code": "    fun generateKeystoreNativeKey(algorithm: Algorithm, requireAuthentication: Boolean) {\n        delete()\n\n        // Generate Keystore-backed private key.\n        val parameterSpec =\n            KeyGenParameterSpec.Builder(KEYSTORE_ALIAS, KeyProperties.PURPOSE_SIGN).run {\n                apply(algorithm.applyToSpec)\n                if (requireAuthentication) {\n                    setUserAuthenticationRequired(true)\n                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {\n                        setUserAuthenticationParameters(AUTH_VALIDITY_DURATION, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)\n                    } else {\n                        @Suppress(\"DEPRECATION\") setUserAuthenticationValidityDurationSeconds(\n                            AUTH_VALIDITY_DURATION)\n                    }\n                }\n                build()\n            }\n        val keyPair =\n            KeyPairGenerator.getInstance(algorithm.algorithm, PROVIDER_ANDROID_KEY_STORE).run {\n                initialize(parameterSpec)\n                generateKeyPair()\n            }\n\n        // Write public key in SSH format to ssh_key.pub\n        publicKeyFile.writeText(toSshPublicKey(keyPair.public))\n\n        type = Type.KeystoreNative\n    }",
+          "corrected_code": "    fun generateKeystoreNativeKey(algorithm: Algorithm, requireAuthentication: Boolean) {\n        delete()\n\n        // Generate Keystore-backed private key.\n        val parameterSpec: java.security.spec.AlgorithmParameterSpec =\n            KeyGenParameterSpec.Builder(KEYSTORE_ALIAS, KeyProperties.PURPOSE_SIGN).run {\n                apply(algorithm.applyToSpec)\n                if (requireAuthentication) {\n                    setUserAuthenticationRequired(true)\n                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {\n                        setUserAuthenticationParameters(AUTH_VALIDITY_DURATION, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)\n                    } else {\n                        @Suppress(\"DEPRECATION\") setUserAuthenticationValidityDurationSeconds(\n                            AUTH_VALIDITY_DURATION)\n                    }\n                }\n                build()\n            }\n        val keyPair =\n            KeyPairGenerator.getInstance(algorithm.algorithm, PROVIDER_ANDROID_KEY_STORE).run {\n                initialize(parameterSpec)\n                generateKeyPair()\n            }\n\n        // Write public key in SSH format to ssh_key.pub\n        publicKeyFile.writeText(toSshPublicKey(keyPair.public))\n\n        type = Type.KeystoreNative\n    }",
+          "reason": "Explicitly carries the RSA/EC KeyGenParameterSpec produced by Algorithm.applyToSpec as an AlgorithmParameterSpec into the single AndroidKeyStore KeyPairGenerator initialization, without changing generation, authentication, alias, or persisted SSH public-key behavior."
+        }
+      ],
+      "changed_files": [
+        "app/src/main/java/com/orgzly/android/git/SshKey.kt"
+      ],
+      "quality_score": 100,
+      "explanation": "<!-- pr-title: Type the keystore parameter spec for key-pair initialization -->\nToday, `generateKeystoreNativeKey` builds a `KeyGenParameterSpec`, passes it to AndroidKeyStore `KeyPairGenerator.initialize`, and then generates the key pair. During execution, the analysis reported that it did not observe preparation of the `AlgorithmParameterSpec` supplied to `initialize`, which does not meet the `KeyPairGeneratorSpec` tool rule.\n\nI changed the local declaration to explicitly carry the built RSA/EC `KeyGenParameterSpec` as `java.security.spec.AlgorithmParameterSpec` before the single initialization call. I kept generation, authentication settings, alias, and persisted SSH public-key behavior unchanged, so the change is limited to making the parameter-spec handoff explicit.",
+      "applied_timestamp": "2026-10-26T00:28:17.315442+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": ":app:assembleFdroidDebug",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_orgzlyrevived_20261025/run/application_results/build_validation/352f0818e1ef/production/logs/projects/dc799ea2ee.log",
+        "finding_id": "352f0818e1ef",
+        "worktree_path": "/home/antonow/cognalys_work/orgzlyrevived/worktrees/com.orgzlyrevived.debug_292.apk/352f0818e1ef/dc799ea2ee",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "dc799ea2ee",
+            "project_dir": "/home/antonow/cognalys_work/orgzlyrevived/worktrees/com.orgzlyrevived.debug_292.apk/352f0818e1ef/dc799ea2ee",
+            "gradle_root": "/home/antonow/cognalys_work/orgzlyrevived/worktrees/com.orgzlyrevived.debug_292.apk/352f0818e1ef/dc799ea2ee",
+            "task": ":app:assembleFdroidDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 177.71,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_orgzlyrevived_20261025/run/application_results/build_validation/352f0818e1ef/production/apks/dc799ea2ee/app-fdroid-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_orgzlyrevived_20261025/run/application_results/build_validation/352f0818e1ef/production/logs/projects/dc799ea2ee.log",
+            "reason": ""
+          }
+        },
+        "detector_replay": {
+          "outcome": "no_detector_coverage",
+          "detector": {
+            "tool": "rvsec"
+          },
+          "detail": "no detector adapter re-runs rvsec and its specification has no Semgrep rule; whether the alert still fires was not checked, and any correctness claim has to rest on other evidence"
+        },
+        "patch_correctness": {
+          "verdict": "unverified",
+          "satisfied": [
+            "builds"
+          ],
+          "missing": [
+            "no_executable_oracle_for_this_detector"
+          ],
+          "contradicted": []
+        }
+      }
+    },
+    {
+      "apk_name": "com.orgzlyrevived.debug_292.apk",
+      "method_name": "generateKeystoreNativeKey",
+      "csv_class": "com.orgzly.android.git.SshKey",
+      "source_file": "app/src/main/java/com/orgzly/android/git/SshKey.kt",
+      "spec": "KeyPairSpec",
+      "error_message": "the observed call sequence is not one KeyPairSpec accepts and no construction of the key pair was observed",
+      "tool": "rvsec",
+      "detector_context": {
+        "code": "KEYPAIR-ORDER-01",
+        "site_kind": "ORDER: the call sequence left the rule's order automaton",
+        "label": "creation-unobserved",
+        "label_meaning": "An order failure on an object whose creation the monitor never observed; usually a gap in observation rather than a misuse.",
+        "source_location": "SshKey.kt:207",
+        "codes": "KEYPAIR-ORDER-01 [creation-unobserved] (1)",
+        "tools": "ape:sata",
+        "runtime_observation": "Reported in 1 run(s) of the app; each run starts from a clean, read-only emulator.",
+        "runtime_coverage_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_orgzlyrevived_20261025/findings_all.coverage.json"
+      },
+      "repository_guidance": [],
+      "branch_policy": {},
+      "compatibility_policy": {},
+      "migration_assessment": {
+        "usage_kind": "unknown",
+        "evidence": [
+          "KeyPairSpec is scoped to java.security.KeyPair and models its two-argument constructor plus zero-argument getPublic and getPrivate accessors.",
+          "generateKeystoreNativeKey builds a KeyGenParameterSpec, initializes a KeyPairGenerator with that specification, generates a key pair, and writes the generated result's public property in SSH format.",
+          "The supplied source does not establish a resolved KeyPairSpec-governed java.security.KeyPair event in generateKeystoreNativeKey.",
+          "The source-level keyPair.public access may be relevant to KeyPairSpec only if it resolves to java.security.KeyPair.getPublic(), which is not established by the supplied evidence."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Do not modify the key-generation sequence until compiled call binding establishes whether `keyPair.public` is the governed `java.security.KeyPair.getPublic()` event and the active KeyPairGeneratorSpec rule/configuration establishes the co-reported preparation predicate. If a governed event is confirmed, preserve the existing generator initialization-before-generation order while repairing only the rule-established missing predicate or sequence.",
+        "policy_authorized": false
+      },
+      "publication_considerations": [],
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "The intended rule-established repair is to make KeyPairGenerator preparation, initialization, KeyPair generation, and public-key access explicit rather than relying on the scoped run expression.",
+        "KeyPairGenerator.initialize(KeyGenParameterSpec), generateKeyPair(), and KeyPair.public remain available on the Android API levels supported by this source."
+      ],
+      "review_blockers": [],
+      "required_tests": [],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "stored_value_contract": {},
+      "fix_scope": "validation_only",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "    fun generateKeystoreNativeKey(algorithm: Algorithm, requireAuthentication: Boolean) {\n        delete()\n\n        // Generate Keystore-backed private key.\n        val parameterSpec =\n            KeyGenParameterSpec.Builder(KEYSTORE_ALIAS, KeyProperties.PURPOSE_SIGN).run {\n                apply(algorithm.applyToSpec)\n                if (requireAuthentication) {\n                    setUserAuthenticationRequired(true)\n                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {\n                        setUserAuthenticationParameters(AUTH_VALIDITY_DURATION, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)\n                    } else {\n                        @Suppress(\"DEPRECATION\") setUserAuthenticationValidityDurationSeconds(\n                            AUTH_VALIDITY_DURATION)\n                    }\n                }\n                build()\n            }\n        val keyPair =\n            KeyPairGenerator.getInstance(algorithm.algorithm, PROVIDER_ANDROID_KEY_STORE).run {\n                initialize(parameterSpec)\n                generateKeyPair()\n            }\n\n        // Write public key in SSH format to ssh_key.pub\n        publicKeyFile.writeText(toSshPublicKey(keyPair.public))\n\n        type = Type.KeystoreNative\n    }",
+      "corrected_method_body": "    fun generateKeystoreNativeKey(algorithm: Algorithm, requireAuthentication: Boolean) {\n        delete()\n\n        // Generate Keystore-backed private key.\n        val parameterSpec =\n            KeyGenParameterSpec.Builder(KEYSTORE_ALIAS, KeyProperties.PURPOSE_SIGN).run {\n                apply(algorithm.applyToSpec)\n                if (requireAuthentication) {\n                    setUserAuthenticationRequired(true)\n                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {\n                        setUserAuthenticationParameters(AUTH_VALIDITY_DURATION, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)\n                    } else {\n                        @Suppress(\"DEPRECATION\") setUserAuthenticationValidityDurationSeconds(\n                            AUTH_VALIDITY_DURATION)\n                    }\n                }\n                build()\n            }\n        val keyPairGenerator =\n            KeyPairGenerator.getInstance(algorithm.algorithm, PROVIDER_ANDROID_KEY_STORE)\n        keyPairGenerator.initialize(parameterSpec)\n        val keyPair = keyPairGenerator.generateKeyPair()\n        val publicKey = keyPair.public\n\n        // Write public key in SSH format to ssh_key.pub\n        publicKeyFile.writeText(toSshPublicKey(publicKey))\n\n        type = Type.KeystoreNative\n    }",
+      "finding_id": "9d46dc6ec92e",
+      "branch": "fix/generatekeystorenativekey-keypairspec-9d46dc6ec92e-3dda6793f1",
+      "base_branch": "master",
+      "base_commit": "747dbb272b385f8b9f12cbffbba2bc3b91b416cd",
+      "solution_revision": "3dda6793f1",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/home/antonow/cognalys_work/orgzlyrevived/worktrees/com.orgzlyrevived.debug_292.apk/9d46dc6ec92e/3dda6793f1",
+      "base_repository_path": "/home/antonow/cognalys_work/orgzlyrevived/clones/com.orgzlyrevived.debug_292.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "app/src/main/java/com/orgzly/android/git/SshKey.kt",
+          "symbol": "SshKey.generateKeystoreNativeKey",
+          "edit_kind": "method",
+          "original_code": "    fun generateKeystoreNativeKey(algorithm: Algorithm, requireAuthentication: Boolean) {\n        delete()\n\n        // Generate Keystore-backed private key.\n        val parameterSpec =\n            KeyGenParameterSpec.Builder(KEYSTORE_ALIAS, KeyProperties.PURPOSE_SIGN).run {\n                apply(algorithm.applyToSpec)\n                if (requireAuthentication) {\n                    setUserAuthenticationRequired(true)\n                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {\n                        setUserAuthenticationParameters(AUTH_VALIDITY_DURATION, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)\n                    } else {\n                        @Suppress(\"DEPRECATION\") setUserAuthenticationValidityDurationSeconds(\n                            AUTH_VALIDITY_DURATION)\n                    }\n                }\n                build()\n            }\n        val keyPair =\n            KeyPairGenerator.getInstance(algorithm.algorithm, PROVIDER_ANDROID_KEY_STORE).run {\n                initialize(parameterSpec)\n                generateKeyPair()\n            }\n\n        // Write public key in SSH format to ssh_key.pub\n        publicKeyFile.writeText(toSshPublicKey(keyPair.public))\n\n        type = Type.KeystoreNative\n    }",
+          "corrected_code": "    fun generateKeystoreNativeKey(algorithm: Algorithm, requireAuthentication: Boolean) {\n        delete()\n\n        // Generate Keystore-backed private key.\n        val parameterSpec =\n            KeyGenParameterSpec.Builder(KEYSTORE_ALIAS, KeyProperties.PURPOSE_SIGN).run {\n                apply(algorithm.applyToSpec)\n                if (requireAuthentication) {\n                    setUserAuthenticationRequired(true)\n                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {\n                        setUserAuthenticationParameters(AUTH_VALIDITY_DURATION, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)\n                    } else {\n                        @Suppress(\"DEPRECATION\") setUserAuthenticationValidityDurationSeconds(\n                            AUTH_VALIDITY_DURATION)\n                    }\n                }\n                build()\n            }\n        val keyPairGenerator =\n            KeyPairGenerator.getInstance(algorithm.algorithm, PROVIDER_ANDROID_KEY_STORE)\n        keyPairGenerator.initialize(parameterSpec)\n        val keyPair = keyPairGenerator.generateKeyPair()\n        val publicKey = keyPair.public\n\n        // Write public key in SSH format to ssh_key.pub\n        publicKeyFile.writeText(toSshPublicKey(publicKey))\n\n        type = Type.KeystoreNative\n    }",
+          "reason": "Makes the prepared parameter-spec provenance, generator initialization, KeyPair construction, and generated public-key access explicit while retaining initialization before generation and preserving the serialized SSH public key."
+        }
+      ],
+      "changed_files": [
+        "app/src/main/java/com/orgzly/android/git/SshKey.kt"
+      ],
+      "quality_score": 100,
+      "explanation": "<!-- pr-title: Make keystore key-pair construction explicit -->\nToday, `generateKeystoreNativeKey` builds a `KeyGenParameterSpec`, initializes a `KeyPairGenerator` inside a `run` block, generates a key pair, and writes its public key. This violates the tool’s `KeyPairSpec` usage rule because the observed sequence was not one it accepts and no key-pair construction was observed.\n\nI split generator creation, initialization, key-pair generation, and public-key access into explicit statements. This keeps initialization before generation and preserves the serialized SSH public key.",
+      "applied_timestamp": "2026-10-26T00:28:17.453382+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": ":app:assembleFdroidDebug",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_orgzlyrevived_20261025/run/application_results/build_validation/9d46dc6ec92e/production/logs/projects/3dda6793f1.log",
+        "finding_id": "9d46dc6ec92e",
+        "worktree_path": "/home/antonow/cognalys_work/orgzlyrevived/worktrees/com.orgzlyrevived.debug_292.apk/9d46dc6ec92e/3dda6793f1",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "3dda6793f1",
+            "project_dir": "/home/antonow/cognalys_work/orgzlyrevived/worktrees/com.orgzlyrevived.debug_292.apk/9d46dc6ec92e/3dda6793f1",
+            "gradle_root": "/home/antonow/cognalys_work/orgzlyrevived/worktrees/com.orgzlyrevived.debug_292.apk/9d46dc6ec92e/3dda6793f1",
+            "task": ":app:assembleFdroidDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 108.59,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_orgzlyrevived_20261025/run/application_results/build_validation/9d46dc6ec92e/production/apks/3dda6793f1/app-fdroid-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_orgzlyrevived_20261025/run/application_results/build_validation/9d46dc6ec92e/production/logs/projects/3dda6793f1.log",
+            "reason": ""
+          }
+        },
+        "detector_replay": {
+          "outcome": "no_detector_coverage",
+          "detector": {
+            "tool": "rvsec"
+          },
+          "detail": "no detector adapter re-runs rvsec and its specification has no Semgrep rule; whether the alert still fires was not checked, and any correctness claim has to rest on other evidence"
+        },
+        "patch_correctness": {
+          "verdict": "unverified",
+          "satisfied": [
+            "builds"
+          ],
+          "missing": [
+            "no_executable_oracle_for_this_detector"
+          ],
+          "contradicted": []
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "build_validation": {
+    "report_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_orgzlyrevived_20261025/run/application_results/build_validation/build_report.json",
+    "projects": 2,
+    "solutions_enriched": 2
+  }
+}

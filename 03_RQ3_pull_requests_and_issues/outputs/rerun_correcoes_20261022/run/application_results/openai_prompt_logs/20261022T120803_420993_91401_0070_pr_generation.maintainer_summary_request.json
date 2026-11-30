@@ -1,0 +1,39 @@
+{
+  "trace_version": 2,
+  "call_id": "20261022T120803_420993_91401_0070_pr_generation.maintainer_summary",
+  "parent_call_id": "",
+  "stage": "pr_generation.maintainer_summary",
+  "recorded_at": "2026-10-22T12:08:03",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "pr_maintainer_summary",
+  "json_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "summary": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "title",
+      "summary"
+    ]
+  },
+  "instructions": "You write the title and a short, first-person Markdown summary (2-3 short paragraphs, no headings, under 150 words) for a pull request that a human contributor is opening after personally reviewing this code. Lead with what the code does today, explain the rule it violates in plain language, then say what changed and why it is safe. Do not call it a vulnerability unless the supplied evidence confirms real impact, do not invent impact, and do not describe the work as automated or produced by a pipeline -- write as the person who did the review. Use the words a developer of this app would use: no evidence or claim ids, and none of the words governed, predicate, adjudication, coordinated, finalized, deterministic or fail-closed. The title says what the change does, in the imperative and under 70 characters (e.g. 'Disallow mixed content in the WebViews'), never just 'Fix <method>'.",
+  "input": "Write the pull request summary for this finalized, evidence-grounded fix. Use only the supplied facts; do not add claims unsupported by them. Describe the code in coordinated_edits (original_code -> corrected_code): that is what is published. When rule_accepts is not empty, those are exactly the values the rule accepts: never say it accepts only some of them. stated_after_summary is printed right after your summary; do not repeat it, and when it is not empty keep your summary under 100 words. planned_strategy was written before the edits were validated and may have been revised; where it and the edits differ, the edits are right. The rule is the analysis tool's usage rule named by spec, not something the app or its project requires: never call it the app's requirement or policy.\n\n{\"error_message\":\"the observed call sequence is not one KeyStoreSpec accepts\",\"tool\":\"ape:sata\",\"spec\":\"KeyStoreSpec\",\"method_name\":\"getAndroidSecretKey\",\"csv_class\":\"de.jepfa.yapm.service.secret.SecretService\",\"confirmed_cause\":\"The reported order requirement is violated: after KeyStore.getInstance and load on the same androidKeyStore field, getAndroidSecretKey reads the alias with getEntry and obtains the SecretKey from SecretKeyEntry, but never performs the GetKey event required after optional GetEntry by the KeyStoreSpec read branch (CLM-002, CLM-003).\",\"planned_strategy\":\"Retain the AndroidKeyStore provider selection and replace the read path that obtains a SecretKey through getEntry(...)/SecretKeyEntry.getSecretKey() with the KeyStore getKey(...) read event after load. This removes the reported order violation without substituting an incompatible JCEKS/JKS/PKCS12-style keystore type.\",\"rule_accepts\":[],\"stated_after_summary\":[],\"coordinated_edits\":[{\"source_file_path\":\"app/src/main/java/de/jepfa/yapm/service/secret/SecretService.kt\",\"reason\":\"Uses KeyStore.getKey for the existing Android secret-key lookup after load(null), while retaining the prior fallback that initializes a key when an existing SecretKey is unavailable and preserving the public method signature and holder construction.\",\"original_code\":\"    fun getAndroidSecretKey(androidKey: AndroidKey, context: Context): SecretKeyHolder {\\n        androidKeyStore.load(null)\\n        val entry: KeyStore.Entry? = androidKeyStore.getEntry(androidKey.alias, null)\\n\\n        val sk = (entry as? KeyStore.SecretKeyEntry)?.secretKey ?: initAndroidSecretKey(androidKey, context)\\n\\n        return SecretKeyHolder(sk, DEFAULT_CIPHER_ALGORITHM, androidKey, context)\\n    }\",\"corrected_code\":\"    fun getAndroidSecretKey(androidKey: AndroidKey, context: Context): SecretKeyHolder {\\n        androidKeyStore.load(null)\\n        val sk = androidKeyStore.getKey(androidKey.alias, null) as? SecretKey\\n            ?: initAndroidSecretKey(androidKey, context)\\n\\n        return SecretKeyHolder(sk, DEFAULT_CIPHER_ALGORITHM, androidKey, context)\\n    }\"}]}",
+  "context": {
+    "finding_id": "de.jepfa.yapm.service.secret.SecretService:::getAndroidSecretKey:::KeyStoreSpec:::InvalidSequenceOfMethodCalls:::the observed call sequence is not one KeyStoreSpec accepts",
+    "prompt_version": "pr-maintainer-summary-v2"
+  },
+  "input_sha256": "dfe2522abf4dc57a1fa0ce6893905bf0cfed0c68fc05a3eacb9d77098f4f2370"
+}

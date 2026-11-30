@@ -1,0 +1,510 @@
+{
+  "execution_timestamp": "2026-10-22T15:12:37.418577+00:00",
+  "workflow_status": "SUCCESS",
+  "execution_time_seconds": 1.307346,
+  "config": {
+    "error_solutions_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rerun_correcoes_20261022/run/error_solutions",
+    "cloned_projects_dir": "/home/antonow/cognalys_work/rerun_correcoes/clones",
+    "output_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rerun_correcoes_20261022/run/application_results",
+    "worktrees_dir": "/home/antonow/cognalys_work/rerun_correcoes/finding_worktrees",
+    "save_backups": true,
+    "backup_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rerun_correcoes_20261022/run/application_results/method_backups",
+    "dry_run": false,
+    "max_solutions": 0,
+    "git_user_name": "jpantonow",
+    "git_user_email": "jpantonow@gmail.com"
+  },
+  "total_solutions": 2,
+  "results": {
+    "successfully_applied": 2,
+    "failed": 0,
+    "dry_run": 0,
+    "review_only_not_applied": 0,
+    "not_applicable_to_base_branch": 0
+  },
+  "per_solution_details": [
+    {
+      "apk_name": "de.jepfa.yapm.debug_202006.apk",
+      "method_name": "getAndroidSecretKey",
+      "csv_class": "de.jepfa.yapm.service.secret.SecretService",
+      "source_file": "app/src/main/java/de/jepfa/yapm/service/secret/SecretService.kt",
+      "spec": "KeyStoreSpec",
+      "error_message": "the observed call sequence is not one KeyStoreSpec accepts",
+      "tool": "ape:sata",
+      "detector_context": {
+        "code": "KEYSTORE-ORDER-00",
+        "source_location": "SecretService.kt:512",
+        "codes": "KEYSTORE-ORDER-00 (4)",
+        "tools": "ape:sata, monkey:fast",
+        "runtime_observation": "Reported in 2 run(s) of the app; each run starts from a clean, read-only emulator."
+      },
+      "repository_guidance": [],
+      "branch_policy": {},
+      "compatibility_policy": {},
+      "migration_assessment": {
+        "usage_kind": "persistence",
+        "evidence": [
+          "`getAndroidSecretKey` calls `load(null)` and then `getEntry(androidKey.alias, null)` on `androidKeyStore`; it returns a `SecretKeyHolder` using either the retrieved `SecretKeyEntry` key or a key created by `initAndroidSecretKey`.",
+          "KeyStoreSpec governs `java.security.KeyStore`, allows only JCEKS, JKS, DKS, PKCS11, and PKCS12 as factory type arguments, and defines its accepted order as `Get, Load, ((GetEntry?, GetKey) | (SetEntry, Store))*`.",
+          "The supplied runtime measurement records the detector report at the target source location in two clean, read-only emulator runs, but does not identify the source expression producing a value or establish impact."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Retain the AndroidKeyStore provider selection and replace the read path that obtains a SecretKey through getEntry(...)/SecretKeyEntry.getSecretKey() with the KeyStore getKey(...) read event after load. This removes the reported order violation without substituting an incompatible JCEKS/JKS/PKCS12-style keystore type.",
+        "policy_authorized": false,
+        "usage_grounded_by": {
+          "path": "app/src/main/java/de/jepfa/yapm/ui/createvault/CreateVaultEnterPinFragment.kt",
+          "line": 73,
+          "statement": "args.putString(ARG_ENC_PIN, encPin.toBase64String())",
+          "kind": "persistence",
+          "basis": "the value becomes part of a stored file, database or preferences name, or is written to storage",
+          "reached_through": "assigned to encPin"
+        }
+      },
+      "publication_considerations": [
+        {
+          "category": "runtime_behavior",
+          "description": "The source establishes the API order and return abstraction, but not Android provider behavior for the revised retrieval call across deployed environments.",
+          "kind": "Verify on supported Android runtime/provider combinations that retrieving the existing AndroidKeyStore secret-key entry with getKey after load succeeds and yields the same usable key behavior as the current getEntry/SecretKeyEntry path. The automated pipeline builds and compiles tests but does not run instrumentation or device tests.",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-003"
+          ]
+        }
+      ],
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "androidKeyStore is the java.security.KeyStore instance initialized for AndroidKeyStore, so getKey(alias, null) is the intended governed KeyStore read event.",
+        "A non-SecretKey returned for the configured Android AES alias should follow the existing missing-key recovery behavior by initializing a replacement key."
+      ],
+      "review_blockers": [],
+      "required_tests": [],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "stored_value_contract": {
+        "version": 1,
+        "status": "partial",
+        "entries": [],
+        "required_paths": [],
+        "limitations": [
+          "persistence sink identity could not be resolved",
+          "no preference entry resolved from the observed persistence sinks"
+        ],
+        "unresolved_sinks": [
+          {
+            "path": "app/src/main/java/de/jepfa/yapm/ui/createvault/CreateVaultEnterPinFragment.kt",
+            "line": 73,
+            "operation": "putString",
+            "storage_expression": "args",
+            "key_expression": "ARG_ENC_PIN",
+            "storage": "",
+            "key": "",
+            "value_expression": "encPin.toBase64String()",
+            "statement": "args.putString(ARG_ENC_PIN, encPin.toBase64String())",
+            "derivation": ""
+          }
+        ],
+        "unresolved_readers": [],
+        "source_hashes": {},
+        "bound": "Lexical preference accessors with unique declarations; unresolved identities and index limits are explicit."
+      },
+      "fix_scope": "validation_only",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "    fun getAndroidSecretKey(androidKey: AndroidKey, context: Context): SecretKeyHolder {\n        androidKeyStore.load(null)\n        val entry: KeyStore.Entry? = androidKeyStore.getEntry(androidKey.alias, null)\n\n        val sk = (entry as? KeyStore.SecretKeyEntry)?.secretKey ?: initAndroidSecretKey(androidKey, context)\n\n        return SecretKeyHolder(sk, DEFAULT_CIPHER_ALGORITHM, androidKey, context)\n    }",
+      "corrected_method_body": "    fun getAndroidSecretKey(androidKey: AndroidKey, context: Context): SecretKeyHolder {\n        androidKeyStore.load(null)\n        val sk = androidKeyStore.getKey(androidKey.alias, null) as? SecretKey\n            ?: initAndroidSecretKey(androidKey, context)\n\n        return SecretKeyHolder(sk, DEFAULT_CIPHER_ALGORITHM, androidKey, context)\n    }",
+      "finding_id": "1381cd4ddb3f",
+      "branch": "fix/getandroidsecretkey-keystorespec-1381cd4ddb3f-64fe2f73d8",
+      "base_branch": "master",
+      "base_commit": "c12d9b5a6044355da668413cfaee738c212c7815",
+      "solution_revision": "64fe2f73d8",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/home/antonow/cognalys_work/rerun_correcoes/finding_worktrees/de.jepfa.yapm.debug_202006.apk/1381cd4ddb3f/64fe2f73d8",
+      "base_repository_path": "/home/antonow/cognalys_work/rerun_correcoes/clones/de.jepfa.yapm.debug_202006.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "app/src/main/java/de/jepfa/yapm/service/secret/SecretService.kt",
+          "symbol": "SecretService.getAndroidSecretKey",
+          "edit_kind": "method",
+          "original_code": "    fun getAndroidSecretKey(androidKey: AndroidKey, context: Context): SecretKeyHolder {\n        androidKeyStore.load(null)\n        val entry: KeyStore.Entry? = androidKeyStore.getEntry(androidKey.alias, null)\n\n        val sk = (entry as? KeyStore.SecretKeyEntry)?.secretKey ?: initAndroidSecretKey(androidKey, context)\n\n        return SecretKeyHolder(sk, DEFAULT_CIPHER_ALGORITHM, androidKey, context)\n    }",
+          "corrected_code": "    fun getAndroidSecretKey(androidKey: AndroidKey, context: Context): SecretKeyHolder {\n        androidKeyStore.load(null)\n        val sk = androidKeyStore.getKey(androidKey.alias, null) as? SecretKey\n            ?: initAndroidSecretKey(androidKey, context)\n\n        return SecretKeyHolder(sk, DEFAULT_CIPHER_ALGORITHM, androidKey, context)\n    }",
+          "reason": "Uses KeyStore.getKey for the existing Android secret-key lookup after load(null), while retaining the prior fallback that initializes a key when an existing SecretKey is unavailable and preserving the public method signature and holder construction."
+        }
+      ],
+      "changed_files": [
+        "app/src/main/java/de/jepfa/yapm/service/secret/SecretService.kt"
+      ],
+      "quality_score": 100,
+      "explanation": "<!-- pr-title: Use KeyStore.getKey to read Android secret keys -->\nI found that `getAndroidSecretKey` loads the Android keystore and reads an alias through `getEntry`, extracting the key from `SecretKeyEntry`. That call sequence does not meet the `KeyStoreSpec` usage rule: the read branch requires `getKey` after loading the keystore.\n\nI replaced the entry lookup with `getKey(androidKey.alias, null)` and retained the `SecretKey` cast, key-initialization fallback, method signature, and `SecretKeyHolder` construction. This keeps the existing behavior when no usable secret key is returned while using the required key-read call.",
+      "applied_timestamp": "2026-10-22T15:12:37.207806+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": "assembleDebug",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rerun_correcoes_20261022/run/application_results/build_validation/1381cd4ddb3f/production/logs/projects/64fe2f73d8.log",
+        "finding_id": "1381cd4ddb3f",
+        "worktree_path": "/home/antonow/cognalys_work/rerun_correcoes/finding_worktrees/de.jepfa.yapm.debug_202006.apk/1381cd4ddb3f/64fe2f73d8",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "64fe2f73d8",
+            "project_dir": "/home/antonow/cognalys_work/rerun_correcoes/finding_worktrees/de.jepfa.yapm.debug_202006.apk/1381cd4ddb3f/64fe2f73d8",
+            "gradle_root": "/home/antonow/cognalys_work/rerun_correcoes/finding_worktrees/de.jepfa.yapm.debug_202006.apk/1381cd4ddb3f/64fe2f73d8",
+            "task": "assembleDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 158.43,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rerun_correcoes_20261022/run/application_results/build_validation/1381cd4ddb3f/production/apks/64fe2f73d8/app-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rerun_correcoes_20261022/run/application_results/build_validation/1381cd4ddb3f/production/logs/projects/64fe2f73d8.log",
+            "reason": ""
+          }
+        },
+        "finding_revalidation": {
+          "status": "not_supported",
+          "validation_level": "source_predicate",
+          "analyzer_rerun_required": true,
+          "reason": "detector message has no literal found/allowlist predicate"
+        },
+        "detector_replay": {
+          "outcome": "no_detector_coverage",
+          "detector": {
+            "tool": "ape:sata"
+          },
+          "detail": "no detector adapter re-runs ape:sata and its specification has no Semgrep rule; whether the alert still fires was not checked, and any correctness claim has to rest on other evidence"
+        },
+        "patch_correctness": {
+          "verdict": "unverified",
+          "satisfied": [
+            "builds"
+          ],
+          "missing": [
+            "no_executable_oracle_for_this_detector",
+            "regression_suite_not_run"
+          ],
+          "contradicted": []
+        }
+      }
+    },
+    {
+      "apk_name": "systems.sieber.droid_scep_7.apk",
+      "method_name": "CertReq",
+      "csv_class": "systems.sieber.droid_scep.ScepClient",
+      "source_file": "app/src/main/java/systems/sieber/droid_scep/ScepClient.java",
+      "spec": "KeyPairGeneratorSpec",
+      "error_message": "invalid key size for algorithm RSA",
+      "tool": "ape",
+      "detector_context": {
+        "code": "KEYPAIRGENERATOR-KEYSIZE-00",
+        "site_kind": "KEYSIZE: a key size the rule does not admit for that algorithm",
+        "label": "violation",
+        "label_meaning": "A value check of the rule fired: an algorithm, key size, protocol, keystore type or other constraint outside what the rule admits, a required origin positively contradicted, or a forbidden call. The value seen and the admitted values are in value/expected.",
+        "value": "8192",
+        "expected": "the key size the expert KeyPairGenerator.crysl declares for RSA",
+        "source_location": "ScepClient.java:125",
+        "runtime_observation": "Reported in 1 run(s) of the app; each run starts from a clean, read-only emulator."
+      },
+      "repository_guidance": [],
+      "branch_policy": {},
+      "compatibility_policy": {},
+      "migration_assessment": {
+        "usage_kind": "unknown",
+        "evidence": [
+          "`ScepClient.CertReq` uses the governed JCA type `java.security.KeyPairGenerator` and requests the RSA algorithm.",
+          "`CertReq` initializes the RSA key-pair generator with its `isKeyLen` method parameter before invoking `genKeyPair()`.",
+          "In one measured application run, the value 8192 reached the governed key-size call at `ScepClient.java:125`.",
+          "The observed 8192-bit RSA initialization does not meet the supplied KeyPairGenerator specification's RSA key-size condition, which permits only 3072 or 4096.",
+          "The generated key pair's public key is used in certificate and PKCS#10 request construction, while its private key is used for signing, SCEP enrollment, and the returned response object.",
+          "The supplied repository contains two resolved callers of `ScepClient.CertReq`: `CertInstaller` and `ScepFragment`."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Keep provider-neutral `KeyPairGenerator.getInstance(\"RSA\")` usage and enforce the supplied rule's RSA integer-key-size set `{3072, 4096}` at the configuration/initialization boundary. Align the resolved spinner and application-restriction paths with that boundary validation. A deployment reviewer must approve which permitted size is used for enrollment; do not pin a provider.",
+        "policy_authorized": false
+      },
+      "publication_considerations": [
+        {
+          "category": "compatibility_contract",
+          "description": "Changing the observed 8192-bit enrollment key size may change what external enrollment and certificate consumers receive. The source confirms use in certificate requests, signing, enrollment, and the returned response, but does not establish external acceptance. Build, unit tests, Android-test-source compilation, and source recheck cannot establish this contract.",
+          "kind": "External enrollment compatibility must be preserved: a reviewer must approve a permitted RSA size, 3072 or 4096, that the deployment CA, SCEP service, and downstream certificate/key consumers accept.",
+          "supporting_claim_ids": [
+            "KG-004",
+            "KG-005"
+          ]
+        },
+        {
+          "category": "maintainer_decision",
+          "description": "The supplied rule authorizes the permitted set but does not select its deployment-appropriate member. The automated pipeline cannot make this deployment-specific decision.",
+          "kind": "A maintainer or deployment reviewer must select and approve the intended compliant configured value, 3072 or 4096, and the resulting enrollment behavior.",
+          "supporting_claim_ids": [
+            "KG-004",
+            "KG-006"
+          ]
+        },
+        {
+          "category": "runtime_behavior",
+          "description": "The source does not explicitly select a provider, and the bounded evidence does not establish Android runtime provider behavior. The pipeline does not run instrumentation or a device/provider diagnostic.",
+          "kind": "The selected Android runtime provider must successfully initialize and generate an RSA key pair at the reviewer-approved permitted size.",
+          "supporting_claim_ids": [
+            "KG-001",
+            "KG-004"
+          ]
+        }
+      ],
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "CertInstaller and ScepFragment will use ScepClient.verifyRsaKeySize(int) at their configuration boundaries and report its IllegalArgumentException without selecting a replacement key size.",
+        "Rejecting previously configured unsupported RSA sizes is authorized by the governed key-size constraint; persisted file-format behavior is unchanged.",
+        "The configured rsa-key-length application restriction and the default_rsa_len resource are deployment configuration outside this authorized source edit. Reviewers must ensure their offered/default enrollment value is 3072 or 4096 before rollout.",
+        "ScepClient.verifyRsaKeySize(int), provided by the coordinated ScepClient edit, returns only 3072 or 4096 unchanged and throws IllegalArgumentException for all other values.",
+        "The spinner's existing adapter exposes numeric RSA key-size items via getItem(i).toString(); nonnumeric or null items are intentionally excluded as unsupported.",
+        "The existing spinner adapter can be wrapped while forwarding its view creation and data-observer behavior, preserving its established presentation for the remaining permitted entries.",
+        "The runtime-provided ScepClient.verifyRsaKeySize(int) contract returns only 3072 or 4096 unchanged and throws IllegalArgumentException for all other values."
+      ],
+      "review_blockers": [
+        {
+          "code": "REJECTS_CALLER_SUPPLIED_VALUE",
+          "path": "app/src/main/java/systems/sieber/droid_scep/ScepClient.java",
+          "details": [
+            "the patch makes the method reject values its callers may already pass -- a user setting, a stored record or a protocol field -- so existing users stop working: keySize: if (keySize != 3072 && keySize != 4096) -> throw new IllegalArgumentException(                             + keySize);. Keep accepting the values existing callers supply (for example keep the old value working for stored data while new data uses a compliant one), or decide that no client-only fix is safe."
+          ],
+          "maintainer_decides": true
+        }
+      ],
+      "required_tests": [],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": [
+          {
+            "code": "REJECTS_CALLER_SUPPLIED_VALUE",
+            "path": "app/src/main/java/systems/sieber/droid_scep/ScepClient.java",
+            "details": [
+              "the patch makes the method reject values its callers may already pass -- a user setting, a stored record or a protocol field -- so existing users stop working: keySize: if (keySize != 3072 && keySize != 4096) -> throw new IllegalArgumentException(                             + keySize);. Keep accepting the values existing callers supply (for example keep the old value working for stored data while new data uses a compliant one), or decide that no client-only fix is safe."
+            ],
+            "maintainer_decides": true
+          }
+        ]
+      },
+      "stored_value_contract": {},
+      "fix_scope": "validation_only",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "        // generate key\n        KeyPairGenerator keyGen = KeyPairGenerator.getInstance(\"RSA\");\n        keyGen.initialize(isKeyLen);\n        KeyPair keyPair = keyGen.genKeyPair();\n",
+      "corrected_method_body": "        // generate key\n        KeyPairGenerator keyGen = KeyPairGenerator.getInstance(\"RSA\");\n        int verifiedKeyLength = verifyRsaKeySize(isKeyLen);\n        keyGen.initialize(verifiedKeyLength);\n        KeyPair keyPair = keyGen.genKeyPair();\n",
+      "finding_id": "9215f97597a6",
+      "branch": "fix/certreq-keypairgeneratorspec-9215f97597a6-1ff20f6ba2",
+      "base_branch": "master",
+      "base_commit": "d8e13b746f1028116f847f36afc249011ac93498",
+      "solution_revision": "1ff20f6ba2",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/home/antonow/cognalys_work/rerun_correcoes/finding_worktrees/systems.sieber.droid_scep_7.apk/9215f97597a6/1ff20f6ba2",
+      "base_repository_path": "/home/antonow/cognalys_work/rerun_correcoes/clones/systems.sieber.droid_scep_7.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "app/src/main/java/systems/sieber/droid_scep/ScepClient.java",
+          "symbol": "ScepClient.verifyRsaKeySize",
+          "edit_kind": "declaration",
+          "original_code": "    public static class CertReqResponse {\n        CertStore mCertStore;\n        PrivateKey mPrivKey;\n        public CertReqResponse(CertStore certStore, PrivateKey privKey) {\n            mCertStore = certStore;\n            mPrivKey = privKey;\n        }\n    }\n",
+          "corrected_code": "    public static class CertReqResponse {\n        CertStore mCertStore;\n        PrivateKey mPrivKey;\n        public CertReqResponse(CertStore certStore, PrivateKey privKey) {\n            mCertStore = certStore;\n            mPrivKey = privKey;\n        }\n    }\n\n    public static int verifyRsaKeySize(int keySize) {\n        if(keySize != 3072 && keySize != 4096) {\n            throw new IllegalArgumentException(\"Unsupported RSA key size: \" + keySize);\n        }\n        return keySize;\n    }\n",
+          "reason": "Exposes the shared verifier for both enrollment callers. It preserves permitted caller-supplied values unchanged and explicitly rejects every other size."
+        },
+        {
+          "source_file": "app/src/main/java/systems/sieber/droid_scep/ScepClient.java",
+          "symbol": "ScepClient.CertReq",
+          "edit_kind": "method",
+          "original_code": "        // generate key\n        KeyPairGenerator keyGen = KeyPairGenerator.getInstance(\"RSA\");\n        keyGen.initialize(isKeyLen);\n        KeyPair keyPair = keyGen.genKeyPair();\n",
+          "corrected_code": "        // generate key\n        KeyPairGenerator keyGen = KeyPairGenerator.getInstance(\"RSA\");\n        int verifiedKeyLength = verifyRsaKeySize(isKeyLen);\n        keyGen.initialize(verifiedKeyLength);\n        KeyPair keyPair = keyGen.genKeyPair();\n",
+          "reason": "Validates the supplied key size before governed generator initialization while preserving provider-neutral RSA acquisition and the get → initialize → generate sequence. An unsupported 8192-bit input cannot reach initialization."
+        },
+        {
+          "source_file": "app/src/main/java/systems/sieber/droid_scep/CertInstaller.java",
+          "symbol": "CertInstaller.doWork()",
+          "edit_kind": "method",
+          "original_code": "    @Override\n    public Result doWork() {\n        if(Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {\n            Log.w(TAG, \"Auto enrollment is only supported on API level 21 or higher.\");\n            return Result.failure();\n        }\n\n        Context c = getApplicationContext();\n        RestrictionsManager restrictionsMgr = (RestrictionsManager) c.getSystemService(Context.RESTRICTIONS_SERVICE);\n        Bundle appRestrictions = restrictionsMgr.getApplicationRestrictions();\n        int renewDays = appRestrictions.getInt(\"renew-days\", Integer.parseInt(c.getString(R.string.default_renew_days)));\n        String url = appRestrictions.getString(\"scep-url\");\n        String alias = appRestrictions.getString(\"keystore-alias\");\n        String caFingerprint = appRestrictions.getString(\"ca-fingerprint\");\n        String subjectDn = appRestrictions.getString(\"subject-dn\");\n        String upn = appRestrictions.getString(\"upn\");\n        String enrollmentChallenge = appRestrictions.getString(\"enrollment-challenge\", \"\");\n        String enrollmentProfile = appRestrictions.getString(\"enrollment-profile\", \"\");\n        int rsaKeyLenInt = appRestrictions.getInt(\"rsa-key-length\", Integer.parseInt(c.getString(R.string.default_rsa_len)));\n\n        if(!appRestrictions.getBoolean(\"auto-enroll\", false)\n                || url == null || url.isEmpty()\n                || subjectDn == null || subjectDn.isEmpty()\n                || alias == null || alias.isEmpty()) {\n            Log.i(TAG, \"No auto enroll: disabled or config missing\");\n            return Result.success();\n        }\n\n        Log.d(TAG, \"Starting work...\");\n        mPolicyManager = (DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE);\n        // mPolicyManager.hasKeyPair(alias) requires API level 31...\n        X509Certificate[] chain = null;\n        try {\n            chain = KeyChain.getCertificateChain(c, alias);\n        } catch(KeyChainException | InterruptedException e) {\n            Log.d(TAG, e.getMessage());\n            //return Result.failure();\n        }\n        if(chain != null && chain.length > 0 && renewDays > 0) {\n            // check if existing cert needs renewal\n            long expiresInDays = TimeUnit.DAYS.convert(chain[0].getNotAfter().getTime() - (new Date()).getTime(), TimeUnit.MILLISECONDS);\n            if(expiresInDays < renewDays) {\n                // request or poll new cert\n                requestScep(url, subjectDn, upn, enrollmentChallenge, caFingerprint, enrollmentProfile, rsaKeyLenInt, alias);\n            } else {\n                Log.i(TAG, alias+\" expires on \"+chain[0].getNotAfter().toString());\n            }\n        } else {\n            // request or poll new cert\n            requestScep(url, subjectDn, upn, enrollmentChallenge, caFingerprint, enrollmentProfile, rsaKeyLenInt, alias);\n        }\n\n        // indicate whether the work finished successfully with the Result\n        return Result.success();\n    }",
+          "corrected_code": "    @Override\n    public Result doWork() {\n        if(Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {\n            Log.w(TAG, \"Auto enrollment is only supported on API level 21 or higher.\");\n            return Result.failure();\n        }\n\n        Context c = getApplicationContext();\n        RestrictionsManager restrictionsMgr = (RestrictionsManager) c.getSystemService(Context.RESTRICTIONS_SERVICE);\n        Bundle appRestrictions = restrictionsMgr.getApplicationRestrictions();\n        int renewDays = appRestrictions.getInt(\"renew-days\", Integer.parseInt(c.getString(R.string.default_renew_days)));\n        String url = appRestrictions.getString(\"scep-url\");\n        String alias = appRestrictions.getString(\"keystore-alias\");\n        String caFingerprint = appRestrictions.getString(\"ca-fingerprint\");\n        String subjectDn = appRestrictions.getString(\"subject-dn\");\n        String upn = appRestrictions.getString(\"upn\");\n        String enrollmentChallenge = appRestrictions.getString(\"enrollment-challenge\", \"\");\n        String enrollmentProfile = appRestrictions.getString(\"enrollment-profile\", \"\");\n        int rsaKeyLenInt = appRestrictions.getInt(\"rsa-key-length\", Integer.parseInt(c.getString(R.string.default_rsa_len)));\n\n        if(!appRestrictions.getBoolean(\"auto-enroll\", false)\n                || url == null || url.isEmpty()\n                || subjectDn == null || subjectDn.isEmpty()\n                || alias == null || alias.isEmpty()) {\n            Log.i(TAG, \"No auto enroll: disabled or config missing\");\n            return Result.success();\n        }\n\n        try {\n            ScepClient.verifyRsaKeySize(rsaKeyLenInt);\n        } catch(IllegalArgumentException e) {\n            Log.e(TAG, \"Unsupported RSA key length configured: \" + rsaKeyLenInt);\n            return Result.failure();\n        }\n\n        Log.d(TAG, \"Starting work...\");\n        mPolicyManager = (DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE);\n        // mPolicyManager.hasKeyPair(alias) requires API level 31...\n        X509Certificate[] chain = null;\n        try {\n            chain = KeyChain.getCertificateChain(c, alias);\n        } catch(KeyChainException | InterruptedException e) {\n            Log.d(TAG, e.getMessage());\n            //return Result.failure();\n        }\n        if(chain != null && chain.length > 0 && renewDays > 0) {\n            // check if existing cert needs renewal\n            long expiresInDays = TimeUnit.DAYS.convert(chain[0].getNotAfter().getTime() - (new Date()).getTime(), TimeUnit.MILLISECONDS);\n            if(expiresInDays < renewDays) {\n                // request or poll new cert\n                requestScep(url, subjectDn, upn, enrollmentChallenge, caFingerprint, enrollmentProfile, rsaKeyLenInt, alias);\n            } else {\n                Log.i(TAG, alias+\" expires on \"+chain[0].getNotAfter().toString());\n            }\n        } else {\n            // request or poll new cert\n            requestScep(url, subjectDn, upn, enrollmentChallenge, caFingerprint, enrollmentProfile, rsaKeyLenInt, alias);\n        }\n\n        // indicate whether the work finished successfully with the Result\n        return Result.success();\n    }",
+          "reason": "Invoke the coordinated shared verifier at the active application-restriction configuration boundary. This preserves permitted configured values exactly while reporting and preventing unsupported values from reaching enrollment."
+        },
+        {
+          "source_file": "app/src/main/java/systems/sieber/droid_scep/ScepFragment.java",
+          "symbol": "ScepFragment imports",
+          "edit_kind": "declaration",
+          "original_code": "import java.io.OutputStream;\n",
+          "corrected_code": "import java.io.OutputStream;\nimport java.util.ArrayList;\n",
+          "reason": "Adds the collection type used by the filtering spinner adapter without introducing an external dependency."
+        },
+        {
+          "source_file": "app/src/main/java/systems/sieber/droid_scep/ScepFragment.java",
+          "symbol": "ScepFragment.unsupportedRsaKeySize",
+          "edit_kind": "declaration",
+          "original_code": "    Spinner spinnerKeyLen;\n    String keystoreAlias;\n",
+          "corrected_code": "    Spinner spinnerKeyLen;\n    String keystoreAlias;\n    private String unsupportedRsaKeySize;\n",
+          "reason": "Retains an invalid persisted or managed key-size value long enough to report it after the spinner has been filtered, rather than silently replacing that configuration."
+        },
+        {
+          "source_file": "app/src/main/java/systems/sieber/droid_scep/ScepFragment.java",
+          "symbol": "ScepFragment.onViewCreated RSA key-size configuration",
+          "edit_kind": "method",
+          "original_code": "            // apply MDM policies\n            applyPolicies();\n",
+          "corrected_code": "            // apply MDM policies\n            applyPolicies();\n            restrictRsaKeySizeSpinner();\n",
+          "reason": "Filters the completed saved-settings and MDM-policy spinner configuration so only verifier-approved values remain selectable before the user can submit enrollment."
+        },
+        {
+          "source_file": "app/src/main/java/systems/sieber/droid_scep/ScepFragment.java",
+          "symbol": "ScepFragment.onPause",
+          "edit_kind": "method",
+          "original_code": "    @Override\n    public void onPause() {\n        super.onPause();\n\n        // save settings\n        SharedPreferences.Editor edit = sharedPrefSettings.edit();\n        edit.putString(\"scep-url\", editTextUrl.getText().toString());\n        edit.putBoolean(\"save-to-file\", radioButtonSaveToFile.isChecked());\n        edit.putString(\"subject-dn\", editTextCommonName.getText().toString());\n        edit.putString(\"upn\", editTextUpn.getText().toString());\n        edit.putString(\"enrollment-challenge\", editTextEnrollmentChallenge.getText().toString());\n        edit.putString(\"enrollment-profile\", editTextEnrollmentProfile.getText().toString());\n        edit.putInt(\"rsa-key-length\", Integer.parseInt(String.valueOf(spinnerKeyLen.getSelectedItem())));\n        edit.apply();\n    }\n",
+          "corrected_code": "    @Override\n    public void onPause() {\n        super.onPause();\n\n        // save settings\n        SharedPreferences.Editor edit = sharedPrefSettings.edit();\n        edit.putString(\"scep-url\", editTextUrl.getText().toString());\n        edit.putBoolean(\"save-to-file\", radioButtonSaveToFile.isChecked());\n        edit.putString(\"subject-dn\", editTextCommonName.getText().toString());\n        edit.putString(\"upn\", editTextUpn.getText().toString());\n        edit.putString(\"enrollment-challenge\", editTextEnrollmentChallenge.getText().toString());\n        edit.putString(\"enrollment-profile\", editTextEnrollmentProfile.getText().toString());\n        try {\n            int selectedKeySize = ScepClient.verifyRsaKeySize(\n                    Integer.parseInt(String.valueOf(spinnerKeyLen.getSelectedItem()))\n            );\n            edit.putInt(\"rsa-key-length\", selectedKeySize);\n        } catch(IllegalArgumentException e) {\n            CommonDialog.show(activity, e.getClass().getName(), \"Unsupported RSA key size\", CommonDialog.Icon.ERROR, false);\n        }\n        edit.apply();\n    }\n",
+          "reason": "Prevents an unsupported or malformed spinner value from being persisted as the next enrollment configuration, while leaving the previous stored value intact and reporting the problem."
+        },
+        {
+          "source_file": "app/src/main/java/systems/sieber/droid_scep/ScepFragment.java",
+          "symbol": "ScepFragment.setSpinnerDefault and RSA key-size filtering adapter",
+          "edit_kind": "method",
+          "original_code": "    private void setSpinnerDefault(Spinner s, String def) {\n        SpinnerAdapter adapter = s.getAdapter();\n        for(int i = 0; i < adapter.getCount(); i++) {\n            if(adapter.getItem(i).toString().equals(def)) {\n                s.setSelection(i);\n            }\n        }\n    }\n",
+          "corrected_code": "    private void setSpinnerDefault(Spinner s, String def) {\n        try {\n            ScepClient.verifyRsaKeySize(Integer.parseInt(def));\n        } catch(IllegalArgumentException e) {\n            unsupportedRsaKeySize = def;\n            return;\n        }\n\n        SpinnerAdapter adapter = s.getAdapter();\n        for(int i = 0; i < adapter.getCount(); i++) {\n            if(adapter.getItem(i).toString().equals(def)) {\n                s.setSelection(i);\n            }\n        }\n    }\n\n    private void restrictRsaKeySizeSpinner() {\n        SpinnerAdapter adapter = spinnerKeyLen.getAdapter();\n        if(adapter == null) {\n            spinnerKeyLen.setEnabled(false);\n            buttonRequest.setEnabled(false);\n            CommonDialog.show(activity, IllegalArgumentException.class.getName(), \"No supported RSA key sizes are available\", CommonDialog.Icon.ERROR, false);\n            return;\n        }\n\n        Object selectedItem = spinnerKeyLen.getSelectedItem();\n        String selectedKeySize = selectedItem == null ? null : selectedItem.toString();\n        boolean selectedKeySizeSupported = false;\n        if(selectedKeySize != null) {\n            try {\n                ScepClient.verifyRsaKeySize(Integer.parseInt(selectedKeySize));\n                selectedKeySizeSupported = true;\n            } catch(IllegalArgumentException e) {\n                if(unsupportedRsaKeySize == null) {\n                    unsupportedRsaKeySize = selectedKeySize;\n                }\n            }\n        }\n\n        ArrayList<Integer> permittedPositions = new ArrayList<>();\n        for(int i = 0; i < adapter.getCount(); i++) {\n            Object item = adapter.getItem(i);\n            if(item == null) continue;\n            try {\n                ScepClient.verifyRsaKeySize(Integer.parseInt(item.toString()));\n                permittedPositions.add(i);\n            } catch(IllegalArgumentException e) {\n                // Unsupported entries must not remain selectable.\n            }\n        }\n\n        if(permittedPositions.isEmpty()) {\n            spinnerKeyLen.setEnabled(false);\n            buttonRequest.setEnabled(false);\n            CommonDialog.show(activity, IllegalArgumentException.class.getName(), \"No supported RSA key sizes are available\", CommonDialog.Icon.ERROR, false);\n            return;\n        }\n\n        spinnerKeyLen.setAdapter(new PermittedRsaKeySizeAdapter(adapter, permittedPositions));\n        if(selectedKeySizeSupported) {\n            setSpinnerDefault(spinnerKeyLen, selectedKeySize);\n        }\n        if(unsupportedRsaKeySize != null) {\n            CommonDialog.show(activity, IllegalArgumentException.class.getName(), \"Unsupported RSA key size: \" + unsupportedRsaKeySize, CommonDialog.Icon.ERROR, false);\n        }\n    }\n\n    private static class PermittedRsaKeySizeAdapter implements SpinnerAdapter {\n        private final SpinnerAdapter adapter;\n        private final ArrayList<Integer> permittedPositions;\n\n        PermittedRsaKeySizeAdapter(SpinnerAdapter adapter, ArrayList<Integer> permittedPositions) {\n            this.adapter = adapter;\n            this.permittedPositions = permittedPositions;\n        }\n\n        @Override\n        public int getCount() {\n            return permittedPositions.size();\n        }\n\n        @Override\n        public Object getItem(int position) {\n            return adapter.getItem(permittedPositions.get(position));\n        }\n\n        @Override\n        public long getItemId(int position) {\n            return adapter.getItemId(permittedPositions.get(position));\n        }\n\n        @Override\n        public boolean hasStableIds() {\n            return adapter.hasStableIds();\n        }\n\n        @Override\n        public View getView(int position, View convertView, ViewGroup parent) {\n            return adapter.getView(permittedPositions.get(position), convertView, parent);\n        }\n\n        @Override\n        public View getDropDownView(int position, View convertView, ViewGroup parent) {\n            return adapter.getDropDownView(permittedPositions.get(position), convertView, parent);\n        }\n\n        @Override\n        public void registerDataSetObserver(android.database.DataSetObserver observer) {\n            adapter.registerDataSetObserver(observer);\n        }\n\n        @Override\n        public void unregisterDataSetObserver(android.database.DataSetObserver observer) {\n            adapter.unregisterDataSetObserver(observer);\n        }\n\n        @Override\n        public int getItemViewType(int position) {\n            return adapter.getItemViewType(permittedPositions.get(position));\n        }\n\n        @Override\n        public int getViewTypeCount() {\n            return adapter.getViewTypeCount();\n        }\n\n        @Override\n        public boolean isEmpty() {\n            return permittedPositions.isEmpty();\n        }\n\n        @Override\n        public boolean areAllItemsEnabled() {\n            return adapter.areAllItemsEnabled();\n        }\n\n        @Override\n        public boolean isEnabled(int position) {\n            return adapter.isEnabled(permittedPositions.get(position));\n        }\n    }\n",
+          "reason": "Validates configured defaults through ScepClient, preserves the existing adapter's item rendering while exposing only verifier-approved entries, reports stale or managed invalid values, and disables enrollment if no permitted choice is available."
+        },
+        {
+          "source_file": "app/src/main/java/systems/sieber/droid_scep/ScepFragment.java",
+          "symbol": "ScepFragment.request",
+          "edit_kind": "method",
+          "original_code": "    private void request() {\n        buttonRequest.setEnabled(false);\n        buttonRequest.setText(getString(R.string.please_wait));\n\n        CharSequence sURI = editTextUrl.getText();\n        int isKeyLen = Integer.parseInt(String.valueOf(spinnerKeyLen.getSelectedItem()));\n\n        // enable some policies\n        StrictMode.ThreadPolicy policy = new StrictMode.ThreadPolicy.Builder().permitAll().build();\n        StrictMode.setThreadPolicy(policy);\n\n        AsyncTask.execute(new Runnable() {\n            @Override\n            public void run() {\n                try {\n                    ScepClient.CertReqResponse r = ScepClient.CertReq(\n                            sURI.toString(),\n                            editTextCommonName.getText().toString(),\n                            editTextUpn.getText().toString(),\n                            editTextEnrollmentChallenge.getText().toString(),\n                            editTextCaFingerprint.getText().toString().replace(\" \", \"\").trim(),\n                            editTextEnrollmentProfile.getText().toString(),\n                            isKeyLen\n                    );\n                    byte[] keystore = ScepClient.certResponse2pkcs12(\n                            r.mCertStore, r.mPrivKey,\n                            keystoreAlias, editTextKeystorePassword.getText().toString()\n                    );\n\n                    // import into system/user keystore\n                    activity.runOnUiThread(new Runnable() {\n                        @Override\n                        public void run() {\n                            installCert(keystore, keystoreAlias);\n                        }\n                    });\n\n                } catch(ScepClient.RequestPendingException e) {\n                    SharedPreferences.Editor editor = sharedPrefTemp.edit();\n                    editor.putString(\"cert\", e.getCertPem());\n                    editor.putString(\"key\", e.getKeyPem());\n                    editor.putString(\"tid\", e.getTransactionId());\n                    editor.apply();\n                    activity.runOnUiThread(new Runnable() {\n                        @Override\n                        public void run() {\n                            CommonDialog.show(activity, e.getClass().getName(), getString(R.string.request_pending_help), CommonDialog.Icon.WARN, false);\n                            editTextTransactionId.setText(e.getTransactionId());\n                        }\n                    });\n\n                } catch(ScepClient.BadRequestException e) {\n                    e.printStackTrace();\n                    activity.runOnUiThread(new Runnable() {\n                        @Override\n                        public void run() {\n                            CommonDialog.show(activity, e.getClass().getName(), getString(R.string.bad_request_help), CommonDialog.Icon.ERROR, false);\n                        }\n                    });\n\n                } catch(Exception e) {\n                    e.printStackTrace();\n                    activity.runOnUiThread(new Runnable() {\n                        @Override\n                        public void run() {\n                            CommonDialog.show(activity, e.getClass().getName(), e.getMessage(), CommonDialog.Icon.ERROR, false);\n                        }\n                    });\n\n                } finally {\n                    activity.runOnUiThread(new Runnable() {\n                        @Override\n                        public void run() {\n                            buttonRequest.setEnabled(true);\n                            buttonRequest.setText(getString(R.string.request));\n                        }\n                    });\n                }\n            }\n        });\n    }\n",
+          "corrected_code": "    private void request() {\n        final int isKeyLen;\n        try {\n            isKeyLen = ScepClient.verifyRsaKeySize(\n                    Integer.parseInt(String.valueOf(spinnerKeyLen.getSelectedItem()))\n            );\n        } catch(IllegalArgumentException e) {\n            CommonDialog.show(activity, e.getClass().getName(), \"Unsupported RSA key size\", CommonDialog.Icon.ERROR, false);\n            return;\n        }\n\n        buttonRequest.setEnabled(false);\n        buttonRequest.setText(getString(R.string.please_wait));\n\n        CharSequence sURI = editTextUrl.getText();\n\n        // enable some policies\n        StrictMode.ThreadPolicy policy = new StrictMode.ThreadPolicy.Builder().permitAll().build();\n        StrictMode.setThreadPolicy(policy);\n\n        AsyncTask.execute(new Runnable() {\n            @Override\n            public void run() {\n                try {\n                    ScepClient.CertReqResponse r = ScepClient.CertReq(\n                            sURI.toString(),\n                            editTextCommonName.getText().toString(),\n                            editTextUpn.getText().toString(),\n                            editTextEnrollmentChallenge.getText().toString(),\n                            editTextCaFingerprint.getText().toString().replace(\" \", \"\").trim(),\n                            editTextEnrollmentProfile.getText().toString(),\n                            isKeyLen\n                    );\n                    byte[] keystore = ScepClient.certResponse2pkcs12(\n                            r.mCertStore, r.mPrivKey,\n                            keystoreAlias, editTextKeystorePassword.getText().toString()\n                    );\n\n                    // import into system/user keystore\n                    activity.runOnUiThread(new Runnable() {\n                        @Override\n                        public void run() {\n                            installCert(keystore, keystoreAlias);\n                        }\n                    });\n\n                } catch(ScepClient.RequestPendingException e) {\n                    SharedPreferences.Editor editor = sharedPrefTemp.edit();\n                    editor.putString(\"cert\", e.getCertPem());\n                    editor.putString(\"key\", e.getKeyPem());\n                    editor.putString(\"tid\", e.getTransactionId());\n                    editor.apply();\n                    activity.runOnUiThread(new Runnable() {\n                        @Override\n                        public void run() {\n                            CommonDialog.show(activity, e.getClass().getName(), getString(R.string.request_pending_help), CommonDialog.Icon.WARN, false);\n                            editTextTransactionId.setText(e.getTransactionId());\n                        }\n                    });\n\n                } catch(ScepClient.BadRequestException e) {\n                    e.printStackTrace();\n                    activity.runOnUiThread(new Runnable() {\n                        @Override\n                        public void run() {\n                            CommonDialog.show(activity, e.getClass().getName(), getString(R.string.bad_request_help), CommonDialog.Icon.ERROR, false);\n                        }\n                    });\n\n                } catch(Exception e) {\n                    e.printStackTrace();\n                    activity.runOnUiThread(new Runnable() {\n                        @Override\n                        public void run() {\n                            CommonDialog.show(activity, e.getClass().getName(), e.getMessage(), CommonDialog.Icon.ERROR, false);\n                        }\n                    });\n\n                } finally {\n                    activity.runOnUiThread(new Runnable() {\n                        @Override\n                        public void run() {\n                            buttonRequest.setEnabled(true);\n                            buttonRequest.setText(getString(R.string.request));\n                        }\n                    });\n                }\n            }\n        });\n    }\n",
+          "reason": "Calls the shared verifier before disabling the request control or starting the background enrollment task, so stale or otherwise invalid values are reported and cannot reach CertReq; permitted values are forwarded unchanged."
+        },
+        {
+          "source_file": "app/src/main/java/systems/sieber/droid_scep/ScepFragment.java",
+          "symbol": "PermittedRsaKeySizeAdapter",
+          "edit_kind": "validation_repair",
+          "original_code": "\n        @Override\n        public boolean areAllItemsEnabled() {\n            return adapter.areAllItemsEnabled();\n        }\n\n        @Override\n        public boolean isEnabled(int position) {\n            return adapter.isEnabled(permittedPositions.get(position));\n        }",
+          "occurrences": 1,
+          "corrected_code": "",
+          "reason": "SpinnerAdapter does not declare areAllItemsEnabled or isEnabled, and the wrapped SpinnerAdapter type has no such methods. Removing these invalid overrides resolves all supplied compiler diagnostics without changing the permitted-item filtering.",
+          "original_code_sha256": "2f6dd4b5511cc807d0650f1c186e6fe96f820123b4c98cc00e2ed8c0e32ded08"
+        }
+      ],
+      "changed_files": [
+        "app/src/main/java/systems/sieber/droid_scep/ScepClient.java",
+        "app/src/main/java/systems/sieber/droid_scep/CertInstaller.java",
+        "app/src/main/java/systems/sieber/droid_scep/ScepFragment.java"
+      ],
+      "quality_score": 100,
+      "explanation": "<!-- pr-title: Validate RSA key sizes before enrollment -->\nI found that enrollment passed the configured RSA key size directly to `KeyPairGenerator.initialize(int)`. A measured 8192-bit value reached that call, even though the analysis tool’s RSA rule permits 3072 and 4096.\n\nI added a shared RSA key-size check before key generation and applied it to the enrollment UI, saved settings, spinner choices, and application restrictions. Unsupported or malformed values are reported and cannot start enrollment; permitted values are preserved unchanged. The provider-neutral RSA generator flow remains unchanged.",
+      "applied_timestamp": "2026-10-22T15:12:37.412390+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": ":app:assembleGoogleDebug",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rerun_correcoes_20261022/run/application_results/build_validation/9215f97597a6/production/logs/projects/1ff20f6ba2.log",
+        "finding_id": "9215f97597a6",
+        "worktree_path": "/home/antonow/cognalys_work/rerun_correcoes/finding_worktrees/systems.sieber.droid_scep_7.apk/9215f97597a6/1ff20f6ba2",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "1ff20f6ba2",
+            "project_dir": "/home/antonow/cognalys_work/rerun_correcoes/finding_worktrees/systems.sieber.droid_scep_7.apk/9215f97597a6/1ff20f6ba2",
+            "gradle_root": "/home/antonow/cognalys_work/rerun_correcoes/finding_worktrees/systems.sieber.droid_scep_7.apk/9215f97597a6/1ff20f6ba2",
+            "task": ":app:assembleGoogleDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 74.22,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rerun_correcoes_20261022/run/application_results/build_validation/9215f97597a6/production/apks/1ff20f6ba2/droid_scep.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rerun_correcoes_20261022/run/application_results/build_validation/9215f97597a6/production/logs/projects/1ff20f6ba2.log",
+            "reason": "",
+            "incremental_after_failed_build": true
+          }
+        },
+        "finding_revalidation": {
+          "status": "not_supported",
+          "validation_level": "source_predicate",
+          "analyzer_rerun_required": true,
+          "reason": "detector message has no literal found/allowlist predicate"
+        },
+        "detector_replay": {
+          "outcome": "no_detector_coverage",
+          "detector": {
+            "tool": "ape"
+          },
+          "detail": "no detector adapter re-runs ape and its specification has no Semgrep rule; whether the alert still fires was not checked, and any correctness claim has to rest on other evidence"
+        },
+        "patch_correctness": {
+          "verdict": "unverified",
+          "satisfied": [
+            "builds"
+          ],
+          "missing": [
+            "no_executable_oracle_for_this_detector",
+            "regression_suite_not_run"
+          ],
+          "contradicted": []
+        }
+      },
+      "commit_hash": "573dcd44032119e33eda21444524f2a8baa1a720",
+      "validation_fix": {
+        "status": "success",
+        "artifact": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rerun_correcoes_20261022/run/application_results/validation_fixes/9215f97597a6_validation_fix.json",
+        "commit_hash": "573dcd44032119e33eda21444524f2a8baa1a720"
+      }
+    }
+  ],
+  "errors": [],
+  "build_validation": {
+    "report_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rerun_correcoes_20261022/run/application_results/build_validation/build_report.json",
+    "projects": 2,
+    "solutions_enriched": 1
+  }
+}

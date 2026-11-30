@@ -1,0 +1,277 @@
+{
+  "execution_timestamp": "2026-10-31T21:39:43.536977+00:00",
+  "workflow_status": "SUCCESS",
+  "execution_time_seconds": 2.258802,
+  "config": {
+    "error_solutions_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/run_v8/error_solutions",
+    "cloned_projects_dir": "/home/antonow/cognalys_work/grocy_v8/clones",
+    "output_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/run_v8/application_results",
+    "worktrees_dir": "/home/antonow/cognalys_work/grocy_v8/worktrees",
+    "save_backups": true,
+    "backup_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/run_v8/application_results/method_backups",
+    "dry_run": false,
+    "max_solutions": 0,
+    "git_user_name": "jpantonow",
+    "git_user_email": "jpantonow@gmail.com"
+  },
+  "total_solutions": 1,
+  "results": {
+    "successfully_applied": 1,
+    "failed": 0,
+    "dry_run": 0,
+    "review_only_not_applied": 0,
+    "not_applicable_to_base_branch": 0
+  },
+  "per_solution_details": [
+    {
+      "apk_name": "xyz.zedler.patrick.grocy.debug_64.apk",
+      "method_name": "load",
+      "csv_class": "xyz.zedler.patrick.grocy.ssl.ikm.X509KeyStoreFile",
+      "source_file": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+      "spec": "KeyStoreSpec",
+      "error_message": "the observed call sequence is not one KeyStoreSpec accepts",
+      "tool": "rvsec",
+      "detector_context": {
+        "code": "KEYSTORE-ORDER-00",
+        "site_kind": "ORDER: the call sequence left the rule's order automaton",
+        "label": "sequence",
+        "label_meaning": "The calls on the object left the order the rule admits.",
+        "source_location": "X509KeyStoreFile.java:97",
+        "codes": "KEYSTORE-ORDER-00 [sequence] (8)",
+        "tools": "ape:sata, monkey:fast",
+        "runtime_observation": "Reported in 2 run(s) of the app; each run starts from a clean, read-only emulator.",
+        "runtime_coverage_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/findings_all.coverage.json"
+      },
+      "repository_guidance": [
+        {
+          "path": "README.md",
+          "content": "## Contribution\n\nIf you run into a bug or miss a feature, please [open an issue](https://github.com/patzly/grocy-android/issues) in this repository. If you have a good knowledge of Java, pull requests are highly appreciated!\n\nLike the grocy project, Grocy Android can be translated, too. The main language is English, but I also maintain the German translation because it's my mother tongue.\nYou can help translate this project at [Transifex](https://app.transifex.com/patzly/grocy-android), if your language is incomplete, contains typos or is not available yet. Translations which reached a completion level of 80% will be included in releases.  \n\nThanks for your contributions!"
+        }
+      ],
+      "branch_policy": {},
+      "compatibility_policy": {},
+      "migration_assessment": {
+        "usage_kind": "persistence",
+        "evidence": [
+          "The reviewed load method uses java.security.KeyStore.getInstance(\"BKS\") and invokes the resolved KeyStore.load(InputStream, char[]) overload on the resulting field-held object.",
+          "KeyStoreSpec governs java.security.KeyStore and defines the admitted protocol as Get, Load, followed by zero or more modeled read or write repetitions.",
+          "The reviewed load method contains the modeled source order Get, Load, Load for the same keyStore field, which is outside the specified protocol.",
+          "The supplied runtime observations establish that the line-97 governed call was reported in two runs, but do not establish provider support or successful completion of the KeyStore operations."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Keep the existing BKS format and existing password/entry handling. Make initialization from an absent file and loading an existing file mutually exclusive so a single KeyStore instance receives only one Load, and avoid persisting an empty initialized keystore before an entry has been written. This preserves the format of subsequently persisted nonempty keystores while requiring review of the observable timing of file creation.",
+        "policy_authorized": false,
+        "usage_grounded_by": {
+          "path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+          "line": 85,
+          "statement": "keyStore.load(null, null);",
+          "kind": "persistence",
+          "basis": "the value is a key into a store, preferences, repository or DAO: data saved under the old key is no longer found",
+          "reached_through": "resolved call site"
+        }
+      },
+      "publication_considerations": [
+        {
+          "category": "compatibility_contract",
+          "description": "A reviewer must confirm that callers or external consumers do not rely on load(true) creating and persisting an empty BKS file before the first entry is stored. The proposed order-compliant behavior defers that observable file creation; the examined scope does not establish the persisted-file contract.",
+          "kind": "empty-keystore persistence contract",
+          "supporting_claim_ids": [
+            "claim-source-order-defect",
+            "claim-runtime-limit"
+          ]
+        },
+        {
+          "category": "runtime_behavior",
+          "description": "Validate on a deployed Android/BKS-provider environment that the absent-file path remains usable through the first entry write and a subsequent reload, and that an existing BKS file still loads. The pipeline does not run instrumentation tests or exercise the provider on a device.",
+          "kind": "BKS provider behavior",
+          "supporting_claim_ids": [
+            "claim-runtime-limit",
+            "claim-governed-api"
+          ]
+        }
+      ],
+      "publication_blocker_record": {
+        "decision": "FIX_SUPPORTED",
+        "blockers": [
+          {
+            "category": "compatibility_contract",
+            "kind": "empty-keystore persistence contract",
+            "description": "A reviewer must confirm that callers or external consumers do not rely on load(true) creating and persisting an empty BKS file before the first entry is stored. The proposed order-compliant behavior defers that observable file creation; the examined scope does not establish the persisted-file contract.",
+            "discharged_by_pipeline_validation": false
+          },
+          {
+            "category": "runtime_behavior",
+            "kind": "BKS provider behavior",
+            "description": "Validate on a deployed Android/BKS-provider environment that the absent-file path remains usable through the first entry write and a subsequent reload, and that an existing BKS file still loads. The pipeline does not run instrumentation tests or exercise the provider on a device.",
+            "discharged_by_pipeline_validation": false
+          }
+        ],
+        "discharged_blockers": [],
+        "evidence_gap_promoted": [],
+        "plan_publication_blockers": [
+          "Confirm that no caller or external consumer relies on load(true) creating and persisting an empty BKS file before any entry is written; the repaired lifecycle defers that observable file creation.",
+          "On a deployed Android environment with the app's BKS provider, validate: (1) an existing BKS file loads and its entries remain retrievable, and (2) an absent-file initialization can store a first entry and subsequently reload it.",
+          "Because repository_has_test_source_set is false, reviewer checklist: run the patched module Gradle build, unit-test task, Android-test source compilation, and deterministic source-level recheck for both KeyStoreSpec order predicates.",
+          "Because repository_has_test_source_set is false, reviewer checklist: exercise existing-file loading and entry retrieval, plus absent-file initialization followed by first-entry storage and reload, using the deployed BKS provider."
+        ],
+        "behavior_review": {
+          "status": "reviewed",
+          "review_contract_version": 14,
+          "regression_count": 0,
+          "patch_has_no_effect": false
+        }
+      },
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "The file existence check and subsequent keystore operation retain the existing filesystem race characteristics; a file removed after the existing-file branch is selected still causes loading to fail.",
+        "An absent keystore with createNew=false continues to fail with KeyStoreException, now explicitly before attempting FileInputStream construction."
+      ],
+      "review_blockers": [],
+      "required_tests": [],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "stored_value_contract": {
+        "version": 1,
+        "status": "not_modelled",
+        "entries": [],
+        "required_paths": [],
+        "limitations": [],
+        "unresolved_sinks": [],
+        "unresolved_readers": [],
+        "unmodelled_sinks": [
+          {
+            "path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+            "line": 85,
+            "statement": "keyStore.load(null, null);",
+            "readers": []
+          },
+          {
+            "path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+            "line": 97,
+            "statement": "keyStore.load(is, password.toCharArray());",
+            "readers": []
+          }
+        ],
+        "source_hashes": {},
+        "bound": "Lexical preference accessors with unique declarations; unresolved identities and index limits are explicit. Other persistence sinks are listed with the statements naming the same constant or literal, unmodelled."
+      },
+      "fix_scope": "review_only",
+      "applied_for_validation": true,
+      "review_contract_version": 14,
+      "pr_attribution": {},
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "  /**\n   * Load keystore from file using password\n   *\n   * @param createNew create file with empty keystore if it does not exist; fail otherwise\n   */\n  public void load(boolean createNew) throws IOException, KeyStoreException {\n    loadedVersion = -1;\n    Log.d(TAG, \"load(file=\" + file + \", createNew=\" + createNew + \")\");\n    // Initialize empty keystore\n    keyStore = KeyStore.getInstance(\"BKS\");\n    try {\n      keyStore.load(null, null);\n    } catch (NoSuchAlgorithmException | CertificateException | IOException e) {\n      throw new KeyStoreException(\"Could not create empty keystore\");\n    }\n    // Save new keystore if file does not exist\n    if (!file.exists() && createNew) {\n      save();\n    }\n    // Load keystore from file\n    InputStream is = null;\n    try {\n      is = new java.io.FileInputStream(file);\n      keyStore.load(is, password.toCharArray());\n      // Get loaded version from shared preferences\n      if (sharedPrefs != null) {\n        loadedVersion = sharedPrefs.getLong(sharedPrefVersionKey(), -1);\n      }\n    } catch (NoSuchAlgorithmException | CertificateException | IOException e) {\n      throw new KeyStoreException(\"Could not load keystore from file\", e);\n    } finally {\n      if (is != null) {\n        try {\n          is.close();\n        } catch (IOException e) {\n          Log.w(TAG, \"load(file=\" + file + \") - exception closing input stream\", e);\n        }\n      }\n    }\n  }",
+      "corrected_method_body": "  /**\n   * Load keystore from file using password\n   *\n   * @param createNew create file with empty keystore if it does not exist; fail otherwise\n   */\n  public void load(boolean createNew) throws IOException, KeyStoreException {\n    loadedVersion = -1;\n    Log.d(TAG, \"load(file=\" + file + \", createNew=\" + createNew + \")\");\n    keyStore = KeyStore.getInstance(\"BKS\");\n    if (!file.exists()) {\n      if (!createNew) {\n        throw new KeyStoreException(\n            \"Could not load keystore from file\", new java.io.FileNotFoundException(file.toString()));\n      }\n      // Initialize empty keystore\n      try {\n        keyStore.load(null, null);\n      } catch (NoSuchAlgorithmException | CertificateException | IOException e) {\n        throw new KeyStoreException(\"Could not create empty keystore\");\n      }\n      return;\n    }\n    // Load keystore from file\n    InputStream is = null;\n    try {\n      is = new java.io.FileInputStream(file);\n      keyStore.load(is, password.toCharArray());\n      // Get loaded version from shared preferences\n      if (sharedPrefs != null) {\n        loadedVersion = sharedPrefs.getLong(sharedPrefVersionKey(), -1);\n      }\n    } catch (NoSuchAlgorithmException | CertificateException | IOException e) {\n      throw new KeyStoreException(\"Could not load keystore from file\", e);\n    } finally {\n      if (is != null) {\n        try {\n          is.close();\n        } catch (IOException e) {\n          Log.w(TAG, \"load(file=\" + file + \") - exception closing input stream\", e);\n        }\n      }\n    }\n  }",
+      "finding_id": "efa4a0003ff0",
+      "branch": "fix/load-keystorespec-efa4a0003ff0-cab22cb529",
+      "base_branch": "master",
+      "base_commit": "8921b9f8b6e72fa1df9963594dd8843451c4e46a",
+      "solution_revision": "cab22cb529",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/home/antonow/cognalys_work/grocy_v8/worktrees/xyz.zedler.patrick.grocy.debug_64.apk/efa4a0003ff0/cab22cb529",
+      "base_repository_path": "/home/antonow/cognalys_work/grocy_v8/clones/xyz.zedler.patrick.grocy.debug_64.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+          "symbol": "load",
+          "edit_kind": "method",
+          "original_code": "  /**\n   * Load keystore from file using password\n   *\n   * @param createNew create file with empty keystore if it does not exist; fail otherwise\n   */\n  public void load(boolean createNew) throws IOException, KeyStoreException {\n    loadedVersion = -1;\n    Log.d(TAG, \"load(file=\" + file + \", createNew=\" + createNew + \")\");\n    // Initialize empty keystore\n    keyStore = KeyStore.getInstance(\"BKS\");\n    try {\n      keyStore.load(null, null);\n    } catch (NoSuchAlgorithmException | CertificateException | IOException e) {\n      throw new KeyStoreException(\"Could not create empty keystore\");\n    }\n    // Save new keystore if file does not exist\n    if (!file.exists() && createNew) {\n      save();\n    }\n    // Load keystore from file\n    InputStream is = null;\n    try {\n      is = new java.io.FileInputStream(file);\n      keyStore.load(is, password.toCharArray());\n      // Get loaded version from shared preferences\n      if (sharedPrefs != null) {\n        loadedVersion = sharedPrefs.getLong(sharedPrefVersionKey(), -1);\n      }\n    } catch (NoSuchAlgorithmException | CertificateException | IOException e) {\n      throw new KeyStoreException(\"Could not load keystore from file\", e);\n    } finally {\n      if (is != null) {\n        try {\n          is.close();\n        } catch (IOException e) {\n          Log.w(TAG, \"load(file=\" + file + \") - exception closing input stream\", e);\n        }\n      }\n    }\n  }",
+          "corrected_code": "  /**\n   * Load keystore from file using password\n   *\n   * @param createNew create file with empty keystore if it does not exist; fail otherwise\n   */\n  public void load(boolean createNew) throws IOException, KeyStoreException {\n    loadedVersion = -1;\n    Log.d(TAG, \"load(file=\" + file + \", createNew=\" + createNew + \")\");\n    keyStore = KeyStore.getInstance(\"BKS\");\n    if (!file.exists()) {\n      if (!createNew) {\n        throw new KeyStoreException(\n            \"Could not load keystore from file\", new java.io.FileNotFoundException(file.toString()));\n      }\n      // Initialize empty keystore\n      try {\n        keyStore.load(null, null);\n      } catch (NoSuchAlgorithmException | CertificateException | IOException e) {\n        throw new KeyStoreException(\"Could not create empty keystore\");\n      }\n      return;\n    }\n    // Load keystore from file\n    InputStream is = null;\n    try {\n      is = new java.io.FileInputStream(file);\n      keyStore.load(is, password.toCharArray());\n      // Get loaded version from shared preferences\n      if (sharedPrefs != null) {\n        loadedVersion = sharedPrefs.getLong(sharedPrefVersionKey(), -1);\n      }\n    } catch (NoSuchAlgorithmException | CertificateException | IOException e) {\n      throw new KeyStoreException(\"Could not load keystore from file\", e);\n    } finally {\n      if (is != null) {\n        try {\n          is.close();\n        } catch (IOException e) {\n          Log.w(TAG, \"load(file=\" + file + \") - exception closing input stream\", e);\n        }\n      }\n    }\n  }",
+          "reason": "Makes empty-keystore initialization and existing-file loading mutually exclusive and removes the empty-store write. The explicit absent-file failure preserves load(false) failure semantics without calling KeyStore.load(InputStream, password) for a non-existent file."
+        },
+        {
+          "source_file": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+          "symbol": "storeKey",
+          "edit_kind": "method",
+          "original_code": "  /**\n   * Reload keystore from file, store private key in keystore, and save keystore back to file\n   *\n   * @param alias alias of the entry\n   * @param key   private key of the entry\n   * @param chain certificate chain of the entry\n   */\n  public void storeKey(@NonNull String alias, @NonNull PrivateKey key,\n      Collection<X509Certificate> chain) throws IOException, KeyStoreException {\n    Log.d(TAG, \"storeKey(alias=\" + alias + \", chain=\" + getCertificateSubjects(chain) + \")\");\n    // Reload keystore from file\n    load(false);\n    // Store private key in keystore\n    KeyStore.ProtectionParameter protection = new KeyStore.PasswordProtection(\n        password.toCharArray());\n    KeyStore.PrivateKeyEntry entry;\n    entry = new KeyStore.PrivateKeyEntry(key, chain.toArray(new X509Certificate[0]));\n    keyStore.setEntry(alias, entry, protection);\n    // Save keystore to file\n    save();\n  }",
+          "corrected_code": "  /**\n   * Reload keystore from file, store private key in keystore, and save keystore back to file\n   *\n   * @param alias alias of the entry\n   * @param key   private key of the entry\n   * @param chain certificate chain of the entry\n   */\n  public void storeKey(@NonNull String alias, @NonNull PrivateKey key,\n      Collection<X509Certificate> chain) throws IOException, KeyStoreException {\n    Log.d(TAG, \"storeKey(alias=\" + alias + \", chain=\" + getCertificateSubjects(chain) + \")\");\n    // Reload the existing keystore or initialize one for the first entry\n    load(!file.exists());\n    // Store private key in keystore\n    KeyStore.ProtectionParameter protection = new KeyStore.PasswordProtection(\n        password.toCharArray());\n    KeyStore.PrivateKeyEntry entry;\n    entry = new KeyStore.PrivateKeyEntry(key, chain.toArray(new X509Certificate[0]));\n    keyStore.setEntry(alias, entry, protection);\n    // Save keystore to file\n    save();\n  }",
+          "reason": "Preserves first-entry creation after load(true) no longer persists an empty keystore: when no file exists, storeKey initializes the empty keystore, writes the PrivateKeyEntry, and then saves it."
+        }
+      ],
+      "changed_files": [
+        "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java"
+      ],
+      "quality_score": 100,
+      "explanation": "<!-- pr-title: Separate keystore initialization from file loading -->\nI found that `load()` initializes a `KeyStore` and then loads it from the file, producing two loads on the same instance. On the missing-file route, `save()` can also store the initialized keystore before an entry is set. These call sequences do not follow the `KeyStoreSpec` usage rule.\n\nI made missing-file initialization and existing-file loading exclusive, and missing files now fail when creation is not requested. `storeKey()` initializes a missing keystore, sets its first entry, then saves it. This preserves missing-file failure behavior and first-entry creation. The same change also resolves the reported `save()` call sequence.",
+      "applied_timestamp": "2026-10-31T21:39:43.529387+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": "assembleDebug",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/run_v8/application_results/build_validation/efa4a0003ff0/production/logs/projects/cab22cb529.log",
+        "finding_id": "efa4a0003ff0",
+        "worktree_path": "/home/antonow/cognalys_work/grocy_v8/worktrees/xyz.zedler.patrick.grocy.debug_64.apk/efa4a0003ff0/cab22cb529",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "cab22cb529",
+            "project_dir": "/home/antonow/cognalys_work/grocy_v8/worktrees/xyz.zedler.patrick.grocy.debug_64.apk/efa4a0003ff0/cab22cb529",
+            "gradle_root": "/home/antonow/cognalys_work/grocy_v8/worktrees/xyz.zedler.patrick.grocy.debug_64.apk/efa4a0003ff0/cab22cb529",
+            "task": "assembleDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 257.5,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/run_v8/application_results/build_validation/efa4a0003ff0/production/apks/cab22cb529/app-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/run_v8/application_results/build_validation/efa4a0003ff0/production/logs/projects/cab22cb529.log",
+            "reason": "",
+            "r8_optimized": false,
+            "git_directory_shim": null
+          }
+        },
+        "detector_replay": {
+          "outcome": "no_detector_coverage",
+          "detector": {
+            "tool": "rvsec"
+          },
+          "detail": "no detector adapter re-runs rvsec and its specification has no Semgrep rule; whether the alert still fires was not checked, and any correctness claim has to rest on other evidence"
+        },
+        "patch_correctness": {
+          "verdict": "unverified",
+          "satisfied": [
+            "builds"
+          ],
+          "missing": [
+            "no_executable_oracle_for_this_detector"
+          ],
+          "contradicted": []
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "build_validation": {
+    "report_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/run_v8/application_results/build_validation/build_report.json",
+    "projects": 1,
+    "solutions_enriched": 1
+  }
+}

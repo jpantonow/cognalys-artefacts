@@ -1,0 +1,280 @@
+2026-08-24 11:33:55,551 - INFO - Evidence analysis for calculateChildType:
+{
+  "external_sources": [
+    {
+      "title": "Crypto-API-Rules MessageDigest CrySL rule",
+      "url": "https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/master/JavaCryptographicArchitecture/src/MessageDigest.crysl",
+      "supported_claim": "The Get event permits only SHA-256, SHA-384, or SHA-512 algorithm arguments."
+    },
+    {
+      "title": "Oracle Java Security Standard Algorithm Names (Java SE 17)",
+      "url": "https://docs.oracle.com/en/java/javase/17/docs/specs/security/standard-names.html",
+      "supported_claim": "MD5 is a standard Java MessageDigest algorithm name; its presence does not establish an invalid Java algorithm name or a runtime exception."
+    },
+    {
+      "title": "Oracle MessageDigest API (Java SE 26)",
+      "url": "https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/security/MessageDigest.html",
+      "supported_claim": "MessageDigest defines getInstance(String), update(byte[]), and digest(); getInstance without a provider obtains an implementation of the named algorithm."
+    },
+    {
+      "title": "Oracle Java Cryptography Architecture Reference Guide (Java SE 26)",
+      "url": "https://docs.oracle.com/en/java/javase/26/security/java-cryptography-architecture-jca-reference-guide.html",
+      "supported_claim": "A getInstance call without an explicit provider searches registered providers rather than pinning a provider implementation."
+    }
+  ],
+  "observed_events": [
+    "Get: AccessPointsAdapterData.calculateChildType invokes MessageDigest.getInstance(\"MD5\") at line 67.",
+    "UpdateByteArray: the MessageDigest receiver invokes update(MainContext.INSTANCE.mainActivity.packageName.toByteArray()) at lines 68-71.",
+    "DigestNoInput: the same MessageDigest receiver invokes digest() at line 72 after update(byte[])."
+  ],
+  "predicate_assessment": [
+    {
+      "event": "Get",
+      "status": "violated",
+      "evidence": "app/src/main/kotlin/com/vrem/wifianalyzer/wifi/accesspoint/AccessPointsAdapterData.kt:67 contains MessageDigest.getInstance(\"MD5\"). The supplied CrySL rule allows only \"SHA-256\", \"SHA-384\", or \"SHA-512\" at Get; MD5 is absent from that set."
+    },
+    {
+      "event": "UpdateByteArray",
+      "status": "confirmed",
+      "evidence": "AccessPointsAdapterData.kt:67-72 places update(MainContext.INSTANCE.mainActivity.packageName.toByteArray()) and digest() in the same with(MessageDigest.getInstance(\"MD5\")) receiver block, with update preceding digest(). Oracle documents MessageDigest.update(byte[]): https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/security/MessageDigest.html."
+    },
+    {
+      "event": "DigestNoInput",
+      "status": "confirmed",
+      "evidence": "AccessPointsAdapterData.kt:72 invokes digest() after the update call at lines 68-71 within the same MessageDigest receiver block. Oracle documents MessageDigest.digest(): https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/security/MessageDigest.html."
+    }
+  ],
+  "confirmed_facts": [
+    "The exact literal \"MD5\" violates the supplied CrySL Get allowlist, which permits only SHA-256, SHA-384, and SHA-512.",
+    "The observed sequence is Get(\"MD5\"), update(packageName.toByteArray()), then digest(); the confirmed violation is the Get algorithm predicate, not event order.",
+    "MD5 is a standard Java MessageDigest algorithm name according to Oracle, so the input does not establish that getInstance(\"MD5\") is invalid or that it threw at runtime.",
+    "AccessPointsAdapterData converts the locally generated digest bytes through contentHashCode(), passes the resulting Int to type(), and assigns the mapped size to MainContext.INSTANCE.configuration.size.",
+    "GraphWrapper.calculateGraphType() and size() implement the same package-name to MD5 to contentHashCode to TYPE1/TYPE2/TYPE3 discriminator pattern; ChannelGraph uses that result to assign configuration.size.",
+    "app/build.gradle.kts declares the resolved application IDs com.vrem.wifianalyzer and com.vrem.wifianalyzer.BETA.",
+    "The supplied evaluated mappings establish com.vrem.wifianalyzer to TYPE1 and com.vrem.wifianalyzer.BETA to TYPE3 under the current MD5/contentHashCode projection.",
+    "TYPE2 is accepted by both type functions but is marked unmapped_accepted_branch. TYPE4 is a fallback-or-negative constant, and GraphWrapperTest establishes that size(TYPE4) produces SIZE_MIN."
+  ],
+  "unsupported_hypotheses": [
+    "No concrete runtime exception, invalid key, IV problem, null value, provider failure, or invalid runtime state is supplied. runCatching only shows that a failure would return TYPE1.",
+    "The evidence does not establish authentication, adversarial integrity, signature, credential, protocol, or other concrete security-sensitive use of the digest.",
+    "The evidence does not establish which package identity, distribution, or legacy client, if any, is represented by TYPE2.",
+    "Replacing MD5 with an allowed digest while retaining TYPE1, TYPE2, and TYPE3 would not preserve the proven MD5-derived TYPE1 and TYPE3 values.",
+    "No backend, remote expected digest, persisted digest contract, public digest API, or external protocol digest contract is supplied."
+  ],
+  "missing_evidence": [
+    "Maintainer confirmation of the intended package identity or distribution mapping for TYPE2 and whether it must retain SIZE_MAX behavior.",
+    "Confirmation that no deployed or supported application identity beyond the two IDs declared in app/build.gradle.kts requires an accepted branch.",
+    "Runtime details, if a runtime failure is being alleged: device/API level, provider information, exception class and message, and package name at failure.",
+    "Authorization to change unknown application identities from any historical TYPE2 outcome to the existing SIZE_MIN fallback behavior."
+  ],
+  "confirmed_cause": "AccessPointsAdapterData.calculateChildType() violates the supplied MessageDigest CrySL Get predicate because line 67 passes the exact literal \"MD5\" to MessageDigest.getInstance. The source otherwise performs update(byte[]) followed by digest(); no invalid-key, IV, null-value, or runtime-state cause is evidenced.",
+  "forward_compatibility_assessment": {
+    "status": "regression_risk",
+    "dimensions_checked": [
+      "provider selection",
+      "provider pinning",
+      "declared Android build variants",
+      "duplicate implementation consistency",
+      "configuration-size consumers",
+      "unknown or deployed application identities",
+      "Android minimum SDK"
+    ],
+    "evidence": "The existing getInstance calls omit a provider, and Oracle documents provider selection through registered providers rather than a pinned provider implementation: https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/security/MessageDigest.html and https://docs.oracle.com/en/java/javase/26/security/java-cryptography-architecture-jca-reference-guide.html. Direct package-identity handling could preserve the two repository-proven outcomes, base ID to TYPE1 and debug ID to TYPE3. However, TYPE2 remains an unexplained accepted branch, so an unknown-identity fallback may alter legacy behavior.",
+    "strategy": "Do not substitute another digest or pin a provider. For maintainer review, replace the digest-based runtime discriminator with one shared application-identity mapping that preserves the two build IDs proven in app/build.gradle.kts. Keep TYPE2 and TYPE4 behavior explicit. Only route identities not proven by repository evidence to the existing SIZE_MIN negative behavior after maintainers confirm that this does not retire a required TYPE2 distribution mapping."
+  },
+  "migration_assessment": {
+    "usage_kind": "runtime_discriminator",
+    "evidence": [
+      "AccessPointsAdapterData.calculateChildType() hashes MainContext.INSTANCE.mainActivity.packageName, projects the digest with contentHashCode(), and passes the scalar to type().",
+      "GraphWrapper.calculateGraphType() repeats the same package identity to MessageDigest to contentHashCode discriminator shape.",
+      "app/build.gradle.kts declares com.vrem.wifianalyzer and com.vrem.wifianalyzer.BETA, and evaluated_input_mappings establishes their current TYPE1 and TYPE3 projections.",
+      "constant_roles marks TYPE2 as unmapped_accepted_branch and TYPE4 as fallback_or_negative."
+    ],
+    "legacy_compatibility_required": true,
+    "safe_strategy": "A review-only direct identity mapping can preserve the two declared variants and use the existing negative branch for unknown identities, but publication requires confirmation that TYPE2 is not a supported legacy or distribution mapping. Digest substitution is unsafe because the accepted scalar constants are MD5-derived.",
+    "policy_authorized": false
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "false",
+    "contract_kind": "non_security",
+    "expected_digest_source": "No expected digest is present. Both supplied implementations generate digest bytes locally, immediately convert them with contentHashCode(), and use the resulting scalar only to select SIZE_MAX or SIZE_MIN runtime configuration behavior.",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [
+      "AccessPointsAdapterData.calculateChildType",
+      "AccessPointsAdapterData.type",
+      "GraphWrapper.calculateGraphType",
+      "GraphWrapper.size",
+      "TYPE1",
+      "TYPE2",
+      "TYPE3",
+      "TYPE4",
+      "shared application-identity discriminator"
+    ],
+    "required_edits": [
+      {
+        "source_file_path": "app/src/main/kotlin/com/vrem/wifianalyzer/wifi/graphutils/GraphConstants.kt",
+        "symbol": "TYPE1, TYPE2, TYPE3, TYPE4 and a shared application-identity discriminator",
+        "reason": "Centralize the repository-proven application-ID mapping so the duplicate access-point and graph implementations cannot diverge. Preserve base-to-TYPE1 and debug-to-TYPE3 behavior while retaining TYPE2 and TYPE4 as explicit legacy/negative review cases."
+      },
+      {
+        "source_file_path": "app/src/main/kotlin/com/vrem/wifianalyzer/wifi/accesspoint/AccessPointsAdapterData.kt",
+        "symbol": "calculateChildType()",
+        "reason": "Remove the MD5 package-name projection and delegate to the shared identity discriminator while retaining the existing type(Int) and SIZE_MAX/SIZE_MIN behavior for the two proven variants."
+      },
+      {
+        "source_file_path": "app/src/main/kotlin/com/vrem/wifianalyzer/wifi/graphutils/GraphWrapper.kt",
+        "symbol": "calculateGraphType()",
+        "reason": "Apply the same migration to the duplicate discriminator because ChannelGraph invokes calculateGraphType() and size() to assign the same configuration.size field."
+      },
+      {
+        "source_file_path": "app/src/test/kotlin/com/vrem/wifianalyzer/wifi/graphutils/GraphWrapperTest.kt",
+        "symbol": "calculateGraphType()/size() and shared discriminator behavior tests",
+        "reason": "Add behavioral coverage for the exact base and debug application IDs, proving base-to-TYPE1-to-SIZE_MAX and debug-to-TYPE3-to-SIZE_MAX. Cover an approved unknown identity through the existing negative TYPE4/SIZE_MIN behavior, while retaining TYPE2 as an explicit compatibility review target."
+      }
+    ],
+    "required_tests": [
+      "app/src/test/kotlin/com/vrem/wifianalyzer/wifi/graphutils/GraphWrapperTest.kt",
+      "app/src/test/kotlin/com/vrem/wifianalyzer/wifi/accesspoint/AccessPointsAdapterDataTest.kt"
+    ],
+    "compatibility_policy_required": true,
+    "scope_evidence": [
+      "AccessPointsAdapterData.kt:65-77 and GraphWrapper.kt:171-190 contain duplicate MD5/package-name/contentHashCode discriminator implementations.",
+      "Both type functions accept TYPE1, TYPE2, and TYPE3 and otherwise select SIZE_MIN.",
+      "app/build.gradle.kts declares the only repository-proven IDs at defaultConfig.applicationId and debug.applicationIdSuffix.",
+      "evaluated_input_mappings proves base-to-TYPE1 and debug-to-TYPE3, while constant_roles marks TYPE2 as unmapped_accepted_branch.",
+      "GraphWrapperTest.getSize proves TYPE4 maps to SIZE_MIN, establishing an existing negative fallback branch."
+    ]
+  },
+  "scope_assessment": {
+    "status": "complete",
+    "local_code_scope": "complete",
+    "external_contract_scope": "unresolved",
+    "multi_file_change_required": true,
+    "reviewed_files": [
+      {
+        "source_file_path": "app/src/main/kotlin/com/vrem/wifianalyzer/wifi/accesspoint/AccessPointsAdapterData.kt",
+        "action": "edit",
+        "symbols": [
+          "calculateChildType",
+          "type",
+          "update"
+        ],
+        "evidence": "The exact file contains the MD5 literal, package-name input, digest contentHashCode projection, type mapping, and configuration.size assignment."
+      },
+      {
+        "source_file_path": "app/src/main/kotlin/com/vrem/wifianalyzer/wifi/graphutils/GraphConstants.kt",
+        "action": "edit",
+        "symbols": [
+          "TYPE1",
+          "TYPE2",
+          "TYPE3",
+          "TYPE4"
+        ],
+        "evidence": "The exact file declares the discriminator constants. Repository evidence maps TYPE1 and TYPE3 to current declared IDs and marks TYPE2 unmapped_accepted_branch."
+      },
+      {
+        "source_file_path": "app/src/main/kotlin/com/vrem/wifianalyzer/wifi/graphutils/GraphWrapper.kt",
+        "action": "edit",
+        "symbols": [
+          "calculateGraphType",
+          "size"
+        ],
+        "evidence": "The exact file contains the duplicate MD5 discriminator and the same TYPE1/TYPE2/TYPE3 acceptance behavior."
+      },
+      {
+        "source_file_path": "app/src/main/kotlin/com/vrem/wifianalyzer/wifi/channelgraph/ChannelGraph.kt",
+        "action": "unchanged",
+        "symbols": [
+          "makeGraphWrapper",
+          "GraphWrapper.calculateGraphType",
+          "GraphWrapper.size"
+        ],
+        "evidence": "The file invokes graphWrapper.size(graphWrapper.calculateGraphType()) but does not require a signature change if the mapped Int behavior is preserved."
+      },
+      {
+        "source_file_path": "app/src/test/kotlin/com/vrem/wifianalyzer/wifi/graphutils/GraphWrapperTest.kt",
+        "action": "required_test",
+        "symbols": [
+          "calculateGraphType",
+          "size",
+          "TYPE1",
+          "TYPE2",
+          "TYPE3",
+          "TYPE4"
+        ],
+        "evidence": "The exact test weakly checks calculateGraphType and explicitly tests size(TYPE1/TYPE2/TYPE3/TYPE4); it is the supplied location for required variant and fallback behavior coverage."
+      },
+      {
+        "source_file_path": "app/src/test/kotlin/com/vrem/wifianalyzer/wifi/accesspoint/AccessPointsAdapterDataTest.kt",
+        "action": "unchanged",
+        "symbols": [
+          "AccessPointsAdapterData.update",
+          "configuration.size"
+        ],
+        "evidence": "The test exercises update() and verifies assignment to configuration.size. The plan preserves that public behavior and this test must continue to run."
+      },
+      {
+        "source_file_path": "app/src/test/kotlin/com/vrem/wifianalyzer/wifi/accesspoint/AccessPointsAdapterTest.kt",
+        "action": "unchanged",
+        "symbols": [
+          "AccessPointsAdapter.update",
+          "AccessPointsAdapterData.update"
+        ],
+        "evidence": "The test verifies delegation to AccessPointsAdapterData.update(wiFiData, expandableListView), whose interface is unchanged by the internal discriminator migration."
+      },
+      {
+        "source_file_path": "app/build.gradle.kts",
+        "action": "unchanged",
+        "symbols": [
+          "defaultConfig.applicationId",
+          "buildTypes.debug.applicationIdSuffix",
+          "minSdk"
+        ],
+        "evidence": "The exact build configuration proves the two current application IDs and minSdk 24. Direct identity mapping requires neither a dependency nor SDK change."
+      }
+    ],
+    "unresolved_relations": [
+      {
+        "kind": "deployed_client_compatibility",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "TYPE2 is accepted but has no mapped package identity in the supplied repository evidence. The complete local review plan can preserve the two declared IDs, but publishing unknown identities to SIZE_MIN could change an unobserved legacy distribution that formerly mapped to TYPE2."
+      },
+      {
+        "kind": "classpath_limitation",
+        "blocking_for_generation": false,
+        "blocking_for_publication": false,
+        "description": "Full JVM type resolution is unavailable, but semantic resolution reports one unique calculateChildType caller, zero ambiguous calls, and zero parse-error files. The supplied exact source independently establishes the duplicate GraphWrapper implementation and configuration consumers."
+      }
+    ]
+  },
+  "issue_candidate": {
+    "eligible": true,
+    "title": "Clarify package-identity mappings before retiring the MD5 discriminator",
+    "finding_summary": "AccessPointsAdapterData.calculateChildType() and GraphWrapper.calculateGraphType() hash the running application package name with MD5, project the digest to an Int, and use TYPE1, TYPE2, and TYPE3 to choose the SIZE_MAX configuration branch. The supplied CrySL rule rejects the literal \"MD5\". Repository evidence proves only com.vrem.wifianalyzer to TYPE1 and com.vrem.wifianalyzer.BETA to TYPE3; TYPE2 remains accepted but unexplained.",
+    "why_no_pr": "No automatically publishable PR was prepared. Replacing MD5 with another digest would change the proven scalar mappings, while direct package mapping may alter behavior for a legacy or externally distributed application identity represented by TYPE2. The supplied evidence also does not establish a runtime failure or security-sensitive digest contract.",
+    "maintainer_question": "Which package identity or distribution, if any, is intended to map to TYPE2 and retain SIZE_MAX behavior?",
+    "proposed_next_step": "If maintainers confirm that only the two declared application IDs require SIZE_MAX, prepare the coordinated review patch to centralize direct identity mapping, update both duplicate consumers, preserve unknown identities through the existing SIZE_MIN branch, and add variant and fallback behavior tests. If TYPE2 is required, document and test its exact identity before migration."
+  }
+}

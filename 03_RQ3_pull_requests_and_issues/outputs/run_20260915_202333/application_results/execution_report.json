@@ -1,0 +1,448 @@
+{
+  "execution_timestamp": "2026-09-15T23:49:01.462368+00:00",
+  "workflow_status": "PARTIAL",
+  "execution_time_seconds": 37.006785,
+  "config": {
+    "error_solutions_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260915_202333/error_solutions",
+    "cloned_projects_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/cloned_projects",
+    "output_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260915_202333/application_results",
+    "worktrees_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees",
+    "save_backups": true,
+    "backup_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260915_202333/application_results/method_backups",
+    "dry_run": false,
+    "max_solutions": 0,
+    "git_user_name": "jpantonow",
+    "git_user_email": "jpantonow@gmail.com"
+  },
+  "total_solutions": 4,
+  "results": {
+    "successfully_applied": 3,
+    "failed": 1,
+    "dry_run": 0,
+    "review_only_not_applied": 0,
+    "not_applicable_to_base_branch": 0
+  },
+  "per_solution_details": [
+    {
+      "apk_name": "name.gdr.acastus_photon_27.apk",
+      "method_name": "handleIntent",
+      "csv_class": "name.gdr.acastus_photon.MainActivity",
+      "source_file": "app/src/main/java/name/gdr/acastus_photon/MainActivity.java",
+      "spec": "Comparable_CompareToNull",
+      "error_message": "Comparable_CompareToNull null cannot be compared to any object",
+      "tool": "qtesting",
+      "repository_guidance": [],
+      "branch_policy": {},
+      "compatibility_policy": {
+        "allow_cache_invalidation": true,
+        "scope": "Confirmed derived, disposable cache entries may become cache misses and be regenerated; user-owned, offline-only, credential, preference, protocol, fingerprint, and ID data are excluded."
+      },
+      "migration_assessment": {
+        "usage_kind": "unknown",
+        "evidence": [
+          "The primary detector-rule source declares a before-call event for a compareTo call selected by the written Comparable+ signature pattern when its bound argument o is null.",
+          "MainActivity.handleIntent contains two lexical compareTo invocations in the assignment to isPickGeo: Intent.ACTION_PICK.compareTo(action) and \"geo\".compareTo(schema).",
+          "In handleIntent, action is assigned from intent.getAction() before it is passed to Intent.ACTION_PICK.compareTo(action).",
+          "In handleIntent, schema is assigned from intent.getScheme(), and the source condition schema != null precedes evaluation of \"geo\".compareTo(schema) in the same short-circuit conjunction.",
+          "The documented Comparable contract requires a non-null comparison argument; the cited documentation describes NullPointerException for a null specified object."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Use a null-safe equality operation for comparisons against known action constants, and retain regression coverage for null and matching action values so future refactoring does not reintroduce Comparable.compareTo on a nullable value.",
+        "policy_authorized": false
+      },
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "The requested null-safe equality replacement is accepted for review despite prior adjudication noting that the supplied evidence did not establish a runtime null action or rule applicability.",
+        "Intent.ACTION_PICK is a non-null framework constant, and String.equals(null) returns false, preserving the intended non-match result for a null action.",
+        "Persisted file-format behavior is unaffected because this edit changes only in-memory intent action matching.",
+        "The semantic-validation requirement to create a separate dedicated MainActivity test file is mandatory and cannot be fulfilled while edits are restricted to app/src/androidTest/java/me/dbarnett/acastus/ApplicationTest.java.",
+        "The supplied MainActivity API surface contains no public or package-private observable for whether the private pick/geo branch was recognized; adding an assertion for that behavior here would require reflection or an invented API.",
+        "The existing ApplicationTest is in package me.dbarnett.acastus, which differs from MainActivity's package name.gdr.acastus_photon and was explicitly diagnosed as unrelated by prior semantic validation."
+      ],
+      "review_blockers": [],
+      "required_tests": [
+        "Edit app/src/androidTest/java/me/dbarnett/acastus/ApplicationTest.java to cover a null Intent action and assert the proposed null-safe non-match/no-exception outcome.",
+        "Edit app/src/androidTest/java/me/dbarnett/acastus/ApplicationTest.java to cover non-null Intent.ACTION_PICK with a geo scheme and assert that the existing matching path remains recognized.",
+        "Run the patched module Gradle build, unit-test task, androidTest source compilation, and the edited instrumentation regression coverage.",
+        "Perform a deterministic source-level recheck confirming that MainActivity.handleIntent no longer passes action to compareTo and that the schema != null short-circuit guard remains present before the geo comparison.",
+        "Create a dedicated MainActivity instrumentation test source in app/src/androidTest/java/name/gdr/acastus_photon/ and exercise null-action and ACTION_PICK/geo activity launches.",
+        "Run patched module build, unit tests, androidTest compilation, and the dedicated instrumentation regression coverage."
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "fix_scope": "validation_only",
+      "status": "FAILED",
+      "error": "INVALID_COORDINATED_EDIT_COUNT",
+      "original_method_body": "    /**\n     * Handle intent.\n     */\n    private void handleIntent() {\n        intent = getIntent();\n        if (intent != null) {\n            action = intent.getAction();\n            String schema = intent.getScheme();\n            isPickGeo = (Intent.ACTION_PICK.compareTo(action) == 0) && (schema != null) && (\"geo\".compareTo(schema) == 0);\n\n            Uri uri = intent.getData();\n            if (uri != null) {\n                GeoUri parser = new GeoUri(GeoUri.OPT_DEFAULT);\n                IGeoPointInfo geo = parser.fromUri(uri.toString());\n                if (geo != null) {\n                    if (!GeoPointDto.isEmpty(geo) && (!isPickGeo)) {\n                        // non-fuzzy-geo that already has lat/lon\n                        forwardLocation(action, intent.getType(), geo.getLatitude(), geo.getLongitude(), geo.getName());\n                        finish();\n                        return;\n                    } else if (geo.getName() != null) {\n                        // fuzzy geo with seach-query and without lat/lon\n                        mustForwardGeo = true;\n                        searchText.setText(geo.getName());\n                        startSearch();\n                    }\n                }\n            }\n            if (action != null) {\n                type = intent.getType();\n                if (Intent.ACTION_SEND.equals(action) && type != null) {\n                    if (\"text/plain\".equals(type)) {\n                        handleSendText(intent); // Handle text being sent\n                    }\n                } else if (Intent.ACTION_VIEW.equals(action)) {\n                    handleActionView(intent);\n                } else {\n                    if (isPickGeo) {\n                        handlePickGeoInit();\n                    }\n                }\n            }\n        }\n    }",
+      "corrected_method_body": "    /**\n     * Handle intent.\n     */\n    private void handleIntent() {\n        intent = getIntent();\n        if (intent != null) {\n            action = intent.getAction();\n            String schema = intent.getScheme();\n            isPickGeo = Intent.ACTION_PICK.equals(action) && (schema != null) && (\"geo\".compareTo(schema) == 0);\n\n            Uri uri = intent.getData();\n            if (uri != null) {\n                GeoUri parser = new GeoUri(GeoUri.OPT_DEFAULT);\n                IGeoPointInfo geo = parser.fromUri(uri.toString());\n                if (geo != null) {\n                    if (!GeoPointDto.isEmpty(geo) && (!isPickGeo)) {\n                        // non-fuzzy-geo that already has lat/lon\n                        forwardLocation(action, intent.getType(), geo.getLatitude(), geo.getLongitude(), geo.getName());\n                        finish();\n                        return;\n                    } else if (geo.getName() != null) {\n                        // fuzzy geo with seach-query and without lat/lon\n                        mustForwardGeo = true;\n                        searchText.setText(geo.getName());\n                        startSearch();\n                    }\n                }\n            }\n            if (action != null) {\n                type = intent.getType();\n                if (Intent.ACTION_SEND.equals(action) && type != null) {\n                    if (\"text/plain\".equals(type)) {\n                        handleSendText(intent); // Handle text being sent\n                    }\n                } else if (Intent.ACTION_VIEW.equals(action)) {\n                    handleActionView(intent);\n                } else {\n                    if (isPickGeo) {\n                        handlePickGeoInit();\n                    }\n                }\n            }\n        }\n    }",
+      "finding_id": "6ae483f72065",
+      "branch": "fix/handleintent-comparable_comparetonull-6ae483f72065-98d9af2de2",
+      "base_branch": "master",
+      "base_commit": "0ecc7b15cc5ef228275dca37ce062f22dc1ca1ef",
+      "solution_revision": "98d9af2de2",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/name.gdr.acastus_photon_27.apk/6ae483f72065/98d9af2de2",
+      "base_repository_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/cloned_projects/name.gdr.acastus_photon_27.apk",
+      "coordinated_edits": [],
+      "changed_files": []
+    },
+    {
+      "apk_name": "org.bombusmod_1422.apk",
+      "method_name": "baosFromBase64",
+      "csv_class": "util.Strconv",
+      "source_file": "src/main/java/util/Strconv.java",
+      "spec": "Closeable_MeaninglessClose",
+      "error_message": "Closeable_MeaninglessClose close() has no effect.",
+      "tool": "ares",
+      "repository_guidance": [],
+      "branch_policy": {},
+      "compatibility_policy": {
+        "allow_cache_invalidation": true,
+        "scope": "Confirmed derived, disposable cache entries may become cache misses and be regenerated; user-owned, offline-only, credential, preference, protocol, fingerprint, and ID data are excluded."
+      },
+      "migration_assessment": {},
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [],
+      "review_blockers": [],
+      "required_tests": [],
+      "decision": "FIX_SUPPORTED",
+      "manual_review_required": false,
+      "auto_apply": true,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "not_run"
+      },
+      "fix_scope": "single_method",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "    private static ByteArrayOutputStream baosFromBase64(String s) {\n        int padding=0;\n        int ibuf=1;\n        ByteArrayOutputStream baos=new ByteArrayOutputStream(2048);\n        for (int i=0; i<s.length(); i++) {\n            int nextChar = s.charAt(i);\n            //if( nextChar == -1 )\n            //    throw new EndOfXMLException();\n            int base64=-1;\n            if (nextChar>'A'-1 && nextChar<'Z'+1) base64=nextChar-'A';\n            else if (nextChar>'a'-1 && nextChar<'z'+1) base64=nextChar+26-'a';\n            else if (nextChar>'0'-1 && nextChar<'9'+1) base64=nextChar+52-'0';\n            else if (nextChar=='+') base64=62;\n            else if (nextChar=='/') base64=63;\n            else if (nextChar=='=') {base64=0; padding++;} else if (nextChar=='<') break;\n            if (base64>=0) ibuf=(ibuf<<6)+base64;\n            if (ibuf>=0x01000000){\n                baos.write((ibuf>>16) &0xff);                   //00xx0000 0,1,2 =\n                if (padding<2) baos.write((ibuf>>8) &0xff);     //0000xx00 0,1 =\n                if (padding==0) baos.write(ibuf &0xff);         //000000xx 0 =\n                //len+=3;\n                ibuf=1;\n            }\n        }\n        try { baos.close(); } catch (Exception e) {}\n        //System.out.println(ibuf);\n        //System.out.println(baos.size());\n        return baos;\n    }",
+      "corrected_method_body": "private static ByteArrayOutputStream baosFromBase64(String s) {\n    int padding=0;\n    int ibuf=1;\n    ByteArrayOutputStream baos=new ByteArrayOutputStream(2048);\n    for (int i=0; i<s.length(); i++) {\n        int nextChar = s.charAt(i);\n        //if( nextChar == -1 )\n        //    throw new EndOfXMLException();\n        int base64=-1;\n        if (nextChar>'A'-1 && nextChar<'Z'+1) base64=nextChar-'A';\n        else if (nextChar>'a'-1 && nextChar<'z'+1) base64=nextChar+26-'a';\n        else if (nextChar>'0'-1 && nextChar<'9'+1) base64=nextChar+52-'0';\n        else if (nextChar=='+') base64=62;\n        else if (nextChar=='/') base64=63;\n        else if (nextChar=='=') {base64=0; padding++;} else if (nextChar=='<') break;\n        if (base64>=0) ibuf=(ibuf<<6)+base64;\n        if (ibuf>=0x01000000){\n            baos.write((ibuf>>16) &0xff);                   //00xx0000 0,1,2 =\n            if (padding<2) baos.write((ibuf>>8) &0xff);     //0000xx00 0,1 =\n            if (padding==0) baos.write(ibuf &0xff);         //000000xx 0 =\n            //len+=3;\n            ibuf=1;\n        }\n    }\n    //System.out.println(ibuf);\n    //System.out.println(baos.size());\n    return baos;\n}",
+      "finding_id": "3451a9747f93",
+      "branch": "fix/baosfrombase64-closeable_meaninglessclose-3451a9747f93-363d02d08d",
+      "base_branch": "master",
+      "base_commit": "8b2925c9f68aa5070fbf7b6f4800656253521b49",
+      "solution_revision": "363d02d08d",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/org.bombusmod_1422.apk/3451a9747f93/363d02d08d",
+      "base_repository_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/cloned_projects/org.bombusmod_1422.apk",
+      "quality_score": 1.0,
+      "explanation": "Remove the unnecessary close and its now-unnecessary exception handling. The decoding loop, writes, return type, and returned instance remain unchanged.",
+      "applied_timestamp": "2026-09-15T23:48:46.121780+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": "assembleDebug",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260915_202333/application_results/build_validation/3451a9747f93/production/logs/projects/363d02d08d.log",
+        "finding_id": "3451a9747f93",
+        "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/org.bombusmod_1422.apk/3451a9747f93/363d02d08d",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "363d02d08d",
+            "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/org.bombusmod_1422.apk/3451a9747f93/363d02d08d",
+            "gradle_root": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/org.bombusmod_1422.apk/3451a9747f93/363d02d08d",
+            "task": "assembleDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 132.18,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260915_202333/application_results/build_validation/3451a9747f93/production/apks/363d02d08d/android-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260915_202333/application_results/build_validation/3451a9747f93/production/logs/projects/363d02d08d.log",
+            "reason": ""
+          }
+        },
+        "finding_revalidation": {
+          "status": "not_supported",
+          "validation_level": "source_predicate",
+          "analyzer_rerun_required": true,
+          "reason": "no deterministic source predicate adapter for specification"
+        }
+      }
+    },
+    {
+      "apk_name": "org.nick.wwwjdic_2370.apk",
+      "method_name": "<init>",
+      "csv_class": "org.nick.wwwjdic.ocr.OcrFormEntity",
+      "source_file": "wwwjdic/src/org/nick/wwwjdic/ocr/OcrFormEntity.java",
+      "spec": "Closeable_MeaninglessClose",
+      "error_message": "Closeable_MeaninglessClose close() has no effect.",
+      "tool": "humanoid",
+      "repository_guidance": [],
+      "branch_policy": {},
+      "compatibility_policy": {
+        "allow_cache_invalidation": true,
+        "scope": "Confirmed derived, disposable cache entries may become cache misses and be regenerated; user-owned, offline-only, credential, preference, protocol, fingerprint, and ID data are excluded."
+      },
+      "migration_assessment": {
+        "usage_kind": "unknown",
+        "evidence": [
+          "The reviewed OcrFormEntity constructor allocates a ByteArrayOutputStream into local variable baos, passes baos to Bitmap.compress, invokes baos.close(), and then assigns baos to the buff field.",
+          "OcrFormEntity.writeTo(OutputStream) uses the retained buff field by invoking buff.writeTo(os), so the ByteArrayOutputStream assigned in the constructor is retained for later entity output.",
+          "The verified Closeable_MeaninglessClose specification reports a close event for its governed receiver targets and does not require a preceding event, ordering condition, resource-state predicate, argument value, return-value predicate, or exception predicate.",
+          "At source level, the receiver of the reviewed close call resolves to java.io.ByteArrayOutputStream through the explicit allocation assigned to baos.",
+          "Oracle documentation describes close() on the documented JDK ByteArrayOutputStream implementation as having no effect and permits subsequent method calls without IOException."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Apply the localized source-level conformance repair while leaving buffer construction, compression, retention, and entity serialization unchanged. Hold publication for review of deployed-platform behavior and any external lifecycle contract that pipeline validation cannot establish.",
+        "policy_authorized": false
+      },
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "ByteArrayOutputStream.close() remains a no-op for the Android/Java runtime targeted by this module, so removing only this invocation does not alter persisted multipart file-format behavior.",
+        "The known base-commit production build failure is pre-existing and must be distinguished from any failure introduced by this change.",
+        "The module's established src/test configuration supports JUnit 3 TestCase discovery.",
+        "The unit-test process runs from the repository root, the wwwjdic-android module directory, or a descendant of either; the test searches ancestor directories for the production source path.",
+        "The production constructor uses a conventional local ByteArrayOutputStream declaration and direct bitmap compress, buff assignment, and buff.writeTo(os) expressions, as specified by the coordinated production contract."
+      ],
+      "review_blockers": [],
+      "required_tests": [
+        "Run the patched module's Gradle build and compare any production failure with the previously documented failure reproduced on the unmodified base commit.",
+        "Run the patched module's unit-test task, including OcrFormEntityClosePredicateTest.",
+        "Compile the patched module's androidTest sources.",
+        "Execute OcrFormEntityClosePredicateTest to confirm the close predicate is absent and the compression and serialization path remains present.",
+        "Execute OcrFormEntityClosePredicateTest to confirm the ByteArrayOutputStream close predicate is absent and the allocation, compression, buff assignment, and buff.writeTo(os) predicates remain present."
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "fix_scope": "validation_only",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "    public OcrFormEntity(Bitmap bitmap, int quality, String eclass,\n            Integer numberOfTopCandidates) throws IOException {\n        ByteArrayOutputStream baos = new ByteArrayOutputStream(BUFF_SIZE);\n        bitmap.compress(CompressFormat.JPEG, quality, baos);\n        baos.close();\n\n        buff = baos;\n        int ntop = 1;\n        if (numberOfTopCandidates != null) {\n            ntop = numberOfTopCandidates;\n        }\n        trailer = String.format(Locale.US, TRAILER, eclass, ntop);\n        setContentType(CONTENT_TYPE);\n        setChunked(false);\n    }",
+      "corrected_method_body": "    public OcrFormEntity(Bitmap bitmap, int quality, String eclass,\n            Integer numberOfTopCandidates) throws IOException {\n        ByteArrayOutputStream baos = new ByteArrayOutputStream(BUFF_SIZE);\n        bitmap.compress(CompressFormat.JPEG, quality, baos);\n\n        buff = baos;\n        int ntop = 1;\n        if (numberOfTopCandidates != null) {\n            ntop = numberOfTopCandidates;\n        }\n        trailer = String.format(Locale.US, TRAILER, eclass, ntop);\n        setContentType(CONTENT_TYPE);\n        setChunked(false);\n    }",
+      "finding_id": "4e3c203d8253",
+      "branch": "fix/init-closeable_meaninglessclose-4e3c203d8253-60ef7c8d5c",
+      "base_branch": "2.0",
+      "base_commit": "41ecda9018078b294b559ecde44d36232091e4e2",
+      "solution_revision": "60ef7c8d5c",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/org.nick.wwwjdic_2370.apk/4e3c203d8253/60ef7c8d5c",
+      "base_repository_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/cloned_projects/org.nick.wwwjdic_2370.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "wwwjdic/src/org/nick/wwwjdic/ocr/OcrFormEntity.java",
+          "symbol": "OcrFormEntity constructor",
+          "edit_kind": "method",
+          "original_code": "    public OcrFormEntity(Bitmap bitmap, int quality, String eclass,\n            Integer numberOfTopCandidates) throws IOException {\n        ByteArrayOutputStream baos = new ByteArrayOutputStream(BUFF_SIZE);\n        bitmap.compress(CompressFormat.JPEG, quality, baos);\n        baos.close();\n\n        buff = baos;\n        int ntop = 1;\n        if (numberOfTopCandidates != null) {\n            ntop = numberOfTopCandidates;\n        }\n        trailer = String.format(Locale.US, TRAILER, eclass, ntop);\n        setContentType(CONTENT_TYPE);\n        setChunked(false);\n    }",
+          "corrected_code": "    public OcrFormEntity(Bitmap bitmap, int quality, String eclass,\n            Integer numberOfTopCandidates) throws IOException {\n        ByteArrayOutputStream baos = new ByteArrayOutputStream(BUFF_SIZE);\n        bitmap.compress(CompressFormat.JPEG, quality, baos);\n\n        buff = baos;\n        int ntop = 1;\n        if (numberOfTopCandidates != null) {\n            ntop = numberOfTopCandidates;\n        }\n        trailer = String.format(Locale.US, TRAILER, eclass, ntop);\n        setContentType(CONTENT_TYPE);\n        setChunked(false);\n    }",
+          "reason": "ByteArrayOutputStream.close() has no effect here and is removed without changing allocation, compression, stream ownership, serialized multipart content, or the existing constructor API."
+        },
+        {
+          "source_file": "wwwjdic-android/src/test/java/org/nick/wwwjdic/ocr/OcrFormEntityClosePredicateTest.java",
+          "symbol": "OcrFormEntityClosePredicateTest regression test",
+          "edit_kind": "create",
+          "original_code": "",
+          "corrected_code": "package org.nick.wwwjdic.ocr;\n\nimport java.io.ByteArrayOutputStream;\nimport java.io.File;\nimport java.io.FileInputStream;\nimport java.io.IOException;\nimport java.util.regex.Matcher;\nimport java.util.regex.Pattern;\n\nimport junit.framework.TestCase;\n\npublic class OcrFormEntityClosePredicateTest extends TestCase {\n\n    private static final String OCR_FORM_ENTITY_PATH =\n            \"wwwjdic/src/org/nick/wwwjdic/ocr/OcrFormEntity.java\";\n\n    public void testConstructorRetainsStreamWithoutClosingIt() throws Exception {\n        String source = readSource(findOcrFormEntitySource());\n\n        Matcher allocation = Pattern.compile(\n                \"ByteArrayOutputStream\\\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\\\s*=\"\n                        + \"\\\\s*new\\\\s+ByteArrayOutputStream\\\\s*\\\\(\")\n                .matcher(source);\n        assertTrue(\"OcrFormEntity must allocate a ByteArrayOutputStream\", allocation.find());\n\n        String streamVariable = allocation.group(1);\n        assertTrue(\"OcrFormEntity must compress the bitmap into the allocated stream\",\n                Pattern.compile(\"\\\\.compress\\\\s*\\\\([^;]*\\\\b\"\n                        + Pattern.quote(streamVariable) + \"\\\\b[^;]*\\\\)\")\n                        .matcher(source).find());\n        assertTrue(\"OcrFormEntity must retain the populated stream in buff\",\n                Pattern.compile(\"(?:this\\\\s*\\\\.\\\\s*)?buff\\\\s*=\\\\s*\"\n                        + Pattern.quote(streamVariable) + \"\\\\s*;\")\n                        .matcher(source).find());\n        assertTrue(\"OcrFormEntity must serialize buff through writeTo(OutputStream)\",\n                Pattern.compile(\"(?:this\\\\s*\\\\.\\\\s*)?buff\\\\s*\\\\.\\\\s*writeTo\"\n                        + \"\\\\s*\\\\(\\\\s*os\\\\s*\\\\)\")\n                        .matcher(source).find());\n        assertFalse(\"The locally allocated ByteArrayOutputStream must not be closed\",\n                Pattern.compile(\"\\\\b\" + Pattern.quote(streamVariable)\n                        + \"\\\\s*\\\\.\\\\s*close\\\\s*\\\\(\\\\s*\\\\)\")\n                        .matcher(source).find());\n    }\n\n    private File findOcrFormEntitySource() throws IOException {\n        File directory = new File(System.getProperty(\"user.dir\")).getCanonicalFile();\n        while (directory != null) {\n            File source = new File(directory, OCR_FORM_ENTITY_PATH);\n            if (source.isFile()) {\n                return source;\n            }\n            directory = directory.getParentFile();\n        }\n        fail(\"Unable to locate \" + OCR_FORM_ENTITY_PATH + \" from the test working directory\");\n        return null;\n    }\n\n    private String readSource(File source) throws IOException {\n        FileInputStream input = new FileInputStream(source);\n        ByteArrayOutputStream output = new ByteArrayOutputStream();\n        try {\n            byte[] buffer = new byte[4096];\n            int count;\n            while ((count = input.read(buffer)) != -1) {\n                output.write(buffer, 0, count);\n            }\n            return new String(output.toByteArray(), \"UTF-8\");\n        } finally {\n            input.close();\n            output.close();\n        }\n    }\n}\n",
+          "reason": "Creates the requested deterministic source-level regression test. It verifies ByteArrayOutputStream allocation, bitmap compression into that stream, retention in buff, the buff.writeTo(os) serialization path, and absence of a close() invocation on the allocated stream."
+        }
+      ],
+      "changed_files": [
+        "wwwjdic/src/org/nick/wwwjdic/ocr/OcrFormEntity.java",
+        "wwwjdic-android/src/test/java/org/nick/wwwjdic/ocr/OcrFormEntityClosePredicateTest.java"
+      ],
+      "quality_score": 85,
+      "explanation": "### Observed dynamic-analysis failure\n\nThe dynamic-analysis run by `humanoid` reported (`Closeable_MeaninglessClose`) while exercising `org.nick.wwwjdic.ocr.OcrFormEntity.<init>`:\n\n> Closeable_MeaninglessClose close() has no effect.\n\n### Root cause\n\nThe reviewed constructor explicitly invokes `baos.close()` on a locally allocated `java.io.ByteArrayOutputStream`, a governed receiver for the reported Closeable_MeaninglessClose close event. The stream is subsequently retained in `buff` for later output (CLM-001, CLM-002, CLM-003, CLM-004).\n\n### Correction strategy\n\nApply the localized source-level conformance repair while leaving buffer construction, compression, retention, and entity serialization unchanged. Hold publication for review of deployed-platform behavior and any external lifecycle contract that pipeline validation cannot establish.\n\n### Coordinated changes\n\n- `wwwjdic/src/org/nick/wwwjdic/ocr/OcrFormEntity.java`: ByteArrayOutputStream.close() has no effect here and is removed without changing allocation, compression, stream ownership, serialized multipart content, or the existing constructor API.\n- `wwwjdic-android/src/test/java/org/nick/wwwjdic/ocr/OcrFormEntityClosePredicateTest.java`: Creates the requested deterministic source-level regression test. It verifies ByteArrayOutputStream allocation, bitmap compression into that stream, retention in buff, the buff.writeTo(os) serialization path, and absence of a close() invocation on the allocated stream.\n\n### Verification included\n\n- Run the patched module's Gradle build and compare any production failure with the previously documented failure reproduced on the unmodified base commit.\n- Run the patched module's unit-test task, including OcrFormEntityClosePredicateTest.\n- Compile the patched module's androidTest sources.\n- Execute OcrFormEntityClosePredicateTest to confirm the close predicate is absent and the compression and serialization path remains present.\n- Execute OcrFormEntityClosePredicateTest to confirm the ByteArrayOutputStream close predicate is absent and the allocation, compression, buff assignment, and buff.writeTo(os) predicates remain present.",
+      "applied_timestamp": "2026-09-15T23:48:57.674961+00:00",
+      "build_validation": {
+        "status": "success_app_module_only",
+        "task": ":wwwjdic:compileDebugSources",
+        "return_code": 0,
+        "reason": "unrelated_module_failure_only_patched_module_recompiled",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260915_202333/application_results/build_validation/4e3c203d8253/app_module_compile_only/logs/projects/60ef7c8d5c.log",
+        "finding_id": "4e3c203d8253",
+        "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/org.nick.wwwjdic_2370.apk/4e3c203d8253/60ef7c8d5c",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "60ef7c8d5c",
+            "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/org.nick.wwwjdic_2370.apk/4e3c203d8253/60ef7c8d5c",
+            "gradle_root": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/org.nick.wwwjdic_2370.apk/4e3c203d8253/60ef7c8d5c",
+            "task": "assembleDebug",
+            "status": "failed",
+            "return_code": 1,
+            "duration_seconds": 124.86,
+            "apk_count": 0,
+            "copied_apks": [],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260915_202333/application_results/build_validation/4e3c203d8253/production/logs/projects/60ef7c8d5c.log",
+            "reason": "gradle_return_code_1"
+          },
+          "app_module_compile_only": {
+            "status": "success_app_module_only",
+            "reason": "unrelated_module_failure_only_patched_module_recompiled",
+            "task": ":wwwjdic:compileDebugSources",
+            "return_code": 0,
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260915_202333/application_results/build_validation/4e3c203d8253/app_module_compile_only/logs/projects/60ef7c8d5c.log",
+            "unrelated_module_failure_task": ":wwwjdic-app"
+          }
+        },
+        "finding_revalidation": {
+          "status": "not_supported",
+          "validation_level": "source_predicate",
+          "analyzer_rerun_required": true,
+          "reason": "no deterministic source predicate adapter for specification"
+        }
+      }
+    },
+    {
+      "apk_name": "org.tvheadend.tvhguide_21.apk",
+      "method_name": "clearAll",
+      "csv_class": "org.tvheadend.tvhguide.TVHGuideApplication",
+      "source_file": "src/org/tvheadend/tvhguide/TVHGuideApplication.java",
+      "spec": "Collections_SynchronizedCollection",
+      "error_message": "Collections_SynchronizedCollection A synchronized collection was accessed in a thread-unsafe manner.",
+      "tool": "ares",
+      "repository_guidance": [],
+      "branch_policy": {},
+      "compatibility_policy": {
+        "allow_cache_invalidation": true,
+        "scope": "Confirmed derived, disposable cache entries may become cache misses and be regenerated; user-owned, offline-only, credential, preference, protocol, fingerprint, and ID data are excluded."
+      },
+      "migration_assessment": {},
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [],
+      "review_blockers": [],
+      "required_tests": [],
+      "decision": "FIX_SUPPORTED",
+      "manual_review_required": false,
+      "auto_apply": true,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "not_run"
+      },
+      "fix_scope": "single_method",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "    public void clearAll() {\n        tags.clear();\n        recordings.clear();\n\n        for (Channel ch : channels) {\n            ch.epg.clear();\n            ch.recordings.clear();\n        }\n        channels.clear();\n\n        for (Subscription s : subscriptions) {\n            s.streams.clear();\n        }\n        subscriptions.clear();\n\n        ChannelTag tag = new ChannelTag();\n        tag.id = 0;\n        tag.name = getString(R.string.pr_all_channels);\n        tags.add(tag);\n    }",
+      "corrected_method_body": "public void clearAll() {\n    tags.clear();\n    recordings.clear();\n\n    synchronized (channels) {\n        for (Channel ch : channels) {\n            ch.epg.clear();\n            ch.recordings.clear();\n        }\n    }\n    channels.clear();\n\n    synchronized (subscriptions) {\n        for (Subscription s : subscriptions) {\n            s.streams.clear();\n        }\n    }\n    subscriptions.clear();\n\n    ChannelTag tag = new ChannelTag();\n    tag.id = 0;\n    tag.name = getString(R.string.pr_all_channels);\n    tags.add(tag);\n}",
+      "finding_id": "d25c731cc07a",
+      "branch": "fix/clearall-collections_synchronizedcollection-d25c731cc07a-67252f1e9a-2",
+      "base_branch": "master",
+      "base_commit": "be965bd63ce02c1b7c10924df553406c776821d6",
+      "solution_revision": "67252f1e9a",
+      "worktree_attempt": 2,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/org.tvheadend.tvhguide_21.apk/d25c731cc07a/67252f1e9a-2",
+      "base_repository_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/cloned_projects/org.tvheadend.tvhguide_21.apk",
+      "quality_score": 1.0,
+      "explanation": "Lock each synchronized-list wrapper for the complete enhanced-for traversal while preserving all existing operations and ordering.",
+      "applied_timestamp": "2026-09-15T23:49:01.462202+00:00",
+      "build_validation": {
+        "status": "skipped",
+        "task": "assembleDebug",
+        "return_code": null,
+        "reason": "no_gradle_settings_found",
+        "log_file": "",
+        "finding_id": "d25c731cc07a",
+        "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/org.tvheadend.tvhguide_21.apk/d25c731cc07a/67252f1e9a-2",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "67252f1e9a-2",
+            "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/org.tvheadend.tvhguide_21.apk/d25c731cc07a/67252f1e9a-2",
+            "gradle_root": "",
+            "task": "assembleDebug",
+            "status": "skipped",
+            "return_code": null,
+            "duration_seconds": 0,
+            "apk_count": 0,
+            "copied_apks": [],
+            "log_file": "",
+            "reason": "no_gradle_settings_found"
+          }
+        },
+        "finding_revalidation": {
+          "status": "not_supported",
+          "validation_level": "source_predicate",
+          "analyzer_rerun_required": true,
+          "reason": "no deterministic source predicate adapter for specification"
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "build_validation": {
+    "report_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260915_202333/application_results/build_validation/build_report.json",
+    "projects": 3,
+    "solutions_enriched": 3
+  }
+}

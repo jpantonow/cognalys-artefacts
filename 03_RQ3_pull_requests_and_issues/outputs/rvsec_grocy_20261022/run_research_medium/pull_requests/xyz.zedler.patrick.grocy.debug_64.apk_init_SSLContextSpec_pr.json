@@ -1,0 +1,47 @@
+{
+  "repository": "outputs/finding_worktrees/xyz.zedler.patrick.grocy.debug_64.apk/71775001bd73/294d305a96",
+  "remote_name": "origin",
+  "remote_url": "https://github.com/patzly/grocy-android",
+  "repo_host": "github.com",
+  "repo_owner": "patzly",
+  "repo_name": "grocy-android",
+  "branch": "fix/init-sslcontextspec-71775001bd73-294d305a96",
+  "base_branch": "master",
+  "base_commit": "8921b9f8b6e72fa1df9963594dd8843451c4e46a",
+  "finding_id": "71775001bd73",
+  "solution_revision": "294d305a96",
+  "commit_hash": "",
+  "source_file": "app/src/main/java/xyz/zedler/patrick/grocy/web/RequestQueueSingleton.java",
+  "spec": "SSLContextSpec",
+  "method_name": "<init>",
+  "csv_class": "xyz.zedler.patrick.grocy.web.RequestQueueSingleton$TLSSocketFactory",
+  "error_message": "the observed call sequence is not one SSLContextSpec accepts",
+  "tool": "rvsec",
+  "build_validation": {},
+  "manual_review_required": true,
+  "auto_apply": false,
+  "publication_allowed": false,
+  "publishable": false,
+  "preview_status": "BUILD_VALIDATION_BLOCKED",
+  "original_method_body": "    public TLSSocketFactory() throws KeyManagementException, NoSuchAlgorithmException {\n      SSLContext sslContext = SSLContext.getInstance(\"TLS\");\n      sslContext.init(null, null, null);\n\n      // Client certificates\n      KeyManager keyManager = new InteractiveKeyManager(context);\n      TrustManager mtm = new MemorizingTrustManager(context);\n      sslContext.init(new KeyManager[]{keyManager}, new TrustManager[]{mtm}, new SecureRandom());\n\n      internalSSLSocketFactory = sslContext.getSocketFactory();\n    }",
+  "corrected_method_body": "    public TLSSocketFactory() throws KeyManagementException, NoSuchAlgorithmException {\n      SSLContext sslContext = SSLContext.getInstance(\"TLS\");\n\n      // Client certificates\n      KeyManager keyManager = new InteractiveKeyManager(context);\n      TrustManager mtm = new MemorizingTrustManager(context);\n      sslContext.init(new KeyManager[]{keyManager}, new TrustManager[]{mtm}, new SecureRandom());\n\n      internalSSLSocketFactory = sslContext.getSocketFactory();\n    }",
+  "coordinated_edits": [
+    {
+      "source_file": "app/src/main/java/xyz/zedler/patrick/grocy/web/RequestQueueSingleton.java",
+      "symbol": "RequestQueueSingleton.TLSSocketFactory.<init>",
+      "edit_kind": "method",
+      "original_code": "    public TLSSocketFactory() throws KeyManagementException, NoSuchAlgorithmException {\n      SSLContext sslContext = SSLContext.getInstance(\"TLS\");\n      sslContext.init(null, null, null);\n\n      // Client certificates\n      KeyManager keyManager = new InteractiveKeyManager(context);\n      TrustManager mtm = new MemorizingTrustManager(context);\n      sslContext.init(new KeyManager[]{keyManager}, new TrustManager[]{mtm}, new SecureRandom());\n\n      internalSSLSocketFactory = sslContext.getSocketFactory();\n    }",
+      "corrected_code": "    public TLSSocketFactory() throws KeyManagementException, NoSuchAlgorithmException {\n      SSLContext sslContext = SSLContext.getInstance(\"TLS\");\n\n      // Client certificates\n      KeyManager keyManager = new InteractiveKeyManager(context);\n      TrustManager mtm = new MemorizingTrustManager(context);\n      sslContext.init(new KeyManager[]{keyManager}, new TrustManager[]{mtm}, new SecureRandom());\n\n      internalSSLSocketFactory = sslContext.getSocketFactory();\n    }",
+      "reason": "Ensure the SSLContext is initialized exactly once, with the existing custom key and trust managers. The protocol array remains unchanged because the mandatory semantic-validation feedback requires TLSv1.1-only endpoint compatibility."
+    }
+  ],
+  "changed_files": [
+    "app/src/main/java/xyz/zedler/patrick/grocy/web/RequestQueueSingleton.java"
+  ],
+  "diff": "diff --git a/app/src/main/java/xyz/zedler/patrick/grocy/web/RequestQueueSingleton.java b/app/src/main/java/xyz/zedler/patrick/grocy/web/RequestQueueSingleton.java\nindex 36aabba..2037358 100644\n--- a/app/src/main/java/xyz/zedler/patrick/grocy/web/RequestQueueSingleton.java\n+++ b/app/src/main/java/xyz/zedler/patrick/grocy/web/RequestQueueSingleton.java\n@@ -100,7 +100,6 @@ public class RequestQueueSingleton {\n \n     public TLSSocketFactory() throws KeyManagementException, NoSuchAlgorithmException {\n       SSLContext sslContext = SSLContext.getInstance(\"TLS\");\n-      sslContext.init(null, null, null);\n \n       // Client certificates\n       KeyManager keyManager = new InteractiveKeyManager(context);\n",
+  "title": "Initialize the TLS context once with custom managers",
+  "body": "Affects `RequestQueueSingleton$TLSSocketFactory.<init>` in `app/src/main/java/xyz/zedler/patrick/grocy/web/RequestQueueSingleton.java`.\n\nI found that the TLS socket factory creates a `TLS` `SSLContext`, initializes it with null managers, and then initializes the same context again with the custom key and trust managers. The SSLContextSpec tool rule allows one initialization after creating the context, so the second call breaks that rule.\n\nI removed the initial null-manager call, leaving the existing custom-manager initialization as the sole setup step. This keeps the `TLS` selector, client-certificate handling, trust manager, and resulting socket factory unchanged.\n\nI found this while running the app under RVSec, a runtime checker for how apps use the Java crypto and TLS APIs.\n\nI'm a Computer Engineering student at the University of Bras\u00edlia (UnB), working on a research project on Android app analysis. Happy to adjust this to the project's conventions.",
+  "text_problems": [],
+  "dry_run": false,
+  "existing_open_pull_request": "https://github.com/patzly/grocy-android/pull/1012"
+}

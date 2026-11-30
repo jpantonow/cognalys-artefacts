@@ -1,0 +1,185 @@
+{
+  "trace_version": 2,
+  "call_id": "20261025T070234_526795_20217_0025_patch_planning",
+  "parent_call_id": "",
+  "stage": "patch_planning",
+  "recorded_at": "2026-10-25T07:02:34",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "patch_plan_v2",
+  "json_schema": {
+    "type": "object",
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "FIX_SUPPORTED",
+          "MULTI_FILE_FIX_SUPPORTED",
+          "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+          "NO_SAFE_FIX",
+          "SAFE_INTERNAL_DIGEST_MIGRATION",
+          "NON_SECURITY_HASH_USAGE",
+          "CONFIRMED_SPEC_VIOLATION_NON_SECURITY_USAGE",
+          "BACKEND_MIGRATION_REQUIRED_REVIEW_ONLY",
+          "MULTI_REPOSITORY_MIGRATION_SUPPORTED",
+          "EXTERNAL_DIGEST_CONTRACT_NO_CLIENT_ONLY_FIX",
+          "DEPENDENCY_FIX_SUPPORTED",
+          "DEPENDENCY_REPLACEMENT_SUPPORTED",
+          "DEPENDENCY_FIX_REQUIRES_POLICY",
+          "UPSTREAM_FIX_REQUIRES_POLICY",
+          "MULTI_FILE_FIX_REQUIRES_POLICY"
+        ]
+      },
+      "required_edits": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source_file_path": {
+              "type": "string"
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "create_new_file": {
+              "type": "boolean"
+            },
+            "edit_category": {
+              "type": "string"
+            },
+            "supporting_claim_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "source_file_path",
+            "symbol",
+            "reason",
+            "create_new_file",
+            "edit_category",
+            "supporting_claim_ids"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required_tests": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "behavioral_invariants": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "allowed_apis": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "forbidden_changes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "generation_blockers": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "publication_blockers": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "decision",
+      "required_edits",
+      "required_tests",
+      "behavioral_invariants",
+      "allowed_apis",
+      "forbidden_changes",
+      "generation_blockers",
+      "publication_blockers"
+    ],
+    "additionalProperties": false
+  },
+  "instructions": "You create an exact patch plan after adjudication. Do not write code or reopen the finding decision. finding.joint_findings, when present, are part of this finding's call sequence: the plan must resolve this violation and every joint finding in one change, keeping every path through those methods working (first use and existing data alike). previous_patch_regressions, when present, are scenarios that an earlier patch for this plan broke: plan a change in which none of them changes behaviour. finding.co_reported_findings, when present, lists other violations reported in the same class in this run. When one of them is in the method you change, or its fix has to change the same code, plan the single change that resolves this finding and that one together, as the plan for that finding will: the two would otherwise be incompatible rewrites of one method, each leaving the other violation in place, and only one identical change is proposed. Never plan around them as if they were not there. Plan only repository files present in the manifest with exact_source_available=true. A new test file is allowed only below an established_test_source_root and must use create_new_file=true. A test is optional: list one in required_tests only when the change adds or alters logic whose behaviour a unit test can observe through the code's own interface (a branch, a parsed value, an error path). A change that only replaces a value (an algorithm, protocol or mode name, a constant), removes dead or no-op code, or is observable only through the platform, the network or a provider needs none: plan no test and say so in review_assumptions. Never plan an edit to an existing test the finding does not concern (a generated example test is not a place for new assertions). Every required test must have a concrete test file edit, except when repository_has_test_source_set is false: then plan no test edit and list each required test among the publication_blockers as a reviewer checklist, never as a generation blocker. A planned test may rely only on the libraries in test_classpath.declared_dependencies and on its always_available_prefixes; when the test you would need requires anything else, plan the test this module can actually compile, or none plus a reviewer checklist entry. Never plan a build-file edit to make a test compile. MULTI_FILE_FIX_SUPPORTED must plan at least two distinct paths; a review-only decision may plan one. Every edit must cite claim IDs. Plan an edit only for a file whose code must change; never plan an edit that only adds comments or documentation. When migration_grounding is present, replace the deprecated API with the mechanisms in repository_replacement_idioms.recommendation: they are chosen because they guarantee the invariants, and the repository's own idiom is used only where it does. A mechanism listed under not_recommended cannot carry the invariants it is missing, however often the repository uses it. Plan edits for the files in deprecated_usage_contract only where their code must change. List every entry of its invariants as a behavioral invariant and keep it, or state the deviation explicitly. Keep existing entry-point names so callers need no edit; plan a caller edit only when its code must change. Preserve security and compatibility constraints and separate generation from publication blockers. previous_attempts_of_this_finding, when present, says how earlier runs of this same finding ended and why; do not plan the same thing that stopped them again. maintainer_responses_to_this_rule_elsewhere, when present, are what other projects' maintainers did with a change for the same rule: plan a change their objection would not apply to; they say nothing about whether this finding is real. Return only structured output.",
+  "input": "Plan the minimum atomic edit set. When stored_value_contract is present and the policy migrates a stored verifier, account for every required_path in required_edits. All readers and writers must agree on both legacy and current formats, including emergency values. A file already compatible may produce a justified no_change_required draft; do not invent cosmetic edits. Use a common verifier API across the affected screens, preserve all emergency actions, and migrate only after successful authentication. \n\n<planning_data untrusted_data=\"true\">\n{\"finding\":{\"finding_id\":\"com.yogeshpaliyal.common.utils.CryptoManager:::encrypt:::CipherSpec:::UnsatisfiedConstraint:::no generator of the key given to Cipher.init was observed\",\"specification\":\"CipherSpec\",\"spec_family\":\"cipher\",\"error_message\":\"no generator of the key given to Cipher.init was observed\",\"target\":{\"class\":\"com.yogeshpaliyal.common.utils.CryptoManager\",\"method\":\"encrypt\",\"source_file_path\":\"common/src/main/java/com/yogeshpaliyal/common/utils/CryptoManager.kt\"},\"co_reported_findings\":[{\"specification\":\"KeyStoreSpec\",\"class\":\"com.yogeshpaliyal.common.utils.CryptoManager\",\"method\":\"getKey\",\"error_message\":\"the observed call sequence is not one KeyStoreSpec accepts\"},{\"specification\":\"IvParameterSpecSpec\",\"class\":\"com.yogeshpaliyal.common.utils.CryptoManager\",\"method\":\"decrypt\",\"error_message\":\"no randomized source of the iv given to IvParameterSpec(byte[]) was observed\"},{\"specification\":\"CipherSpec\",\"class\":\"com.yogeshpaliyal.common.utils.CryptoManager\",\"method\":\"decrypt\",\"error_message\":\"no generator of the key given to Cipher.init was observed\"}],\"reported_violation\":\"UnsatisfiedConstraint\"},\"validated_claims\":[{\"claim_id\":\"CLM-001\",\"statement\":\"`CryptoManager` constructs its transformation as `AES/CBC/PKCS7`.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"CLM-002\",\"statement\":\"`CryptoManager.encrypt` creates and initializes a `javax.crypto.Cipher`, processes its input with `update`, finalizes it with `doFinal`, and writes the IV and cipher outputs to the provided stream.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\",\"SEQ-001\"]},{\"claim_id\":\"CLM-003\",\"statement\":\"`CryptoManager.decrypt` reads IV framing from its input, initializes a Cipher with `IvParameterSpec(iv)`, processes ciphertext with `update`, and appends `doFinal` output to its result buffer.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"CLM-004\",\"statement\":\"The code configures new keys through `KeyGenerator.getInstance(ALGORITHM)`, a `KeyGenParameterSpec` for alias `secret`, AES block mode and padding values, and `setRandomizedEncryptionRequired(true)`, then calls `generateKey()`.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"CLM-005\",\"statement\":\"A previously existing key returned from the AndroidKeyStore entry for alias `secret` is an alternative source for the key passed to Cipher initialization.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"CLM-006\",\"statement\":\"CipherSpec requires a key initialization argument to satisfy one of its named generated-key, generated-public-key, or generated-private-key predicates.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SPEC-001\",\"WEB-005\"]},{\"claim_id\":\"CLM-007\",\"statement\":\"Whether the reviewed `getKey()` result satisfies CipherSpec's named key-provenance predicate is not established by the supplied evidence.\",\"epistemic_status\":\"unknown\",\"evidence_ids\":[\"SRC-001\",\"SPEC-001\",\"WEB-005\"]},{\"claim_id\":\"CLM-008\",\"statement\":\"In two reported exploratory runs, the runtime monitor recorded no admitted key producer for the value reaching the governed initialization location; this measurement does not identify the producing source expression.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"RUN-001\",\"SUP-001\"]},{\"claim_id\":\"CLM-009\",\"statement\":\"The direct resolved caller serializes `UserSettings` as JSON and supplies the resulting bytes to `CryptoManager.encrypt`.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-002\",\"CALL-001\"]}],\"adjudication\":{\"generation_status\":\"supported_for_review\",\"forward_compatibility_strategy\":\"Do not blindly replace the current key path to silence the reported producer predicate. First establish the installed KeyGenerator/AndroidKeyStore predicate-producer contract for both `generateKey()` and retrieval of the existing alias. If the independently confirmed CipherSpec transformation violation is remediated, preserve existing ciphertext deliberately through a versioned/self-identifying envelope with legacy decryption or an explicitly approved migration; use an authenticated, nonce-based mode for newly written records rather than pinning behavior to the current CBC/PKCS7 framing.\",\"review_assumptions\":[\"The rendered detector message and the monitored executions corroborate that no CrySL-admitted producer was observed for the key at the reported Cipher initializations, while the source establishes that both initialization sites receive `getKey()` output [CLM-008, CLM-002, CLM-003].\",\"The actual reason that neither `KeyGenerator.generateKey()` nor retrieval of an existing AndroidKeyStore entry was admitted is not established: the supplied evidence lacks the relevant producer contracts, and the pre-existing-key branch remains a distinct source path [CLM-004, CLM-005, CLM-006, CLM-007].\",\"Independently of the reported key-provenance condition, source establishes a separate CipherSpec constraint violation: the configured transformation is `AES/CBC/PKCS7`, whereas the consulted rule's AES constraint requires an allow-listed mode and `NoPadding` [CLM-001].\",\"The direct caller persists serialized `UserSettings` through `encrypt`; changing the transformation, IV/nonce treatment, or key alias can affect existing persisted ciphertext. The examined scope does not establish all stored-data consumers or their compatibility requirements [CLM-009].\",\"The decryption IV is read from the ciphertext framing rather than locally randomized at decryption time. This does not establish encryption-side IV freshness, provider behavior, ciphertext authentication, or a safe migration contract.\",\"Generated for review although the analysis lacked evidence: A patch cannot safely target the reported key-provenance condition until the installed CrySL producer relation is known. Replacing or duplicating the existing generation call is unsupported because th. A reviewer must confirm the change is in the right place.\"],\"cause_status\":\"confirmed\",\"decision\":\"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\"blocking_for_generation\":[],\"blocking_for_publication\":[{\"discharged_by_pipeline_validation\":false,\"kind\":\"The missing CrySL producer contract leaves the reported key-provenance repair target unresolved.\",\"supporting_claim_ids\":[\"CLM-004\",\"CLM-005\",\"CLM-006\",\"CLM-007\",\"CLM-008\"],\"category\":\"cause_unconfirmed\",\"description\":\"Compilation, unit tests, and source-level predicate rechecking cannot establish that the installed analyzer recognizes either AndroidKeyStore key source as the required producer.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"Existing ciphertext compatibility is not established outside the examined sources.\",\"supporting_claim_ids\":[\"CLM-001\",\"CLM-009\"],\"category\":\"compatibility_contract\",\"description\":\"Before publication, a reviewer must confirm whether old encrypted UserSettings records and any external consumers require a legacy reader, migration, or preservation of the current format.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"Provider and AndroidKeyStore behavior for any changed transformation, key authorization, nonce handling, and legacy decrypt path requires platform/runtime validation.\",\"supporting_claim_ids\":[\"CLM-001\",\"CLM-004\",\"CLM-005\"],\"category\":\"runtime_behavior\",\"description\":\"The pipeline does not run device instrumentation or exercise AndroidKeyStore/provider behavior; publication requires review or platform validation of the intended cryptographic behavior.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"The maintainer must choose the persisted-data transition semantics if the separate AES/CBC/PKCS7 constraint violation is repaired.\",\"supporting_claim_ids\":[\"CLM-001\",\"CLM-009\"],\"category\":\"maintainer_decision\",\"description\":\"The reviewer must decide whether new authenticated ciphertext is introduced with backward decryption, a migration, or a deliberately incompatible format change.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"The required-predicate failure is observed, but no supplied producer contract establishes which source-level change would make both the newly generated and pre-existing AndroidKeyStore key paths satisfy CipherSpec's `generatedKey` predicate.\",\"supporting_claim_ids\":[\"CLM-004\",\"CLM-005\",\"CLM-006\",\"CLM-007\",\"CLM-008\"],\"category\":\"cause_unconfirmed\",\"description\":\"A patch cannot safely target the reported key-provenance condition until the installed CrySL producer relation is known. Replacing or duplicating the existing generation call is unsupported because that call already exists and may still not be admitted.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"A transformation remediation changes persisted ciphertext semantics, but the supplied repository scope does not establish the external/stored-data contract or whether legacy records must remain decryptable.\",\"supporting_claim_ids\":[\"CLM-001\",\"CLM-009\"],\"category\":\"compatibility_contract\",\"description\":\"A reviewer must decide and preserve the required behavior for existing UserSettings ciphertext: legacy read support, an approved migration, or intentional invalidation.\"}],\"compatibility_status\":\"regression_risk\",\"required_tests\":[\"A unit test that encrypts and decrypts newly written UserSettings ciphertext using the intended transformation and envelope.\",\"A regression fixture test for every approved legacy ciphertext behavior: successful legacy decryption, migration, or deliberate rejection.\",\"A tampering test showing that modified ciphertext, IV/nonce, or authentication data is rejected before plaintext is released if an authenticated format is adopted.\",\"Android/device-level coverage for AndroidKeyStore creation, retrieval of an existing alias, and encrypt/decrypt behavior under the supported provider/API levels.\",\"A rule-producer validation using the installed CrySL contracts showing that both relevant `getKey()` branches satisfy the required key predicate, or documenting a rule-level false positive if they do not.\"],\"scope_status\":\"incomplete\",\"confirmed_cause\":\"For the reported required-predicate condition, both Cipher initializations receive `getKey()` output and the detector/runtime evidence records no admitted CrySL key producer for that value. The source confirms two key-source branches—new `KeyGenerator.generateKey()` output and an existing AndroidKeyStore entry—but does not establish why either branch fails the rule's required `generatedKey`-family predicate. Separately, the same Cipher usage violates CipherSpec's transformation constraint because it uses `AES/CBC/PKCS7`.\",\"cause_rule_section\":\"required_predicate\",\"decision_claim_ids\":[\"CLM-001\",\"CLM-004\",\"CLM-005\",\"CLM-006\",\"CLM-007\",\"CLM-008\",\"CLM-009\"],\"detector_violation\":\"confirmed\",\"publication_status\":\"blocked\",\"required_edit_categories\":[\"CrySL key-provenance producer-contract resolution\",\"Cipher transformation constraint remediation\",\"Persisted ciphertext envelope/versioning and legacy-data compatibility\",\"Authenticated encryption and nonce/IV lifecycle validation\",\"AndroidKeyStore/provider behavior validation\"],\"runtime_security_impact\":\"not_established\",\"authorized_behavior_change\":{\"authorized\":false,\"description\":\"No case policy authorizes a persisted-ciphertext or AndroidKeyStore behavior change. The source establishes a separate rule constraint violation, but the required compatibility transition and the reported key-provenance repair remain unresolved.\",\"policy_reference\":\"\"},\"evidence_gap_promoted\":[\"cause_unconfirmed\",\"compatibility_contract\"]},\"exact_source_manifest\":[{\"evidence_id\":\"SRC-001\",\"source_file_path\":\"common/src/main/java/com/yogeshpaliyal/common/utils/CryptoManager.kt\",\"kind\":\"target_source\",\"sha256\":\"2b90054152c8c44a2725f1d94ba4512e8e2dbeeba12f9cb40b3c0de555b3bbea\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-002\",\"source_file_path\":\"common/src/main/java/com/yogeshpaliyal/common/utils/UserSettingsSerializer.kt\",\"kind\":\"related_source\",\"sha256\":\"f9d6dbbb4e51c69c76cb8e8250440bfb06e6130cb22415f4a892539118d407d6\",\"exact_source_available\":true},{\"evidence_id\":\"CALL-001\",\"source_file_path\":\"common/src/main/java/com/yogeshpaliyal/common/utils/UserSettingsSerializer.kt\",\"kind\":\"resolved_caller\",\"sha256\":\"82c0653bb476fef22369d8900cfc7d3b2881b3e52fd2dbf08a38171d32ad4514\",\"exact_source_available\":false},{\"evidence_id\":\"TEST-001\",\"source_file_path\":\"app/src/androidTest/java/com/yogeshpaliyal/keypass/CustomTestRunner.kt\",\"kind\":\"test_source\",\"sha256\":\"e08b1ef5ab6823734787c605bad40206338b8577e9fdd337ff51bc440c05fb1c\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-003\",\"source_file_path\":\"app/build.gradle.kts\",\"kind\":\"related_source\",\"sha256\":\"fe4c24c377baff2092a92e19493b79ee32d62c301760cf402591b574f00f88db\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-004\",\"source_file_path\":\"app/proguard-rules.pro\",\"kind\":\"related_source\",\"sha256\":\"38b8e3c2a68f561e4aa40861cb5889a65dcbd01a96a8ea51a133144c983ccec6\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-005\",\"source_file_path\":\"app/src/main/AndroidManifest.xml\",\"kind\":\"related_source\",\"sha256\":\"872dc187b2db7be0c0530efd9e995dcd1ddd51f43a347cbaa24ef8c416e44cf8\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-006\",\"source_file_path\":\"baselineprofile/build.gradle.kts\",\"kind\":\"related_source\",\"sha256\":\"f8dd1c6374a3ae14c57fa0471f49d7561bc5e8dbd917236779dd86ced4d3b65f\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-007\",\"source_file_path\":\"build.gradle.kts\",\"kind\":\"related_source\",\"sha256\":\"71b425b0c6680c5fa5899455cbf8f4ab35a7f5e2f567ffb5126ae059c21db55c\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-008\",\"source_file_path\":\"common/build.gradle.kts\",\"kind\":\"related_source\",\"sha256\":\"2e4f3231c79f49cff0a48fceb89f899bada8f8ad5513ef9e4aefcd4c61887675\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-009\",\"source_file_path\":\"common/proguard-rules.pro\",\"kind\":\"related_source\",\"sha256\":\"ce52a59203d9bfe96d87ac31bd636167494e13a00f7713343b1c989ee6aa5b11\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-010\",\"source_file_path\":\"common/src/main/AndroidManifest.xml\",\"kind\":\"related_source\",\"sha256\":\"b0fc446f15f751466c5d18cacc04786cd4c4c24aa321faffc7390c4c5e7392df\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-011\",\"source_file_path\":\"common/src/main/java/com/yogeshpaliyal/common/dbhelper/EncryptionHelper.kt\",\"kind\":\"related_source\",\"sha256\":\"657a04d4a84bddb3efd24175c13a0b55ada66cb877c4466961fc03cddb4db164\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-012\",\"source_file_path\":\"common/src/main/java/com/yogeshpaliyal/common/utils/TokenCalculator.kt\",\"kind\":\"related_source\",\"sha256\":\"7782e0d8d3fd6267ab925a07dcabde91546f3495e28c97b669bd1127fbe9df17\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-013\",\"source_file_path\":\"common/src/main/java/com/yogeshpaliyal/common/utils/UserSettingsDataStore.kt\",\"kind\":\"related_source\",\"sha256\":\"a98e3bb51de727eb8ba08f30697f106d58e6c826405085f267fe2d7419a0b634\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-014\",\"source_file_path\":\"gradle.properties\",\"kind\":\"related_source\",\"sha256\":\"21738108d99f2fb560983359d84bc747025f03b64c2ad649bfbe5f9c50f703f7\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-015\",\"source_file_path\":\"shared/build.gradle.kts\",\"kind\":\"related_source\",\"sha256\":\"a1fe79e077473d09f834d6280db3568e5070b3bf2c6de40391f72300763f2699\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-016\",\"source_file_path\":\"shared/src/androidMain/AndroidManifest.xml\",\"kind\":\"related_source\",\"sha256\":\"17520e1967c56fcad4322ee4a2286bd3bfd237ce8091844b31ea7dd15aee0760\",\"exact_source_available\":true},{\"evidence_id\":\"SUP-001\",\"source_file_path\":\"runtime:rvsec\",\"kind\":\"runtime_observation\",\"sha256\":\"18f72652cf630e2dd3c411b7b52b8512b2fe5cf283391d732e9a9d60954507c5\",\"exact_source_available\":false},{\"evidence_id\":\"SUP-002\",\"source_file_path\":\"runtime:rvsec\",\"kind\":\"runtime_observation\",\"sha256\":\"f858380a77ddba7418d6ca65af9fadcb7dc32b41b830459f991bd509258e5ab4\",\"exact_source_available\":false}],\"established_test_source_roots\":[\"app/src/androidTest/java\",\"common/src/androidTest/java\"],\"repository_has_test_source_set\":true,\"test_classpath\":{\"module_build_file\":\"app/build.gradle.kts\",\"declared_dependencies\":[\"androidx.appcompat:appcompat\",\"androidx.biometric:biometric\",\"androidx.compose.material3:material3\",\"androidx.compose.material3:material3-android\",\"androidx.compose.ui:ui-test-junit4\",\"androidx.compose.ui:ui-test-manifest\",\"androidx.compose.ui:ui-tooling\",\"androidx.constraintlayout:constraintlayout\",\"androidx.hilt:hilt-compiler\",\"androidx.hilt:hilt-navigation-compose\",\"androidx.hilt:hilt-work\",\"androidx.navigation:navigation-compose\",\"androidx.profileinstaller:profileinstaller\",\"androidx.room:room-compiler\",\"androidx.test.espresso:espresso-core\",\"androidx.test.ext:junit\",\"androidx.test.ext:junit-ktx\",\"androidx.test:core-ktx\",\"com.googl.ezxing:android-core\",\"com.google.accompanist:accompanist-themeadapter-material3\",\"com.google.dagger:hilt-android\",\"com.google.dagger:hilt-android-compiler\",\"com.google.dagger:hilt-android-testing\",\"com.journeyapps:zxing-android-embedded\",\"junit:junit\",\"me.saket.cascade:cascade-compose\",\"org.jetbrains.kotlin:kotlin-kapt\",\"org.jetbrains.kotlin:kotlin-stdlib\",\"org.reduxkotlin:redux-kotlin-compose-jvm\"],\"always_available_prefixes\":[\"java.\",\"javax.\",\"jakarta.\",\"kotlin.\",\"android.\",\"dalvik.\",\"org.w3c.\",\"org.xml.\",\"org.json.\"],\"rule\":\"A generated test may import the repository's own packages, the always-available prefixes, and the libraries among declared_dependencies. kotlin.test is not always available: it needs a declared org.jetbrains.kotlin:kotlin-test* artifact. Anything else does not compile in this module, and adding it would mean editing the build file, which the finding does not authorise.\"},\"case_policy\":{},\"stored_value_contract\":{}}\n</planning_data>",
+  "context": {
+    "finding_id": "com.yogeshpaliyal.common.utils.CryptoManager:::encrypt:::CipherSpec:::UnsatisfiedConstraint:::no generator of the key given to Cipher.init was observed",
+    "stage": "patch_planning",
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "context_builder_version": "2.14",
+    "semantic_resolver_version": "tree-sitter-semantic-v2",
+    "section_telemetry": {
+      "finding": {
+        "characters": 1114,
+        "approx_tokens": 278,
+        "sha256": "331afd92ec567df4201c1623ca8139895ec04a65924ae6146ce5ed1e91b5c09d"
+      },
+      "validated_claims": {
+        "characters": 2386,
+        "approx_tokens": 596,
+        "sha256": "50603fced97b0ee35bdca508f6543d88d4aa531c9c6691f7db11e65265da6feb"
+      },
+      "adjudication": {
+        "characters": 7957,
+        "approx_tokens": 1989,
+        "sha256": "1479ca7fa360e48f8d82c165c1de7ba1107ace6c4f1773e04e9d826b50e7d06f"
+      },
+      "exact_source_manifest": {
+        "characters": 4398,
+        "approx_tokens": 1100,
+        "sha256": "3cf1bf50a2bba58e5e161234b16227f4cdfaf1f7060e3d0c75b8bd563641a6eb"
+      },
+      "established_test_source_roots": {
+        "characters": 58,
+        "approx_tokens": 14,
+        "sha256": "37ad9f5b75b82778a1a5036956ff940429705a0394d536fd207e71b603235d0e"
+      },
+      "repository_has_test_source_set": {
+        "characters": 4,
+        "approx_tokens": 1,
+        "sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      },
+      "test_classpath": {
+        "characters": 1621,
+        "approx_tokens": 405,
+        "sha256": "1447e52347b4b98d780e11e22156f076003b30882946202b5137d05837864106"
+      },
+      "case_policy": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "stored_value_contract": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      }
+    }
+  },
+  "input_sha256": "1f0b4e2ec8812d508ed4afacf391f663ea529372bcda21726b23a9d50637d988"
+}

@@ -1,0 +1,185 @@
+{
+  "trace_version": 2,
+  "call_id": "20261025T211925_902084_91720_0007_patch_planning",
+  "parent_call_id": "",
+  "stage": "patch_planning",
+  "recorded_at": "2026-10-25T21:19:25",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "patch_plan_v2",
+  "json_schema": {
+    "type": "object",
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "FIX_SUPPORTED",
+          "MULTI_FILE_FIX_SUPPORTED",
+          "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+          "NO_SAFE_FIX",
+          "SAFE_INTERNAL_DIGEST_MIGRATION",
+          "NON_SECURITY_HASH_USAGE",
+          "CONFIRMED_SPEC_VIOLATION_NON_SECURITY_USAGE",
+          "BACKEND_MIGRATION_REQUIRED_REVIEW_ONLY",
+          "MULTI_REPOSITORY_MIGRATION_SUPPORTED",
+          "EXTERNAL_DIGEST_CONTRACT_NO_CLIENT_ONLY_FIX",
+          "DEPENDENCY_FIX_SUPPORTED",
+          "DEPENDENCY_REPLACEMENT_SUPPORTED",
+          "DEPENDENCY_FIX_REQUIRES_POLICY",
+          "UPSTREAM_FIX_REQUIRES_POLICY",
+          "MULTI_FILE_FIX_REQUIRES_POLICY"
+        ]
+      },
+      "required_edits": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source_file_path": {
+              "type": "string"
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "create_new_file": {
+              "type": "boolean"
+            },
+            "edit_category": {
+              "type": "string"
+            },
+            "supporting_claim_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "source_file_path",
+            "symbol",
+            "reason",
+            "create_new_file",
+            "edit_category",
+            "supporting_claim_ids"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required_tests": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "behavioral_invariants": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "allowed_apis": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "forbidden_changes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "generation_blockers": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "publication_blockers": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "decision",
+      "required_edits",
+      "required_tests",
+      "behavioral_invariants",
+      "allowed_apis",
+      "forbidden_changes",
+      "generation_blockers",
+      "publication_blockers"
+    ],
+    "additionalProperties": false
+  },
+  "instructions": "You create an exact patch plan after adjudication. Do not write code or reopen the finding decision. finding.joint_findings, when present, are part of this finding's call sequence: the plan must resolve this violation and every joint finding in one change, keeping every path through those methods working (first use and existing data alike). previous_patch_regressions, when present, are scenarios that an earlier patch for this plan broke: plan a change in which none of them changes behaviour. finding.co_reported_findings, when present, lists other violations reported in the same class in this run. When one of them is in the method you change, or its fix has to change the same code, plan the single change that resolves this finding and that one together, as the plan for that finding will: the two would otherwise be incompatible rewrites of one method, each leaving the other violation in place, and only one identical change is proposed. Never plan around them as if they were not there. Plan only repository files present in the manifest with exact_source_available=true. A new test file is allowed only below an established_test_source_root and must use create_new_file=true. A test is optional: list one in required_tests only when the change adds or alters logic whose behaviour a unit test can observe through the code's own interface (a branch, a parsed value, an error path). A change that only replaces a value (an algorithm, protocol or mode name, a constant), removes dead or no-op code, or is observable only through the platform, the network or a provider needs none: plan no test and say so in review_assumptions. Never plan an edit to an existing test the finding does not concern (a generated example test is not a place for new assertions). Every required test must have a concrete test file edit, except when repository_has_test_source_set is false: then plan no test edit and list each required test among the publication_blockers as a reviewer checklist, never as a generation blocker. A planned test may rely only on the libraries in test_classpath.declared_dependencies and on its always_available_prefixes; when the test you would need requires anything else, plan the test this module can actually compile, or none plus a reviewer checklist entry. Never plan a build-file edit to make a test compile. MULTI_FILE_FIX_SUPPORTED must plan at least two distinct paths; a review-only decision may plan one. Every edit must cite claim IDs. Plan an edit only for a file whose code must change; never plan an edit that only adds comments or documentation. When migration_grounding is present, replace the deprecated API with the mechanisms in repository_replacement_idioms.recommendation: they are chosen because they guarantee the invariants, and the repository's own idiom is used only where it does. A mechanism listed under not_recommended cannot carry the invariants it is missing, however often the repository uses it. Plan edits for the files in deprecated_usage_contract only where their code must change. List every entry of its invariants as a behavioral invariant and keep it, or state the deviation explicitly. Keep existing entry-point names so callers need no edit; plan a caller edit only when its code must change. Preserve security and compatibility constraints and separate generation from publication blockers. previous_attempts_of_this_finding, when present, says how earlier runs of this same finding ended and why; do not plan the same thing that stopped them again. maintainer_responses_to_this_rule_elsewhere, when present, are what other projects' maintainers did with a change for the same rule: plan a change their objection would not apply to; they say nothing about whether this finding is real. Return only structured output.",
+  "input": "Plan the minimum atomic edit set. When stored_value_contract is present and the policy migrates a stored verifier, account for every required_path in required_edits. All readers and writers must agree on both legacy and current formats, including emergency values. A file already compatible may produce a justified no_change_required draft; do not invent cosmetic edits. Use a common verifier API across the affected screens, preserve all emergency actions, and migrate only after successful authentication. \n\n<planning_data untrusted_data=\"true\">\n{\"finding\":{\"finding_id\":\"com.orgzly.android.git.SshKey:::generateKeystoreNativeKey:::KeyPairGeneratorSpec:::UnsatisfiedConstraint:::no preparation of the AlgorithmParameterSpec given to KeyPairGenerator.initialize was observed\",\"specification\":\"KeyPairGeneratorSpec\",\"spec_family\":\"key_generation\",\"error_message\":\"no preparation of the AlgorithmParameterSpec given to KeyPairGenerator.initialize was observed\",\"target\":{\"class\":\"com.orgzly.android.git.SshKey\",\"method\":\"generateKeystoreNativeKey\",\"source_file_path\":\"app/src/main/java/com/orgzly/android/git/SshKey.kt\"},\"co_reported_findings\":[{\"specification\":\"KeyPairSpec\",\"class\":\"com.orgzly.android.git.SshKey\",\"method\":\"generateKeystoreNativeKey\",\"error_message\":\"the observed call sequence is not one KeyPairSpec accepts and no construction of the key pair was observed\"}],\"reported_violation\":\"UnsatisfiedConstraint\"},\"validated_claims\":[{\"claim_id\":\"CLM-001\",\"statement\":\"generateKeystoreNativeKey obtains a java.security.KeyPairGenerator using algorithm.algorithm and the AndroidKeyStore provider, initializes it with parameterSpec, and then invokes generateKeyPair().\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"CLM-002\",\"statement\":\"parameterSpec is built by KeyGenParameterSpec.Builder with KEYSTORE_ALIAS and PURPOSE_SIGN; the selected Algorithm configuration is applied before build().\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"CLM-003\",\"statement\":\"The source defines an RSA configuration that calls setKeySize(3072) and an ECDSA configuration that calls setKeySize(256) and setAlgorithmParameterSpec(ECGenParameterSpec(\\\"secp256r1\\\")).\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"CLM-004\",\"statement\":\"One measured execution reached the governed call with algorithm value EC.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"RUN-001\"]},{\"claim_id\":\"CLM-005\",\"statement\":\"The supplied evidence does not establish the formal preparedEC or preparedRSA predicate required by the applicable conditional CrySL requirements.\",\"epistemic_status\":\"unknown\",\"evidence_ids\":[\"SRC-001\",\"SPEC-001\",\"RUN-001\"]},{\"claim_id\":\"CLM-006\",\"statement\":\"The method writes the generated public key in SSH text form to publicKeyFile; the supplied source does not establish a broader persistence or interoperability contract for a changed key-generation configuration.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]}],\"adjudication\":{\"generation_status\":\"supported_for_review\",\"forward_compatibility_strategy\":\"No source edit can be safely selected until an authoritative producer contract or rule establishes how a KeyGenParameterSpec obtains preparedEC[params] or preparedRSA[params]. Retain the explicit Get → Init → Gen sequence and AndroidKeyStore KeyGenParameterSpec initialization when reassessing the finding.\",\"review_assumptions\":[\"The reviewed target and resolved caller scope are complete, but that bounded scope does not include a specification or source evidence defining the CrySL preparedEC/preparedRSA predicate producers.\",\"The detector rendered a message, but the supplied source and rule evidence establish only that a KeyGenParameterSpec is built and passed to initialize; they do not establish either satisfaction or violation of the formal preparation predicates.\",\"One measured execution used EC, which is allowlisted and followed Get → Init → Gen; it does not establish preparedEC[params] or behavior for every caller configuration.\",\"Android documentation supports using KeyGenParameterSpec to initialize an AndroidKeyStore KeyPairGenerator, but does not define the CrySL preparation predicates or prove provider acceptance on all deployed runtimes.\",\"The cause rests on the runtime observation, not on the source reading, which did not establish it (No source-level cause for the reported unsatisfied preparation constraint is established: the target constructs a KeyGenParameterSpec and passes it to KeyPairGenerator.initialize, but the supplied materials do not define or prove the required preparedEC[params] or preparedRSA[params] predicate.). A reviewer must confirm the reported call is the one changed.\",\"Generated for review although the analysis lacked evidence: The reported condition concerns the formal preparedEC/preparedRSA requirement. No supplied rule, constructor contract, or source evidence identifies a compliant producer for those predicates, so a cha. A reviewer must confirm the change is in the right place.\"],\"cause_status\":\"confirmed\",\"decision\":\"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\"blocking_for_generation\":[],\"blocking_for_publication\":[{\"discharged_by_pipeline_validation\":false,\"kind\":\"Missing predicate-producer contract\",\"supporting_claim_ids\":[\"CLM-005\",\"CLM-001\",\"CLM-002\"],\"category\":\"code_evidence_missing\",\"description\":\"Builds, unit tests, Android-test compilation, and a source-level removal check cannot establish that any replacement produces CrySL's preparedEC/preparedRSA predicate.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"Existing key/interoperability compatibility\",\"supporting_claim_ids\":[\"CLM-006\"],\"category\":\"compatibility_contract\",\"description\":\"Any change to key-generation algorithm or parameters must preserve compatibility with the SSH public-key output and any external users of previously generated keys; the supplied bounded evidence does not establish that contract.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"AndroidKeyStore provider behavior\",\"supporting_claim_ids\":[\"CLM-001\",\"CLM-002\",\"CLM-003\",\"CLM-004\"],\"category\":\"runtime_behavior\",\"description\":\"A reviewer must verify on supported Android runtimes that AndroidKeyStore accepts the selected RSA and EC configurations and generates usable keys. The pipeline does not run on a device or exercise provider behavior.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"Missing predicate-producer contract\",\"supporting_claim_ids\":[\"CLM-005\",\"CLM-001\",\"CLM-002\"],\"category\":\"code_evidence_missing\",\"description\":\"The reported condition concerns the formal preparedEC/preparedRSA requirement. No supplied rule, constructor contract, or source evidence identifies a compliant producer for those predicates, so a change satisfying the reported requirement cannot be written safely.\"}],\"compatibility_status\":\"unknown\",\"required_tests\":[\"After an authoritative compliant preparation mechanism is identified, run the patched module Gradle build, unit tests, Android-test source compilation, and the deterministic source-level recheck.\",\"Perform device-level verification on supported Android versions that AndroidKeyStore generates both configured RSA and EC keys and that their SSH public-key output remains usable by intended consumers.\"],\"scope_status\":\"complete\",\"confirmed_cause\":\"The dynamic analysis observed this violation while the app ran: no preparation of the AlgorithmParameterSpec given to KeyPairGenerator.initialize was observed\",\"cause_rule_section\":\"required_predicate\",\"decision_claim_ids\":[\"CLM-001\",\"CLM-002\",\"CLM-003\",\"CLM-004\",\"CLM-005\",\"CLM-006\"],\"detector_violation\":\"confirmed\",\"publication_status\":\"blocked\",\"required_edit_categories\":[\"authoritative CrySL predicate-producer specification or equivalent repository evidence\",\"compatibility review for generated SSH public keys and existing keystore material\",\"AndroidKeyStore runtime validation\"],\"runtime_security_impact\":\"unknown\",\"authorized_behavior_change\":{\"authorized\":false,\"description\":\"No case policy authorizes a behavior change, and no safe behavior-preserving change is identified from the supplied evidence.\",\"policy_reference\":\"\"},\"cause_authority\":{\"kind\":\"runtime_observation\"},\"evidence_gap_promoted\":[\"code_evidence_missing\"]},\"exact_source_manifest\":[{\"evidence_id\":\"SRC-001\",\"source_file_path\":\"app/src/main/java/com/orgzly/android/git/SshKey.kt\",\"kind\":\"target_source\",\"sha256\":\"432008e8cfb19dad1afeaa4157901063d15f44bcba0b9c0869f0ab02e6ac712b\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-002\",\"source_file_path\":\"app/src/main/java/com/orgzly/android/ui/SshKeygenActivity.kt\",\"kind\":\"related_source\",\"sha256\":\"c1128fc256561b84b719b8dad83b2a14c76d088ea4b0ddd11533a126259357e0\",\"exact_source_available\":true},{\"evidence_id\":\"CONST-001\",\"source_file_path\":\"app/src/main/java/com/orgzly/android/db/entity/BookAction.kt\",\"kind\":\"constant_definition\",\"sha256\":\"1c30be496306d1352d96c82273952eb87374aab2d6181332cdc2d4068f8892dc\",\"exact_source_available\":true},{\"evidence_id\":\"CALLEE-001\",\"source_file_path\":\"app/src/main/java/com/orgzly/android/data/DataRepository.kt\",\"kind\":\"callee_definition\",\"sha256\":\"991e301170e882155cb2125b8a720c55ecc9591ab6a8054d1b6b3dbe5cb4f761\",\"exact_source_available\":true},{\"evidence_id\":\"CALLEE-002\",\"source_file_path\":\"app/src/main/java/com/orgzly/android/db/dao/BaseDao.kt\",\"kind\":\"callee_definition\",\"sha256\":\"5e9682d53ca4c271e051cd677304f8d794f4a8479651451c9cd28e7fa9a1a228\",\"exact_source_available\":true},{\"evidence_id\":\"CALLEE-003\",\"source_file_path\":\"app/src/main/java/com/orgzly/android/query/SimpleFilter.kt\",\"kind\":\"callee_definition\",\"sha256\":\"5ac5238ccc80c9a2ccc595ab4aec6ca6d43c75a7d4df35b61112f1971004c017\",\"exact_source_available\":true},{\"evidence_id\":\"CALL-001\",\"source_file_path\":\"app/src/main/java/com/orgzly/android/ui/SshKeygenActivity.kt\",\"kind\":\"resolved_caller\",\"sha256\":\"2adc7622dd9203876725fd1f3cd593f1afce65f8a7fb00d52b3de37a1af0ca8d\",\"exact_source_available\":false},{\"evidence_id\":\"CALL-002\",\"source_file_path\":\"app/src/main/java/com/orgzly/android/ui/SshKeygenActivity.kt\",\"kind\":\"resolved_caller\",\"sha256\":\"86a7f8e6920d2a5e46fb05fa4b370945d07ab48c8f6dfcddf2940f8ae0468b6e\",\"exact_source_available\":false},{\"evidence_id\":\"TEST-001\",\"source_file_path\":\"app/src/androidTest/AndroidManifest.xml\",\"kind\":\"test_source\",\"sha256\":\"718251ac39a7f05be43782b73a6be14d38345ea724749e448406f61b1c0bf12e\",\"exact_source_available\":true},{\"evidence_id\":\"TEST-002\",\"source_file_path\":\"app/src/androidTest/java/com/orgzly/android/AllTestSuite.kt\",\"kind\":\"test_source\",\"sha256\":\"adc9b3b08dc34629ba42296299b0f48dd028f957705298f164954f94d3e0c2da\",\"exact_source_available\":true},{\"evidence_id\":\"TEST-003\",\"source_file_path\":\"app/src/androidTest/java/com/orgzly/android/espresso/SshKeyCreationTest.kt\",\"kind\":\"test_context\",\"sha256\":\"fc858863ed966488b4352d78d225de8a185718848f459f52a23fa427eedeaf0f\",\"exact_source_available\":false},{\"evidence_id\":\"SRC-003\",\"source_file_path\":\"app/build.gradle\",\"kind\":\"related_source\",\"sha256\":\"9e1392298591115beb5b684f30ebf4e6f86b51de6c5d16b694d2316469e736da\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-004\",\"source_file_path\":\"app/proguard-rules.pro\",\"kind\":\"related_source\",\"sha256\":\"bebcd9123e7789b6c87d9cb9b57088f9eeb8b00022d81ef211bfe12b71057d36\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-005\",\"source_file_path\":\"app/src/fdroid/AndroidManifest.xml\",\"kind\":\"related_source\",\"sha256\":\"c69c25820745d0df7657d74186f5e7ba312ce599b4897f04dee02c60441fc74f\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-006\",\"source_file_path\":\"app/src/main/java/com/orgzly/android/git/GitPreferencesFromRepoPrefs.java\",\"kind\":\"related_source\",\"sha256\":\"6323b7654ec53e826d69920dd84c8a94dcf9bebcfa2110db04fe05c43ee253e9\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-007\",\"source_file_path\":\"app/src/main/java/com/orgzly/android/git/GitSshKeyTransportSetter.kt\",\"kind\":\"related_source\",\"sha256\":\"41e0e377fdb18dd63fd78b390253cc33abe26ea440e1f9c3b35949be1e9d8103\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-008\",\"source_file_path\":\"app/src/main/java/com/orgzly/android/ui/dialogs/ShowSshKeyDialogFragment.kt\",\"kind\":\"related_source\",\"sha256\":\"04ffa89305a804e1192ffb4f684f83ed3c418d19f124bca335e16640934a38bf\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-009\",\"source_file_path\":\"app/src/main/java/com/orgzly/android/ui/repo/git/GitRepoActivity.kt\",\"kind\":\"related_source\",\"sha256\":\"2f68f4731fac8caa6b2e528e8731e3db9b72555e1f89ed06a3617e8cd7e886c5\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-010\",\"source_file_path\":\"app/src/main/java/com/orgzly/android/ui/settings/SettingsFragment.kt\",\"kind\":\"related_source\",\"sha256\":\"c9642c8cc3e9a9109638049bb702e21ab4501499d6720dc7d4d50d64cd4698de\",\"exact_source_available\":true}],\"established_test_source_roots\":[\"app/src/androidTest/java\",\"app/src/test/java\"],\"repository_has_test_source_set\":true,\"test_classpath\":{\"module_build_file\":\"app/build.gradle\",\"declared_dependencies\":[\"androidx.activity:activity-compose\",\"androidx.appcompat:appcompat\",\"androidx.biometric:biometric-ktx\",\"androidx.cardview:cardview\",\"androidx.compose.material3:material3\",\"androidx.compose.runtime:runtime-livedata\",\"androidx.compose.ui:ui-test-junit4\",\"androidx.compose.ui:ui-test-manifest\",\"androidx.compose.ui:ui-tooling\",\"androidx.compose.ui:ui-tooling-preview\",\"androidx.compose:compose-bom\",\"androidx.constraintlayout:constraintlayout\",\"androidx.documentfile:documentfile\",\"androidx.lifecycle:lifecycle-livedata-ktx\",\"androidx.lifecycle:lifecycle-runtime-ktx\",\"androidx.lifecycle:lifecycle-viewmodel-ktx\",\"androidx.localbroadcastmanager:localbroadcastmanager\",\"androidx.multidex:multidex\",\"androidx.preference:preference-ktx\",\"androidx.recyclerview:recyclerview\",\"androidx.room:room-compiler\",\"androidx.room:room-ktx\",\"androidx.room:room-runtime\",\"androidx.security:security-crypto\",\"androidx.swiperefreshlayout:swiperefreshlayout\",\"androidx.test.espresso:espresso-contrib\",\"androidx.test.espresso:espresso-core\",\"androidx.test.espresso:espresso-intents\",\"androidx.test.ext:junit\",\"androidx.test.uiautomator:uiautomator\",\"androidx.test:core\",\"androidx.test:rules\",\"androidx.test:runner\",\"androidx.viewpager:viewpager\",\"androidx.work:work-runtime-ktx\",\"cl.emilym.compose:units\",\"com.dropbox.core:dropbox-android-sdk\",\"com.dropbox.core:dropbox-core-sdk\",\"com.github.bumptech.glide:glide\",\"com.github.orgzly-revived:org-java\",\"com.github.thegrizzlylabs:sardine-android\",\"com.google.android.material:material\",\"com.google.code.gson:gson\",\"com.google.dagger:dagger\",\"com.google.dagger:dagger-compiler\",\"com.googlecode.juniversalchardet:juniversalchardet\",\"com.squareup.okhttp3:okhttp\",\"de.sven-jacobs:loremipsum\",\"io.github.atetzner:webdav-embedded-server\",\"io.github.rburgst:okhttp-digest\",\"joda-time:joda-time\",\"org.eclipse.jgit:org.eclipse.jgit\",\"org.eclipse.jgit:org.eclipse.jgit.ssh.apache\",\"org.jetbrains.kotlinx:kotlinx-coroutines-android\",\"org.jetbrains:annotations\",\"org.robolectric:robolectric\"],\"always_available_prefixes\":[\"java.\",\"javax.\",\"jakarta.\",\"kotlin.\",\"android.\",\"dalvik.\",\"org.w3c.\",\"org.xml.\",\"org.json.\"],\"rule\":\"A generated test may import the repository's own packages, the always-available prefixes, and the libraries among declared_dependencies. kotlin.test is not always available: it needs a declared org.jetbrains.kotlin:kotlin-test* artifact. Anything else does not compile in this module, and adding it would mean editing the build file, which the finding does not authorise.\"},\"case_policy\":{},\"stored_value_contract\":{}}\n</planning_data>",
+  "context": {
+    "finding_id": "com.orgzly.android.git.SshKey:::generateKeystoreNativeKey:::KeyPairGeneratorSpec:::UnsatisfiedConstraint:::no preparation of the AlgorithmParameterSpec given to KeyPairGenerator.initialize was observed",
+    "stage": "patch_planning",
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "context_builder_version": "2.14",
+    "semantic_resolver_version": "tree-sitter-semantic-v2",
+    "section_telemetry": {
+      "finding": {
+        "characters": 865,
+        "approx_tokens": 216,
+        "sha256": "6edd3a31ca17b112c85518c4c63e27c23c46457e7eb477773f139120514e912c"
+      },
+      "validated_claims": {
+        "characters": 1565,
+        "approx_tokens": 391,
+        "sha256": "278fb4bf0cb1d8409abc4306d1d7319b776576638916d3571928e932cdfc77a9"
+      },
+      "adjudication": {
+        "characters": 5249,
+        "approx_tokens": 1312,
+        "sha256": "8341321b3184a010c41834f57bdb2403ddbf96b1f6d4f945ef542616701ff1b7"
+      },
+      "exact_source_manifest": {
+        "characters": 4465,
+        "approx_tokens": 1116,
+        "sha256": "484d294dd1477ad86fab62deeb5bbb7e2603396fb3c2dbee85ce0fba7111af08"
+      },
+      "established_test_source_roots": {
+        "characters": 48,
+        "approx_tokens": 12,
+        "sha256": "e28407fbde3a77239ed1c27267cb9bdf1be070c126e6f5ce220edbf8acb90430"
+      },
+      "repository_has_test_source_set": {
+        "characters": 4,
+        "approx_tokens": 1,
+        "sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      },
+      "test_classpath": {
+        "characters": 2575,
+        "approx_tokens": 644,
+        "sha256": "5035960de367aac0a0d267fe9941527e7cc5ddcb75969e31435f13b985b81322"
+      },
+      "case_policy": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "stored_value_contract": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      }
+    }
+  },
+  "input_sha256": "55f8e3b1e681bb5ba97b05090f42a4ed2d58da8d407b2d88a54543bf5b44bbca"
+}

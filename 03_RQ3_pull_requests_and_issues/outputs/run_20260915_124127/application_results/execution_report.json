@@ -1,0 +1,242 @@
+{
+  "execution_timestamp": "2026-09-15T16:01:23.081809+00:00",
+  "workflow_status": "SUCCESS",
+  "execution_time_seconds": 43.996981,
+  "config": {
+    "error_solutions_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260915_124127/error_solutions",
+    "cloned_projects_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/cloned_projects",
+    "output_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260915_124127/application_results",
+    "worktrees_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees",
+    "save_backups": true,
+    "backup_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260915_124127/application_results/method_backups",
+    "dry_run": false,
+    "max_solutions": 0,
+    "git_user_name": "jpantonow",
+    "git_user_email": "jpantonow@gmail.com"
+  },
+  "total_solutions": 1,
+  "results": {
+    "successfully_applied": 1,
+    "failed": 0,
+    "dry_run": 0,
+    "review_only_not_applied": 0,
+    "not_applicable_to_base_branch": 0
+  },
+  "per_solution_details": [
+    {
+      "apk_name": "com.ivanovsky.passnotes_11700.apk",
+      "method_name": "createHttpClient",
+      "csv_class": "com.ivanovsky.passnotes.data.repository.file.webdav.HttpClientFactory",
+      "source_file": "app/src/main/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactory.kt",
+      "spec": "SSLContextSpec",
+      "error_message": "expecting one of {TLSv1.2, TLSv1.3} but found TLS.",
+      "tool": "ape",
+      "repository_guidance": [],
+      "branch_policy": {},
+      "compatibility_policy": {
+        "allow_cache_invalidation": true,
+        "scope": "Confirmed derived, disposable cache entries may become cache misses and be regenerated; user-owned, offline-only, credential, preference, protocol, fingerprint, and ID data are excluded.",
+        "case_migration_policy": {
+          "authorized": true,
+          "usage_classification": "protocol",
+          "scope": "TLS transport configuration owned by the application; do not weaken certificate or hostname verification.",
+          "strategy": "Preserve the provider-selected generic TLS context so later protocol versions remain negotiable. Enforce the security property at the connection/socket layer by removing only explicit legacy protocol names (SSL variants, TLSv1, and TLSv1.0/TLSv1.1) from the provider-enabled protocols. Start from the provider's enabled protocols rather than constructing a closed TLSv1.2/TLSv1.3 allowlist, retain unknown future TLS versions, and fail closed if filtering leaves no protocol.",
+          "finding_semantics": "A literal-only rule may continue to report SSLContext('TLS') even when effective connections reject deprecated versions. Do not claim the detector is silenced unless the generated patch is rerun through the analyzer.",
+          "consumer_scope": "signature_preserving_internal_transport_change",
+          "forbidden_changes": [
+            "Do not replace the generic context with TLSv1.2 or TLSv1.3.",
+            "Do not create a closed allowlist containing only today's TLS versions.",
+            "Do not enable protocols that the provider had disabled by default.",
+            "Do not change trust managers, certificate validation, or hostname verification."
+          ],
+          "required_tests": [
+            "Legacy SSL, TLSv1, TLSv1.0, and TLSv1.1 names are removed.",
+            "TLSv1.2 and TLSv1.3 remain when originally enabled.",
+            "An unknown future TLS protocol name remains enabled.",
+            "Filtering fails closed when no acceptable protocol remains."
+          ],
+          "review_fallback": "Generate MULTI_FILE_FIX_PROPOSED_FOR_REVIEW when the local transport edit and tests are complete but endpoint/runtime validation or analyzer acceptance remains unresolved."
+        }
+      },
+      "migration_assessment": {
+        "usage_kind": "protocol",
+        "evidence": [
+          "HttpClientFactory.createHttpClient imports javax.net.ssl.SSLContext and, in its DEBUG and UNSECURE branch, invokes SSLContext.getInstance with the literal argument \"TLS\" followed by init on the resulting sslContext.",
+          "The supplied SSLContextSpec requires the first argument of a matching SSLContext.getInstance call to be exactly \"TLSv1.2\" or \"TLSv1.3\", requires Get before Init, requires provenance predicates for all three init arguments, and forbids getDefault().",
+          "An SSLContext factory algorithm name does not by itself establish the enabled protocols on a derived connection or the protocol negotiated in a TLS handshake."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Retain the provider-selected generic SSLContext(\"TLS\") and filter only explicit legacy protocol names from the provider's enabled protocol set on each derived connection/socket. Do not construct a TLSv1.2/TLSv1.3 closed allowlist; retain unknown future TLS protocol names and fail closed on an empty acceptable set.",
+        "policy_authorized": true
+      },
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "The platform SSLContext socket factory returns SSLSocket instances for all SSLSocketFactory createSocket overloads; a non-SSL return is treated as a fail-closed configuration error.",
+        "Runtime endpoint validation remains necessary because provider-enabled protocol sets and negotiated protocols vary by Android version and security provider.",
+        "The static analyzer may continue to report the intentionally preserved SSLContext.getInstance(\"TLS\") literal despite effective legacy-protocol rejection at socket configuration time.",
+        "The app test configuration provides JUnit 4 org.junit.Test and org.junit.Assert.assertEquals, which are required for this new unit-test source.",
+        "The production helper is available to Kotlin test compilation as the documented internal HttpClientFactory.filterEnabledProtocols(Array<String>) function."
+      ],
+      "review_blockers": [],
+      "required_tests": [
+        "In app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt, verify legacy SSL and TLSv1/TLSv1.0/TLSv1.1 protocol names are removed.",
+        "Verify TLSv1.2, TLSv1.3, and an unknown future TLS protocol name remain when provider-enabled.",
+        "Verify filtering fails closed with IllegalStateException when every enabled protocol is legacy.",
+        "Verify SSL protocol variants, TLSv1, TLSv1.0, and TLSv1.1 are removed from provider-enabled protocol input.",
+        "Verify TLSv1.2 and TLSv1.3 remain when provider-enabled.",
+        "Verify an unknown future TLS protocol remains enabled.",
+        "Verify filtering fails closed with IllegalStateException when only removed legacy protocols are supplied."
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "fix_scope": "validation_only",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "package com.ivanovsky.passnotes.data.repository.file.webdav\n\nimport android.annotation.SuppressLint\nimport com.ivanovsky.passnotes.BuildConfig\nimport java.security.SecureRandom\nimport java.security.cert.X509Certificate\nimport javax.net.ssl.SSLContext\nimport javax.net.ssl.X509TrustManager\nimport okhttp3.OkHttp\nimport okhttp3.OkHttpClient\nimport okhttp3.logging.HttpLoggingInterceptor\nimport timber.log.Timber\n\nobject HttpClientFactory {\n\n    fun createHttpClient(type: HttpClientType): OkHttpClient {\n        val builder = OkHttpClient.Builder()\n\n        val interceptor = HttpLoggingInterceptor {\n            Timber.tag(OkHttp::class.java.simpleName).d(it)\n        }.apply {\n            setLevel(HttpLoggingInterceptor.Level.BASIC)\n        }\n\n        builder.addInterceptor(interceptor)\n\n        if (BuildConfig.DEBUG && type == HttpClientType.UNSECURE) {\n            Timber.w(\"--------------------------------------------\")\n            Timber.w(\"--                                        --\")\n            Timber.w(\"--                                        --\")\n            Timber.w(\"-- SSL Certificate validation is disabled --\")\n            Timber.w(\"--                                        --\")\n            Timber.w(\"--                                        --\")\n            Timber.w(\"--------------------------------------------\")\n\n            val unsecuredTrustManager = createUnsecuredTrustManager()\n            val sslContext = SSLContext.getInstance(\"TLS\")\n            sslContext.init(null, arrayOf(unsecuredTrustManager), SecureRandom())\n\n            builder.sslSocketFactory(sslContext.socketFactory, unsecuredTrustManager)\n            builder.hostnameVerifier { _, _ -> true }\n        }\n\n        return builder.build()\n    }\n\n    @SuppressLint(\"CustomX509TrustManager\")\n    private fun createUnsecuredTrustManager(): X509TrustManager {\n        return object : X509TrustManager {\n            @SuppressLint(\"TrustAllX509TrustManager\")\n            override fun checkClientTrusted(\n                chain: Array<out X509Certificate>?,\n                authType: String?\n            ) {\n            }\n\n            @SuppressLint(\"TrustAllX509TrustManager\")\n            override fun checkServerTrusted(\n                chain: Array<out X509Certificate>?,\n                authType: String?\n            ) {\n            }\n\n            override fun getAcceptedIssuers(): Array<X509Certificate> {\n                return arrayOf()\n            }\n        }\n    }\n}",
+      "corrected_method_body": "package com.ivanovsky.passnotes.data.repository.file.webdav\n\nimport android.annotation.SuppressLint\nimport com.ivanovsky.passnotes.BuildConfig\nimport java.net.InetAddress\nimport java.net.Socket\nimport java.security.SecureRandom\nimport java.security.cert.X509Certificate\nimport javax.net.ssl.SSLContext\nimport javax.net.ssl.SSLSocket\nimport javax.net.ssl.SSLSocketFactory\nimport javax.net.ssl.X509TrustManager\nimport okhttp3.OkHttp\nimport okhttp3.OkHttpClient\nimport okhttp3.logging.HttpLoggingInterceptor\nimport timber.log.Timber\n\nobject HttpClientFactory {\n\n    fun createHttpClient(type: HttpClientType): OkHttpClient {\n        val builder = OkHttpClient.Builder()\n\n        val interceptor = HttpLoggingInterceptor {\n            Timber.tag(OkHttp::class.java.simpleName).d(it)\n        }.apply {\n            setLevel(HttpLoggingInterceptor.Level.BASIC)\n        }\n\n        builder.addInterceptor(interceptor)\n\n        if (BuildConfig.DEBUG && type == HttpClientType.UNSECURE) {\n            Timber.w(\"--------------------------------------------\")\n            Timber.w(\"--                                        --\")\n            Timber.w(\"--                                        --\")\n            Timber.w(\"-- SSL Certificate validation is disabled --\")\n            Timber.w(\"--                                        --\")\n            Timber.w(\"--                                        --\")\n            Timber.w(\"--------------------------------------------\")\n\n            val unsecuredTrustManager = createUnsecuredTrustManager()\n            val sslContext = SSLContext.getInstance(\"TLS\")\n            sslContext.init(null, arrayOf(unsecuredTrustManager), SecureRandom())\n\n            val protocolFilteringSocketFactory = ProtocolFilteringSslSocketFactory(sslContext.socketFactory)\n            builder.sslSocketFactory(protocolFilteringSocketFactory, unsecuredTrustManager)\n            builder.hostnameVerifier { _, _ -> true }\n        }\n\n        return builder.build()\n    }\n\n    internal fun filterEnabledProtocols(enabledProtocols: Array<String>): Array<String> {\n        val filteredProtocols = enabledProtocols.filterNot { protocol ->\n            protocol.startsWith(\"SSL\", ignoreCase = true) ||\n                protocol.equals(\"TLSv1\", ignoreCase = true) ||\n                protocol.equals(\"TLSv1.0\", ignoreCase = true) ||\n                protocol.equals(\"TLSv1.1\", ignoreCase = true)\n        }\n\n        check(filteredProtocols.isNotEmpty()) {\n            \"No acceptable TLS protocols are enabled by the SSL socket provider\"\n        }\n\n        return filteredProtocols.toTypedArray()\n    }\n\n    @SuppressLint(\"CustomX509TrustManager\")\n    private fun createUnsecuredTrustManager(): X509TrustManager {\n        return object : X509TrustManager {\n            @SuppressLint(\"TrustAllX509TrustManager\")\n            override fun checkClientTrusted(\n                chain: Array<out X509Certificate>?,\n                authType: String?\n            ) {\n            }\n\n            @SuppressLint(\"TrustAllX509TrustManager\")\n            override fun checkServerTrusted(\n                chain: Array<out X509Certificate>?,\n                authType: String?\n            ) {\n            }\n\n            override fun getAcceptedIssuers(): Array<X509Certificate> {\n                return arrayOf()\n            }\n        }\n    }\n\n    private class ProtocolFilteringSslSocketFactory(\n        private val delegate: SSLSocketFactory\n    ) : SSLSocketFactory() {\n\n        override fun getDefaultCipherSuites(): Array<String> {\n            return delegate.defaultCipherSuites\n        }\n\n        override fun getSupportedCipherSuites(): Array<String> {\n            return delegate.supportedCipherSuites\n        }\n\n        override fun createSocket(): Socket {\n            return configure(delegate.createSocket())\n        }\n\n        override fun createSocket(host: String, port: Int): Socket {\n            return configure(delegate.createSocket(host, port))\n        }\n\n        override fun createSocket(host: String, port: Int, localHost: InetAddress, localPort: Int): Socket {\n            return configure(delegate.createSocket(host, port, localHost, localPort))\n        }\n\n        override fun createSocket(host: InetAddress, port: Int): Socket {\n            return configure(delegate.createSocket(host, port))\n        }\n\n        override fun createSocket(\n            address: InetAddress,\n            port: Int,\n            localAddress: InetAddress,\n            localPort: Int\n        ): Socket {\n            return configure(delegate.createSocket(address, port, localAddress, localPort))\n        }\n\n        override fun createSocket(socket: Socket, host: String, port: Int, autoClose: Boolean): Socket {\n            return configure(delegate.createSocket(socket, host, port, autoClose))\n        }\n\n        private fun configure(socket: Socket): Socket {\n            try {\n                val sslSocket = socket as? SSLSocket\n                    ?: throw IllegalStateException(\"SSL socket factory returned a non-SSL socket\")\n                sslSocket.enabledProtocols = filterEnabledProtocols(sslSocket.enabledProtocols)\n                return sslSocket\n            } catch (exception: Exception) {\n                try {\n                    socket.close()\n                } catch (_: Exception) {\n                }\n                throw exception\n            }\n        }\n    }\n}",
+      "finding_id": "ecccf29c6686",
+      "branch": "fix/createhttpclient-sslcontextspec-ecccf29c6686-97bf6da120",
+      "base_branch": "master",
+      "base_commit": "77b70f8a30586252b278cf0c0d0ff142e8096008",
+      "solution_revision": "97bf6da120",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/com.ivanovsky.passnotes_11700.apk/ecccf29c6686/97bf6da120",
+      "base_repository_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/cloned_projects/com.ivanovsky.passnotes_11700.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "app/src/main/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactory.kt",
+          "symbol": "HttpClientFactory.createHttpClient and protocol-filtering SSLSocketFactory/helper",
+          "edit_kind": "declaration",
+          "original_code": "package com.ivanovsky.passnotes.data.repository.file.webdav\n\nimport android.annotation.SuppressLint\nimport com.ivanovsky.passnotes.BuildConfig\nimport java.security.SecureRandom\nimport java.security.cert.X509Certificate\nimport javax.net.ssl.SSLContext\nimport javax.net.ssl.X509TrustManager\nimport okhttp3.OkHttp\nimport okhttp3.OkHttpClient\nimport okhttp3.logging.HttpLoggingInterceptor\nimport timber.log.Timber\n\nobject HttpClientFactory {\n\n    fun createHttpClient(type: HttpClientType): OkHttpClient {\n        val builder = OkHttpClient.Builder()\n\n        val interceptor = HttpLoggingInterceptor {\n            Timber.tag(OkHttp::class.java.simpleName).d(it)\n        }.apply {\n            setLevel(HttpLoggingInterceptor.Level.BASIC)\n        }\n\n        builder.addInterceptor(interceptor)\n\n        if (BuildConfig.DEBUG && type == HttpClientType.UNSECURE) {\n            Timber.w(\"--------------------------------------------\")\n            Timber.w(\"--                                        --\")\n            Timber.w(\"--                                        --\")\n            Timber.w(\"-- SSL Certificate validation is disabled --\")\n            Timber.w(\"--                                        --\")\n            Timber.w(\"--                                        --\")\n            Timber.w(\"--------------------------------------------\")\n\n            val unsecuredTrustManager = createUnsecuredTrustManager()\n            val sslContext = SSLContext.getInstance(\"TLS\")\n            sslContext.init(null, arrayOf(unsecuredTrustManager), SecureRandom())\n\n            builder.sslSocketFactory(sslContext.socketFactory, unsecuredTrustManager)\n            builder.hostnameVerifier { _, _ -> true }\n        }\n\n        return builder.build()\n    }\n\n    @SuppressLint(\"CustomX509TrustManager\")\n    private fun createUnsecuredTrustManager(): X509TrustManager {\n        return object : X509TrustManager {\n            @SuppressLint(\"TrustAllX509TrustManager\")\n            override fun checkClientTrusted(\n                chain: Array<out X509Certificate>?,\n                authType: String?\n            ) {\n            }\n\n            @SuppressLint(\"TrustAllX509TrustManager\")\n            override fun checkServerTrusted(\n                chain: Array<out X509Certificate>?,\n                authType: String?\n            ) {\n            }\n\n            override fun getAcceptedIssuers(): Array<X509Certificate> {\n                return arrayOf()\n            }\n        }\n    }\n}",
+          "corrected_code": "package com.ivanovsky.passnotes.data.repository.file.webdav\n\nimport android.annotation.SuppressLint\nimport com.ivanovsky.passnotes.BuildConfig\nimport java.net.InetAddress\nimport java.net.Socket\nimport java.security.SecureRandom\nimport java.security.cert.X509Certificate\nimport javax.net.ssl.SSLContext\nimport javax.net.ssl.SSLSocket\nimport javax.net.ssl.SSLSocketFactory\nimport javax.net.ssl.X509TrustManager\nimport okhttp3.OkHttp\nimport okhttp3.OkHttpClient\nimport okhttp3.logging.HttpLoggingInterceptor\nimport timber.log.Timber\n\nobject HttpClientFactory {\n\n    fun createHttpClient(type: HttpClientType): OkHttpClient {\n        val builder = OkHttpClient.Builder()\n\n        val interceptor = HttpLoggingInterceptor {\n            Timber.tag(OkHttp::class.java.simpleName).d(it)\n        }.apply {\n            setLevel(HttpLoggingInterceptor.Level.BASIC)\n        }\n\n        builder.addInterceptor(interceptor)\n\n        if (BuildConfig.DEBUG && type == HttpClientType.UNSECURE) {\n            Timber.w(\"--------------------------------------------\")\n            Timber.w(\"--                                        --\")\n            Timber.w(\"--                                        --\")\n            Timber.w(\"-- SSL Certificate validation is disabled --\")\n            Timber.w(\"--                                        --\")\n            Timber.w(\"--                                        --\")\n            Timber.w(\"--------------------------------------------\")\n\n            val unsecuredTrustManager = createUnsecuredTrustManager()\n            val sslContext = SSLContext.getInstance(\"TLS\")\n            sslContext.init(null, arrayOf(unsecuredTrustManager), SecureRandom())\n\n            val protocolFilteringSocketFactory = ProtocolFilteringSslSocketFactory(sslContext.socketFactory)\n            builder.sslSocketFactory(protocolFilteringSocketFactory, unsecuredTrustManager)\n            builder.hostnameVerifier { _, _ -> true }\n        }\n\n        return builder.build()\n    }\n\n    internal fun filterEnabledProtocols(enabledProtocols: Array<String>): Array<String> {\n        val filteredProtocols = enabledProtocols.filterNot { protocol ->\n            protocol.startsWith(\"SSL\", ignoreCase = true) ||\n                protocol.equals(\"TLSv1\", ignoreCase = true) ||\n                protocol.equals(\"TLSv1.0\", ignoreCase = true) ||\n                protocol.equals(\"TLSv1.1\", ignoreCase = true)\n        }\n\n        check(filteredProtocols.isNotEmpty()) {\n            \"No acceptable TLS protocols are enabled by the SSL socket provider\"\n        }\n\n        return filteredProtocols.toTypedArray()\n    }\n\n    @SuppressLint(\"CustomX509TrustManager\")\n    private fun createUnsecuredTrustManager(): X509TrustManager {\n        return object : X509TrustManager {\n            @SuppressLint(\"TrustAllX509TrustManager\")\n            override fun checkClientTrusted(\n                chain: Array<out X509Certificate>?,\n                authType: String?\n            ) {\n            }\n\n            @SuppressLint(\"TrustAllX509TrustManager\")\n            override fun checkServerTrusted(\n                chain: Array<out X509Certificate>?,\n                authType: String?\n            ) {\n            }\n\n            override fun getAcceptedIssuers(): Array<X509Certificate> {\n                return arrayOf()\n            }\n        }\n    }\n\n    private class ProtocolFilteringSslSocketFactory(\n        private val delegate: SSLSocketFactory\n    ) : SSLSocketFactory() {\n\n        override fun getDefaultCipherSuites(): Array<String> {\n            return delegate.defaultCipherSuites\n        }\n\n        override fun getSupportedCipherSuites(): Array<String> {\n            return delegate.supportedCipherSuites\n        }\n\n        override fun createSocket(): Socket {\n            return configure(delegate.createSocket())\n        }\n\n        override fun createSocket(host: String, port: Int): Socket {\n            return configure(delegate.createSocket(host, port))\n        }\n\n        override fun createSocket(host: String, port: Int, localHost: InetAddress, localPort: Int): Socket {\n            return configure(delegate.createSocket(host, port, localHost, localPort))\n        }\n\n        override fun createSocket(host: InetAddress, port: Int): Socket {\n            return configure(delegate.createSocket(host, port))\n        }\n\n        override fun createSocket(\n            address: InetAddress,\n            port: Int,\n            localAddress: InetAddress,\n            localPort: Int\n        ): Socket {\n            return configure(delegate.createSocket(address, port, localAddress, localPort))\n        }\n\n        override fun createSocket(socket: Socket, host: String, port: Int, autoClose: Boolean): Socket {\n            return configure(delegate.createSocket(socket, host, port, autoClose))\n        }\n\n        private fun configure(socket: Socket): Socket {\n            try {\n                val sslSocket = socket as? SSLSocket\n                    ?: throw IllegalStateException(\"SSL socket factory returned a non-SSL socket\")\n                sslSocket.enabledProtocols = filterEnabledProtocols(sslSocket.enabledProtocols)\n                return sslSocket\n            } catch (exception: Exception) {\n                try {\n                    socket.close()\n                } catch (_: Exception) {\n                }\n                throw exception\n            }\n        }\n    }\n}",
+          "reason": "Preserves the generic TLS SSLContext and immediate initialization, then filters each provider-created SSL socket's already-enabled protocols. SSL variants and TLSv1/TLSv1.0/TLSv1.1 are removed, TLSv1.2/TLSv1.3 and future protocol names remain when provider-enabled, and an empty result throws before a socket can be returned. The internal helper is callable by the coordinated unit tests without reflection."
+        },
+        {
+          "source_file": "app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt",
+          "symbol": "HttpClientFactory protocol-filtering unit tests",
+          "edit_kind": "create",
+          "original_code": "",
+          "corrected_code": "package com.ivanovsky.passnotes.data.repository.file.webdav\n\nimport org.junit.Assert.assertEquals\nimport org.junit.Test\n\nclass HttpClientFactoryTest {\n\n    @Test\n    fun `filterEnabledProtocols removes SSL and legacy TLS protocols while retaining TLSv1 2 and TLSv1 3`() {\n        val filteredProtocols = HttpClientFactory.filterEnabledProtocols(\n            arrayOf(\n                \"SSL\",\n                \"SSLv2\",\n                \"SSLv2Hello\",\n                \"SSLv3\",\n                \"TLSv1\",\n                \"TLSv1.0\",\n                \"TLSv1.1\",\n                \"TLSv1.2\",\n                \"TLSv1.3\"\n            )\n        )\n\n        assertEquals(listOf(\"TLSv1.2\", \"TLSv1.3\"), filteredProtocols.toList())\n    }\n\n    @Test\n    fun `filterEnabledProtocols retains an unknown future TLS protocol`() {\n        val filteredProtocols = HttpClientFactory.filterEnabledProtocols(\n            arrayOf(\"TLSv1.4\")\n        )\n\n        assertEquals(listOf(\"TLSv1.4\"), filteredProtocols.toList())\n    }\n\n    @Test(expected = IllegalStateException::class)\n    fun `filterEnabledProtocols fails closed when only legacy protocols are enabled`() {\n        HttpClientFactory.filterEnabledProtocols(\n            arrayOf(\n                \"SSL\",\n                \"SSLv2\",\n                \"SSLv2Hello\",\n                \"SSLv3\",\n                \"TLSv1\",\n                \"TLSv1.0\",\n                \"TLSv1.1\"\n            )\n        )\n    }\n}\n",
+          "reason": "Adds direct unit coverage for the coordinated internal helper: legacy SSL and TLS protocol names are removed, provider-enabled TLSv1.2 and TLSv1.3 remain, a future TLS name remains, and an all-legacy input throws IllegalStateException rather than permitting socket configuration."
+        }
+      ],
+      "changed_files": [
+        "app/src/main/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactory.kt",
+        "app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt"
+      ],
+      "quality_score": 100,
+      "explanation": "### Observed dynamic-analysis failure\n\nThe dynamic-analysis run by `ape` reported (`SSLContextSpec`) while exercising `com.ivanovsky.passnotes.data.repository.file.webdav.HttpClientFactory.createHttpClient`:\n\n> expecting one of {TLSv1.2, TLSv1.3} but found TLS.\n\n### Root cause\n\nThe DEBUG and UNSECURE branch invokes javax.net.ssl.SSLContext.getInstance(\"TLS\"), which violates SSLContextSpec's reported constraint requiring the requested protocol argument to be exactly \"TLSv1.2\" or \"TLSv1.3\".\n\n### Correction strategy\n\nRetain the provider-selected generic SSLContext(\"TLS\") and filter only explicit legacy protocol names from the provider's enabled protocol set on each derived connection/socket. Do not construct a TLSv1.2/TLSv1.3 closed allowlist; retain unknown future TLS protocol names and fail closed on an empty acceptable set.\n\n### Coordinated changes\n\n- `app/src/main/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactory.kt`: Preserves the generic TLS SSLContext and immediate initialization, then filters each provider-created SSL socket's already-enabled protocols. SSL variants and TLSv1/TLSv1.0/TLSv1.1 are removed, TLSv1.2/TLSv1.3 and future protocol names remain when provider-enabled, and an empty result throws before a socket can be returned. The internal helper is callable by the coordinated unit tests without reflection.\n- `app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt`: Adds direct unit coverage for the coordinated internal helper: legacy SSL and TLS protocol names are removed, provider-enabled TLSv1.2 and TLSv1.3 remain, a future TLS name remains, and an all-legacy input throws IllegalStateException rather than permitting socket configuration.\n\n### Verification included\n\n- In app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt, verify legacy SSL and TLSv1/TLSv1.0/TLSv1.1 protocol names are removed.\n- Verify TLSv1.2, TLSv1.3, and an unknown future TLS protocol name remain when provider-enabled.\n- Verify filtering fails closed with IllegalStateException when every enabled protocol is legacy.\n- Verify SSL protocol variants, TLSv1, TLSv1.0, and TLSv1.1 are removed from provider-enabled protocol input.\n- Verify TLSv1.2 and TLSv1.3 remain when provider-enabled.\n- Verify an unknown future TLS protocol remains enabled.\n- Verify filtering fails closed with IllegalStateException when only removed legacy protocols are supplied.",
+      "applied_timestamp": "2026-09-15T16:01:23.081366+00:00",
+      "build_validation": {
+        "status": "success_app_module_only",
+        "task": ":app:compileAutomationDebugKotlin",
+        "return_code": 0,
+        "reason": "unrelated_module_failure_only_patched_module_recompiled",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260915_124127/application_results/build_validation/ecccf29c6686/app_module_compile_only/logs/projects/97bf6da120.log",
+        "finding_id": "ecccf29c6686",
+        "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/com.ivanovsky.passnotes_11700.apk/ecccf29c6686/97bf6da120",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "97bf6da120",
+            "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/com.ivanovsky.passnotes_11700.apk/ecccf29c6686/97bf6da120",
+            "gradle_root": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/com.ivanovsky.passnotes_11700.apk/ecccf29c6686/97bf6da120",
+            "task": "assembleDebug",
+            "status": "failed",
+            "return_code": 1,
+            "duration_seconds": 122.07,
+            "apk_count": 0,
+            "copied_apks": [],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260915_124127/application_results/build_validation/ecccf29c6686/production/logs/projects/97bf6da120.log",
+            "reason": "gradle_return_code_1"
+          },
+          "app_module_compile_only": {
+            "status": "success_app_module_only",
+            "reason": "unrelated_module_failure_only_patched_module_recompiled",
+            "task": ":app:compileAutomationDebugKotlin",
+            "return_code": 0,
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260915_124127/application_results/build_validation/ecccf29c6686/app_module_compile_only/logs/projects/97bf6da120.log",
+            "unrelated_module_failure_task": ":keepass-rs-android"
+          }
+        },
+        "finding_revalidation": {
+          "status": "passed",
+          "validation_level": "source_predicate",
+          "analyzer_rerun_required": true,
+          "specification": "SSLContextSpec",
+          "factory_type": "SSLContext",
+          "outcome": "protocol_filtered",
+          "forbidden_algorithm": "TLS",
+          "allowed_algorithms": [
+            "TLSv1.2",
+            "TLSv1.3"
+          ],
+          "remaining_forbidden_occurrences": [
+            {
+              "source_file_path": "app/src/main/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactory.kt",
+              "line": 41,
+              "algorithm": "TLS"
+            }
+          ],
+          "allowed_factory_occurrences": [],
+          "remaining_factory_calls": [
+            {
+              "source_file_path": "app/src/main/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactory.kt",
+              "line": 41
+            }
+          ],
+          "removal_evidence": [],
+          "protocol_filter_evidence": [
+            {
+              "line": 19,
+              "source_line": "\"TLSv1.2\",",
+              "source_file_path": "app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt"
+            },
+            {
+              "line": 20,
+              "source_line": "\"TLSv1.3\"",
+              "source_file_path": "app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt"
+            },
+            {
+              "line": 24,
+              "source_line": "assertEquals(listOf(\"TLSv1.2\", \"TLSv1.3\"), filteredProtocols.toList())",
+              "source_file_path": "app/src/test/kotlin/com/ivanovsky/passnotes/data/repository/file/webdav/HttpClientFactoryTest.kt"
+            }
+          ],
+          "reason": ""
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "build_validation": {
+    "report_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260915_124127/application_results/build_validation/build_report.json",
+    "projects": 1,
+    "solutions_enriched": 1
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "format_version": 1,
+  "key": "dfe4dbb61edd93d80dc74a60a953a89a5c6d93811732a300602889d8ad5b55e8",
+  "created_at": "2026-09-02T13:55:58.354266-03:00",
+  "request": {
+    "provider": "openai",
+    "endpoint": "https://api.openai.com/v1",
+    "model": "gpt-5.6-terra",
+    "prompt": "Plan the minimum atomic edit set.\n\n<planning_data untrusted_data=\"true\">\n{\n  \"finding\": {\n    \"finding_id\": \"se.bitcraze.crazyfliecontrol.bootloader.TLSSocketFactory:::<init>:::SSLContextSpec:::UnsafeProtocol:::expecting one of {TLSv1.2, TLSv1.3} but found TLS.\",\n    \"specification\": \"SSLContextSpec\",\n    \"spec_family\": \"tls\",\n    \"error_message\": \"expecting one of {TLSv1.2, TLSv1.3} but found TLS.\",\n    \"target\": {\n      \"class\": \"se.bitcraze.crazyfliecontrol.bootloader.TLSSocketFactory\",\n      \"method\": \"<init>\",\n      \"source_file_path\": \"src/se/bitcraze/crazyfliecontrol/bootloader/TLSSocketFactory.java\"\n    }\n  },\n  \"validated_claims\": [\n    {\n      \"claim_id\": \"C-001\",\n      \"statement\": \"In TLSSocketFactory.<init>, the resolved javax.net.ssl.SSLContext call is SSLContext.getInstance(\\\"TLS\\\").\",\n      \"epistemic_status\": \"confirmed\",\n      \"evidence_ids\": [\n        \"SRC-001\"\n      ]\n    },\n    {\n      \"claim_id\": \"C-002\",\n      \"statement\": \"The constructor invokes context.init(null, null, null) after obtaining the context and assigns context.getSocketFactory() to internalSSLSocketFactory.\",\n      \"epistemic_status\": \"confirmed\",\n      \"evidence_ids\": [\n        \"SRC-001\"\n      ]\n    },\n    {\n      \"claim_id\": \"C-003\",\n      \"statement\": \"Each shown TLSSocketFactory.createSocket overload delegates to internalSSLSocketFactory.createSocket and passes the result to enableTLSOnSocket; when that result is non-null and an SSLSocket, enableTLSOnSocket calls setEnabledProtocols with exactly {\\\"TLSv1.1\\\", \\\"TLSv1.2\\\"}.\",\n      \"epistemic_status\": \"confirmed\",\n      \"evidence_ids\": [\n        \"SRC-001\"\n      ]\n    },\n    {\n      \"claim_id\": \"C-004\",\n      \"statement\": \"The source-level SSLContext algorithm literal \\\"TLS\\\" and the source-level socket protocol array {\\\"TLSv1.1\\\", \\\"TLSv1.2\\\"} are separate configuration points; neither establishes an actually negotiated protocol.\",\n      \"epistemic_status\": \"confirmed\",\n      \"evidence_ids\": [\n        \"SRC-001\",\n        \"WEB-002\",\n        \"WEB-003\"\n      ]\n    },\n    {\n      \"claim_id\": \"C-005\",\n      \"statement\": \"FirmwareDownloader.downloadUrl and BootloaderActivity.DownloadTask.downloadFile each construct TLSSocketFactory, install it with HttpsURLConnection.setDefaultSSLSocketFactory, and then create an HttpsURLConnection for HTTPS download activity.\",\n      \"epistemic_status\": \"confirmed\",\n      \"evidence_ids\": [\n        \"SRC-003\",\n        \"SRC-004\",\n        \"WEB-006\"\n      ]\n    },\n    {\n      \"claim_id\": \"C-006\",\n      \"statement\": \"The examined bootloader paths use this HTTPS transport for release metadata retrieval and firmware-file download activity; the downloaded firmware path writes a file before the bootloader workflow proceeds after a successful download result.\",\n      \"epistemic_status\": \"confirmed\",\n      \"evidence_ids\": [\n        \"SRC-003\",\n        \"SRC-004\"\n      ]\n    },\n    {\n      \"claim_id\": \"C-007\",\n      \"statement\": \"TLSv1.1 is explicitly present in the socket enabled-protocol array, and TLS 1.1 is deprecated by RFC 8996.\",\n      \"epistemic_status\": \"confirmed\",\n      \"evidence_ids\": [\n        \"SRC-001\",\n        \"WEB-008\"\n      ]\n    },\n    {\n      \"claim_id\": \"C-008\",\n      \"statement\": \"The supplied evidence does not establish the JSSE provider, runtime-supported protocols, effective enabled protocols, handshake completion, peer identity, certificate-validation outcome, hostname-verification behavior, or negotiated protocol for any connection.\",\n      \"epistemic_status\": \"unknown\",\n      \"evidence_ids\": [\n        \"WEB-002\",\n        \"WEB-003\"\n      ]\n    }\n  ],\n  \"adjudication\": {\n    \"cause_status\": \"confirmed\",\n    \"confirmed_cause\": \"The reported detector predicate is triggered because TLSSocketFactory.<init> calls SSLContext.getInstance(\\\"TLS\\\"). Separately, its socket configuration explicitly sets enabled protocols to TLSv1.1 and TLSv1.2.\",\n    \"detector_violation\": \"confirmed\",\n    \"runtime_security_impact\": \"not_established\",\n    \"compatibility_status\": \"regression_risk\",\n    \"scope_status\": \"complete\",\n    \"decision\": \"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\n    \"decision_claim_ids\": [\n      \"C-001\",\n      \"C-003\",\n      \"C-005\",\n      \"C-006\"\n    ],\n    \"blocking_for_generation\": [],\n    \"blocking_for_publication\": [\n      {\n        \"kind\": \"runtime_and_endpoint_validation\",\n        \"description\": \"The source establishes that the factory configures HTTPS download paths, but does not establish provider-supported protocols, effective enabled protocols, completed handshake protocols, or endpoint compatibility after legacy-protocol removal.\",\n        \"supporting_claim_ids\": [\n          \"C-003\",\n          \"C-005\",\n          \"C-006\"\n        ]\n      },\n      {\n        \"kind\": \"analyzer_acceptance\",\n        \"description\": \"The source-level SSLContext algorithm remains \\\"TLS\\\" under the authorized forward-compatible strategy; analyzer acceptance must be validated after the change rather than assumed.\",\n        \"supporting_claim_ids\": [\n          \"C-001\"\n        ]\n      }\n    ],\n    \"generation_status\": \"supported_for_review\",\n    \"publication_status\": \"blocked\",\n    \"required_edit_categories\": [\n      \"Socket-layer protocol filtering that starts from provider-enabled protocols and removes only explicit legacy SSL/TLSv1/TLSv1.0/TLSv1.1 names\",\n      \"Fail-closed handling when filtering leaves no enabled protocol\",\n      \"TLS protocol-filtering unit tests\",\n      \"Preservation of existing trust-manager, certificate-validation, and hostname-verification behavior\"\n    ],\n    \"required_tests\": [\n      \"Verify SSL variants, TLSv1, TLSv1.0, and TLSv1.1 names are removed from an initially enabled protocol set.\",\n      \"Verify TLSv1.2 and TLSv1.3 remain when initially enabled.\",\n      \"Verify an unknown future TLS protocol name remains enabled.\",\n      \"Verify filtering fails closed when no acceptable protocol remains.\",\n      \"Validate affected release-metadata and firmware-download connections against supported runtime/provider and endpoint combinations before publication.\",\n      \"Rerun the applicable analyzer on the generated change to determine whether the literal-based diagnostic remains.\"\n    ],\n    \"forward_compatibility_strategy\": \"Retain the provider-selected generic TLS SSLContext. At the created SSLSocket layer, obtain the provider-enabled protocol set, remove only explicit legacy SSL variants and TLSv1/TLSv1.0/TLSv1.1 names, retain TLSv1.2, TLSv1.3, and unknown future TLS names that were already enabled, and fail closed if no acceptable protocol remains. Do not construct a closed contemporary-version allowlist.\",\n    \"authorized_behavior_change\": {\n      \"authorized\": true,\n      \"description\": \"A signature-preserving internal transport change is authorized to prevent explicit legacy-protocol enablement while preserving provider-selected generic TLS context behavior and leaving trust, certificate validation, and hostname verification unchanged.\",\n      \"policy_reference\": \"case_policy.strategy; case_policy.consumer_scope; case_policy.forbidden_changes\"\n    },\n    \"review_assumptions\": [\n      \"The bounded source and resolved caller scope is sufficient for a local factory and test change, but publication requires runtime/provider and endpoint compatibility validation.\",\n      \"The confirmed detector violation is a source-literal violation; it does not establish an actually negotiated legacy TLS protocol.\",\n      \"Because the generic SSLContext literal is intentionally retained for forward compatibility, detector silence must not be claimed without an analyzer rerun.\"\n    ]\n  },\n  \"exact_source_manifest\": [\n    {\n      \"evidence_id\": \"SRC-001\",\n      \"source_file_path\": \"src/se/bitcraze/crazyfliecontrol/bootloader/TLSSocketFactory.java\",\n      \"kind\": \"target_source\",\n      \"sha256\": \"fd1e350d4b4f64226652676d99d723bc532ea513eaa3e6f63e2ecc701e188e5d\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-002\",\n      \"source_file_path\": \"src/com/MobileAnarchy/Android/Widgets/Joystick/JoystickView.java\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"cb7486903e1d2caf4f997d01fc19a36fa599e18de409add6aad3fb7228c3c054\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-003\",\n      \"source_file_path\": \"src/se/bitcraze/crazyfliecontrol/bootloader/BootloaderActivity.java\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"4ab027d7663755f0bea6822daed9c0b1558083fa9f7308c60b1df3d569c6da39\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-004\",\n      \"source_file_path\": \"src/se/bitcraze/crazyfliecontrol/bootloader/FirmwareDownloader.java\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"e8f8418083f18d9fb1514790d3765b92712ee9c73636cffad26069ba15e35862\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-005\",\n      \"source_file_path\": \"src/se/bitcraze/crazyfliecontrol/prefs/AxisMappingDialogPreference.java\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"3f5545945fab37269a3c402380f029901d71d5ecb3708088b93b6b37988817cf\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-006\",\n      \"source_file_path\": \"src/se/bitcraze/crazyfliecontrol/prefs/SliderPreference.java\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"a7395385375245eb93e00d3d5750f2e536c3ffba41af942305024c2fe05a2ecd\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-007\",\n      \"source_file_path\": \"src/se/bitcraze/crazyfliecontrol2/FlightDataView.java\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"8648bc9767babc12a1a724bd5d2ad9a53af583cbd74e9d6e74bc521236c7bc6c\",\n      \"exact_source_available\": true\n    },\n    {\n      \"evidence_id\": \"SRC-008\",\n      \"source_file_path\": \"src/se/bitcraze/crazyfliecontrol2/MainActivity.java\",\n      \"kind\": \"related_source\",\n      \"sha256\": \"211f0497d2f0f797060246a82f6d5eb902d11a793e14393647e340d7297cc197\",\n      \"exact_source_available\": true\n    }\n  ],\n  \"established_test_source_roots\": [],\n  \"case_policy\": {\n    \"authorized\": true,\n    \"usage_classification\": \"protocol\",\n    \"scope\": \"TLS transport configuration owned by the application; do not weaken certificate or hostname verification.\",\n    \"strategy\": \"Preserve the provider-selected generic TLS context so later protocol versions remain negotiable. Enforce the security property at the connection/socket layer by removing only explicit legacy protocol names (SSL variants, TLSv1, and TLSv1.0/TLSv1.1) from the provider-enabled protocols. Start from the provider's enabled protocols rather than constructing a closed TLSv1.2/TLSv1.3 allowlist, retain unknown future TLS versions, and fail closed if filtering leaves no protocol.\",\n    \"finding_semantics\": \"A literal-only rule may continue to report SSLContext('TLS') even when effective connections reject deprecated versions. Do not claim the detector is silenced unless the generated patch is rerun through the analyzer.\",\n    \"consumer_scope\": \"signature_preserving_internal_transport_change\",\n    \"forbidden_changes\": [\n      \"Do not replace the generic context with TLSv1.2 or TLSv1.3.\",\n      \"Do not create a closed allowlist containing only today's TLS versions.\",\n      \"Do not enable protocols that the provider had disabled by default.\",\n      \"Do not change trust managers, certificate validation, or hostname verification.\"\n    ],\n    \"required_tests\": [\n      \"Legacy SSL, TLSv1, TLSv1.0, and TLSv1.1 names are removed.\",\n      \"TLSv1.2 and TLSv1.3 remain when originally enabled.\",\n      \"An unknown future TLS protocol name remains enabled.\",\n      \"Filtering fails closed when no acceptable protocol remains.\"\n    ],\n    \"review_fallback\": \"Generate MULTI_FILE_FIX_PROPOSED_FOR_REVIEW when the local transport edit and tests are complete but endpoint/runtime validation or analyzer acceptance remains unresolved.\"\n  }\n}\n</planning_data>",
+    "system_prompt": "You create an exact patch plan after adjudication. Do not write code or reopen the finding decision. Plan only repository files present in the manifest with exact_source_available=true. A new test file is allowed only below an established_test_source_root and must use create_new_file=true. Every required test must have a concrete test file edit. A multi-file decision must plan at least two distinct paths. Every edit must cite claim IDs. Preserve security and compatibility constraints and separate generation from publication blockers. Return only structured output.",
+    "json_mode": true,
+    "json_schema": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "enum": [
+            "FIX_SUPPORTED",
+            "MULTI_FILE_FIX_SUPPORTED",
+            "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+            "NO_SAFE_FIX",
+            "SAFE_INTERNAL_DIGEST_MIGRATION",
+            "NON_SECURITY_HASH_USAGE",
+            "CONFIRMED_SPEC_VIOLATION_NON_SECURITY_USAGE",
+            "BACKEND_MIGRATION_REQUIRED_REVIEW_ONLY",
+            "MULTI_REPOSITORY_MIGRATION_SUPPORTED",
+            "EXTERNAL_DIGEST_CONTRACT_NO_CLIENT_ONLY_FIX",
+            "DEPENDENCY_FIX_SUPPORTED",
+            "DEPENDENCY_REPLACEMENT_SUPPORTED",
+            "DEPENDENCY_FIX_REQUIRES_POLICY",
+            "UPSTREAM_FIX_REQUIRES_POLICY",
+            "MULTI_FILE_FIX_REQUIRES_POLICY"
+          ]
+        },
+        "required_edits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source_file_path": {
+                "type": "string"
+              },
+              "symbol": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "create_new_file": {
+                "type": "boolean"
+              },
+              "edit_category": {
+                "type": "string"
+              },
+              "supporting_claim_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "source_file_path",
+              "symbol",
+              "reason",
+              "create_new_file",
+              "edit_category",
+              "supporting_claim_ids"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required_tests": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "behavioral_invariants": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowed_apis": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "forbidden_changes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "generation_blockers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "publication_blockers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "decision",
+        "required_edits",
+        "required_tests",
+        "behavioral_invariants",
+        "allowed_apis",
+        "forbidden_changes",
+        "generation_blockers",
+        "publication_blockers"
+      ],
+      "additionalProperties": false
+    },
+    "schema_name": "patch_plan_v2",
+    "reasoning_effort": "high",
+    "max_output_tokens": 32768
+  },
+  "response": "{\"decision\":\"MULTI_FILE_FIX_REQUIRES_POLICY\",\"required_edits\":[{\"source_file_path\":\"src/se/bitcraze/crazyfliecontrol/bootloader/TLSSocketFactory.java\",\"symbol\":\"TLSSocketFactory.enableTLSOnSocket and a private protocol-filtering helper\",\"reason\":\"Replace the closed enabled-protocol array containing TLSv1.1 with filtering based on the SSLSocket provider-enabled protocol set. Remove SSL-family legacy names and the explicit TLSv1, TLSv1.0, and TLSv1.1 names; retain provider-enabled TLSv1.2, TLSv1.3, and unrecognized future TLS names. If filtering produces no acceptable protocol, abort socket creation with an SSL/IO failure rather than permitting a connection with legacy protocols. Retain SSLContext.getInstance(\\\"TLS\\\"), context initialization, socket-factory delegation, and all trust/certificate/hostname-verification behavior.\",\"create_new_file\":false,\"edit_category\":\"Socket-layer protocol filtering and fail-closed handling\",\"supporting_claim_ids\":[\"C-001\",\"C-002\",\"C-003\",\"C-004\",\"C-007\",\"C-008\"]}],\"required_tests\":[],\"behavioral_invariants\":[\"Keep the provider-selected generic TLS SSLContext algorithm and its existing initialization behavior unchanged.\",\"Derive the enabled protocol set only from SSLSocket.getEnabledProtocols(); do not enable provider-disabled protocols.\",\"Remove SSL-family legacy protocol names and TLSv1, TLSv1.0, and TLSv1.1 from the provider-enabled set.\",\"Retain TLSv1.2, TLSv1.3, and previously enabled unknown future TLS protocol names.\",\"Fail closed when no acceptable protocol remains; do not create a socket that can negotiate an explicitly removed legacy protocol.\",\"Preserve TLSSocketFactory public signatures, internal socket-factory delegation, trust-manager behavior, certificate validation, and hostname-verification behavior.\",\"Do not claim a negotiated protocol, endpoint compatibility, or analyzer silence without the required post-generation validation.\"],\"allowed_apis\":[\"javax.net.ssl.SSLContext.getInstance(\\\"TLS\\\")\",\"javax.net.ssl.SSLContext.init(null, null, null)\",\"javax.net.ssl.SSLSocket.getEnabledProtocols()\",\"javax.net.ssl.SSLSocket.setEnabledProtocols(String[])\",\"An SSL/IO exception type to terminate socket creation when filtering yields no acceptable protocol\"],\"forbidden_changes\":[\"Do not replace the generic context with TLSv1.2 or TLSv1.3.\",\"Do not introduce a closed TLSv1.2/TLSv1.3 allowlist.\",\"Do not enable protocols absent from the provider-enabled protocol set.\",\"Do not modify BootloaderActivity.java or FirmwareDownloader.java solely to compensate for this local factory configuration change.\",\"Do not change trust managers, certificate validation, hostname verification, or download workflow behavior.\",\"Do not add a test file outside an established test source root or outside the exact-source manifest.\"],\"generation_blockers\":[\"No established_test_source_root is available, so no concrete test-file edit can legally be planned. Policy and manifest authorization are required to establish or provide an exact test source path before the required unit tests can be added.\",\"Once a permitted test source path is available, the test edit must cover: removal of SSL variants, TLSv1, TLSv1.0, and TLSv1.1; retention of TLSv1.2 and TLSv1.3; retention of an unknown future TLS protocol name; and fail-closed behavior when no acceptable protocol remains. Until that path is authorized, listing those tests would violate the requirement that every required test have a concrete test-file edit.\",\"Because the required production change and required tests span multiple files, a complete atomic multi-file patch cannot be generated under the supplied manifest and empty test-root list.\"],\"publication_blockers\":[\"Validate release-metadata retrieval and firmware-download HTTPS connections across supported runtime/provider and endpoint combinations after legacy-protocol removal; the available source does not establish provider capabilities, effective enabled protocols, completed handshakes, or endpoint compatibility.\",\"Rerun the applicable analyzer on the generated change. The authorized forward-compatible design intentionally retains SSLContext.getInstance(\\\"TLS\\\"), so literal-based analyzer acceptance cannot be assumed.\",\"Do not publish until the authorized test file is added and the required protocol-filtering unit tests pass.\"]}"
+}

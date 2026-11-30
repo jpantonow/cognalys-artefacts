@@ -1,0 +1,39 @@
+{
+  "trace_version": 2,
+  "call_id": "20261016T054420_798975_27945_0008_pr_generation.maintainer_summary",
+  "parent_call_id": "",
+  "stage": "pr_generation.maintainer_summary",
+  "recorded_at": "2026-10-16T05:44:20",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "pr_maintainer_summary",
+  "json_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "summary": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "title",
+      "summary"
+    ]
+  },
+  "instructions": "You write the title and a short, first-person Markdown summary (2-3 short paragraphs, no headings, under 150 words) for a pull request that a human contributor is opening after personally reviewing this code. Lead with what the code does today, explain the rule it violates in plain language, then say what changed and why it is safe. Do not call it a vulnerability unless the supplied evidence confirms real impact, do not invent impact, and do not describe the work as automated or produced by a pipeline -- write as the person who did the review. Use the words a developer of this app would use: no evidence or claim ids, and none of the words governed, predicate, adjudication, coordinated, finalized, deterministic or fail-closed. The title says what the change does, in the imperative and under 70 characters (e.g. 'Disallow mixed content in the WebViews'), never just 'Fix <method>'.",
+  "input": "Write the pull request summary for this finalized, evidence-grounded fix. Use only the supplied facts; do not add claims unsupported by them. Describe the code in coordinated_edits (original_code -> corrected_code): that is what is published. planned_strategy was written before the edits were validated and may have been revised; where it and the edits differ, the edits are right.\n\n{\n  \"error_message\": \"the observed call sequence is not one MessageDigestSpec accepts, after a creation the specification refused\",\n  \"tool\": \"ape:sata\",\n  \"spec\": \"MessageDigestSpec\",\n  \"method_name\": \"writeFile\",\n  \"csv_class\": \"tools.FileManager\",\n  \"confirmed_cause\": \"writeFile calls java.security.MessageDigest.getInstance(\\\"MD5\\\"). MD5 violates the rule's acquisition allow-list, so that factory invocation does not supply a conforming Get event; consequently the otherwise correctly ordered update and digest calls follow an acquisition the specification refuses. CLM-001, CLM-002, and CLM-003 establish this.\",\n  \"planned_strategy\": \"Replace MD5 with SHA-256 for newly written checksum records in both writeFile and readFile. Make the checksum algorithm/version explicit in the persisted representation for future records rather than relying on digest length. A reviewer must decide whether unversioned MD5 records may be retired or require an externally coordinated migration; retaining an MD5 verification fallback would leave the rule predicate in patched source.\",\n  \"coordinated_edits\": [\n    {\n      \"source_file_path\": \"app/src/main/java/tools/FileManager.java\",\n      \"reason\": \"Defines the approved digest algorithm and an explicit algorithm/version prefix for newly persisted checksum records without changing the public FileManager API.\",\n      \"original_code\": \"    private final static String EOL = \\\"\\\\r\\\\n\\\"; //DO NOT CHANGE\\n    private static String debug_info = null; // used to show debug info in Credits hidden information\",\n      \"corrected_code\": \"    private final static String EOL = \\\"\\\\r\\\\n\\\"; //DO NOT CHANGE\\n    private static final String CHECKSUM_ALGORITHM = \\\"SHA-256\\\";\\n    private static final String CHECKSUM_RECORD_PREFIX = CHECKSUM_ALGORITHM + \\\":v1:\\\";\\n    private static String debug_info = null; // used to show debug info in Credits hidden information\"\n    },\n    {\n      \"source_file_path\": \"app/src/main/java/tools/FileManager.java\",\n      \"reason\": \"Preserves the existing writeFile/readFile entry points and digest acquisition-update-digest order while using SHA-256. New records carry an explicit SHA-256/v1 representation. readFile validates the representation and checksum before decodeFile, and explicitly rejects unversioned legacy records without an MD5 MessageDigest acquisition.\",\n      \"original_code\": \"    private String readFile(InputStream is, boolean onlyNewMode) throws IOException, NoSuchAlgorithmException, JSONException {\\n        String error;\\n        BufferedReader br = new BufferedReader(new InputStreamReader(new GZIPInputStream(new BufferedInputStream(is))));\\n        String restore = br.readLine();\\n        if (debug)\\n            Log.d(tag, \\\"readFile:\\\"+restore);\\n        if (fileHandler.getMimeType().equals(restore)) {\\n            String checksum = br.readLine();\\n            restore = br.readLine();\\n            br.close();\\n\\n            MessageDigest digester = MessageDigest.getInstance(\\\"MD5\\\");\\n            digester.update(restore.getBytes(StandardCharsets.UTF_8));\\n            String digest = Base64.encodeToString(digester.digest(), Base64.NO_WRAP + Base64.NO_PADDING);\\n\\n            if (checksum.equals(digest)) {\\n                if (fileHandler.decodeFile(restore)) {//twin\\n                    Toast.makeText(mActivity, mActivity.getString(backupMode ? R.string.msg_restore_ok : R.string.msg_import_ok), Toast.LENGTH_SHORT).show();\\n                    return null;\\n                } else error = \\\"invalid mimetype\\\";\\n            } else {\\n                error = \\\"invalid checksum\\\";\\n  \",\n      \"corrected_code\": \"    private String readFile(InputStream is, boolean onlyNewMode) throws IOException, NoSuchAlgorithmException, JSONException {\\n        String error;\\n        BufferedReader br = new BufferedReader(new InputStreamReader(new GZIPInputStream(new BufferedInputStream(is))));\\n        String restore = br.readLine();\\n        if (debug)\\n            Log.d(tag, \\\"readFile:\\\"+restore);\\n        if (fileHandler.getMimeType().equals(restore)) {\\n            String checksum = br.readLine();\\n            restore = br.readLine();\\n            br.close();\\n\\n            if (checksum == null || restore == null) {\\n                error = \\\"invalid checksum\\\";\\n            } else if (!checksum.startsWith(CHECKSUM_RECORD_PREFIX)) {\\n                error = \\\"unsupported legacy checksum\\\";\\n            } else if (checksum.length() == CHECKSUM_RECORD_PREFIX.length()) {\\n                error = \\\"invalid checksum\\\";\\n            } else {\\n                MessageDigest digester = MessageDigest.getInstance(CHECKSUM_ALGORITHM);\\n                digester.update(restore.getBytes(StandardCharsets.UTF_8));\\n                String digest = Base64.encodeToString(digester.digest(), Base64.NO_WRAP + Base64.NO_PADDING);\\n                Stri\"\n    }\n  ]\n}",
+  "context": {
+    "finding_id": "tools.FileManager:::writeFile:::MessageDigestSpec:::InvalidSequenceOfMethodCalls:::the observed call sequence is not one MessageDigestSpec accepts, after a creation the specification refused",
+    "prompt_version": "pr-maintainer-summary-v1"
+  },
+  "input_sha256": "a713fad28c554cffd7674a4364557f19b24521f3f3fbb2dc0f3c0b4420ae17bc"
+}

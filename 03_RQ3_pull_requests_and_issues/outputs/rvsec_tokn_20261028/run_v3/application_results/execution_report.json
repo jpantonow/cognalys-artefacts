@@ -1,0 +1,325 @@
+{
+  "execution_timestamp": "2026-10-28T12:17:48.458757+00:00",
+  "workflow_status": "SUCCESS",
+  "execution_time_seconds": 24.841273,
+  "config": {
+    "error_solutions_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tokn_20261028/run_v3/error_solutions",
+    "cloned_projects_dir": "/home/antonow/cognalys_work/tokn_v3/clones",
+    "output_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tokn_20261028/run_v3/application_results",
+    "worktrees_dir": "/home/antonow/cognalys_work/tokn_v3/worktrees",
+    "save_backups": true,
+    "backup_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tokn_20261028/run_v3/application_results/method_backups",
+    "dry_run": false,
+    "max_solutions": 0,
+    "git_user_name": "jpantonow",
+    "git_user_email": "jpantonow@gmail.com"
+  },
+  "total_solutions": 1,
+  "results": {
+    "successfully_applied": 1,
+    "failed": 0,
+    "dry_run": 0,
+    "review_only_not_applied": 0,
+    "not_applicable_to_base_branch": 0
+  },
+  "per_solution_details": [
+    {
+      "apk_name": "me.diamondforge.tokn.debug_22.apk",
+      "method_name": "encrypt",
+      "csv_class": "me.diamondforge.tokn.security.KeystoreManager",
+      "source_file": "core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt",
+      "spec": "CipherSpec",
+      "error_message": "no generator of the key given to Cipher.init was observed",
+      "tool": "rvsec",
+      "detector_context": {
+        "code": "CIPHER-NOBS-00",
+        "site_kind": "NOBS: a required origin was not observed (not a positive contradiction)",
+        "label": "not-observed",
+        "label_meaning": "NOT OBSERVED: the runtime monitor tracks the producers a rule requires by object identity within one process, and saw none for this object. No admitted producer was seen (e.g. SecureRandom for an IV, salt or seed; Key.getEncoded() for key bytes). The monitor cannot tell innocent cases -- bytes read back from storage, an IV parsed from the ciphertext, a producer it does not see -- from the defective one: bytes that are constants compiled into the application or derived from constants. Where the bytes come from decides it.",
+        "expected": "a key produced by one of the generators the rule names",
+        "source_location": "KeystoreManager.kt:55",
+        "codes": "CIPHER-NOBS-00 [not-observed] (3)",
+        "tools": "ape:sata, monkey:fast",
+        "runtime_observation": "Reported in 2 run(s) of the app; each run starts from a clean, read-only emulator.",
+        "runtime_coverage_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tokn_20261028/findings_all.coverage.json"
+      },
+      "repository_guidance": [
+        {
+          "path": "README.md",
+          "content": "## Build it yourself\n\n```\n./gradlew assembleRelease\n```\n\nThe release variant is signed with a keystore that you point at via\n`local.properties`:\n\n```\nKEYSTORE_FILE=path/to/keystore.jks\nKEYSTORE_PASSWORD=...\nKEY_ALIAS=...\nKEY_PASSWORD=...\n```\n\nIf you skip the keystore config the release build is produced unsigned, which\nis what F-Droid does. For a quick debug build just run\n`./gradlew assembleDebug`."
+        }
+      ],
+      "branch_policy": {},
+      "compatibility_policy": {},
+      "migration_assessment": {
+        "usage_kind": "persistence",
+        "evidence": [
+          "KeystoreManager.encrypt obtains a Cipher, initializes it for encryption with the key returned by getOrCreateKey, obtains the Cipher IV, encrypts data with doFinal, and Base64-encodes IV concatenated with ciphertext.",
+          "getOrCreateKey creates a 256-bit AES Android Keystore key configured for GCM with no padding only when KEY_ALIAS is absent, and otherwise retrieves the SecretKey entry already stored under that alias.",
+          "The supplied source establishes a KeyGenerator creation path for a new key but does not establish the provenance of an already existing KEY_ALIAS entry or the analyzer predicate associated with the retrieved key object.",
+          "KeystoreManager.decrypt reconstructs an IV and ciphertext body from the Base64-decoded input, initializes an AES-GCM Cipher with those IV bytes, and processes the body with doFinal.",
+          "The returned value from the resolved AutoBackupManager.setPassword call to KeystoreManager.encrypt is stored as the passwordWrapped DataStore preference value.",
+          "The runtime detector measured that no admitted key producer was observed at the governed initialization call in its reported runs, but that measurement does not identify the source expression or actual provenance of the key."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Do not replace, regenerate, or reset the AndroidKeyStore alias or change the IV+ciphertext envelope until the rule predicate for a KeyGenerator-produced key retrieved from KeyStore is resolved and compatibility with existing passwordWrapped records is established. Preserve the conditional key-creation path and the decryptable representation of already stored values; validate provider IV length and nonce behavior on the supported Android runtime before changing the fixed 12-byte parsing assumption.",
+        "policy_authorized": false,
+        "usage_grounded_by": {
+          "path": "core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt",
+          "line": 34,
+          "statement": "val committed = prefs.edit().putString(KEY_DB_PASSPHRASE, encrypt(passphrase)).commit()",
+          "kind": "persistence",
+          "basis": "the value becomes part of a stored file, database or preferences name, or is written to storage",
+          "reached_through": "returned through encrypt()"
+        }
+      },
+      "publication_considerations": [
+        {
+          "category": "runtime_behavior",
+          "description": "Human review must verify on supported Android runtimes whether both newly generated and pre-existing alias entries satisfy the intended key-provenance requirement. A Gradle build, unit tests, androidTest compilation, and source recheck do not establish this.",
+          "kind": "AndroidKeyStore provenance and provider behavior",
+          "supporting_claim_ids": [
+            "CLM-003",
+            "CLM-004",
+            "CLM-007"
+          ]
+        },
+        {
+          "category": "runtime_behavior",
+          "description": "A reviewer must verify that the provider-generated encryption IV is fresh per use and has the 12-byte length assumed by decrypt. The patch pipeline does not run device/instrumentation behavior or collect cross-encryption nonce values.",
+          "kind": "GCM nonce length and lifecycle",
+          "supporting_claim_ids": [
+            "CLM-002",
+            "CLM-005"
+          ]
+        },
+        {
+          "category": "compatibility_contract",
+          "description": "A reviewer must determine whether existing passwordWrapped records and existing AndroidKeyStore aliases must remain readable. The examined scope has partial stored-value consumers and unresolved persistence sink identity.",
+          "kind": "existing persisted-value contract",
+          "supporting_claim_ids": [
+            "CLM-002",
+            "CLM-005",
+            "CLM-006"
+          ]
+        },
+        {
+          "category": "maintainer_decision",
+          "description": "If the detector cannot recognize the platform-required KeyGenerator/KeyStore retrieval flow, a maintainer must decide whether to retain the behavior as an analyzer limitation or authorize a compatibility-preserving representation or lifecycle change.",
+          "kind": "remediation choice for unresolved rule predicate",
+          "supporting_claim_ids": [
+            "CLM-004",
+            "CLM-007"
+          ]
+        },
+        {
+          "category": "compatibility_contract",
+          "description": "Any apparent remediation that recreates KEY_ALIAS or changes the emitted IV+ciphertext representation may make previously persisted passwordWrapped values undecryptable. The bounded evidence identifies persistence but not all affected consumers or record history.",
+          "kind": "persisted-key and ciphertext compatibility",
+          "supporting_claim_ids": [
+            "CLM-002",
+            "CLM-005",
+            "CLM-006"
+          ]
+        }
+      ],
+      "digest_contract_assessment": {
+        "security_relevance": "false",
+        "contract_kind": "unknown",
+        "expected_digest_source": "",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "AndroidKeyStore generates the standard 12-byte AES-GCM IV from the supplied SecureRandom during Cipher.init(ENCRYPT_MODE, key, secureRandom); this avoids disabling AndroidKeyStore's randomized-encryption requirement, which would be required to pass caller-provided GCMParameterSpec IV bytes.",
+        "The coordinated KeystoreManagerTest must pass ByteArray values to encrypt, not String values, and must validate the existing Base64(12-byte IV || ciphertext) representation through the public API.",
+        "The Robolectric AndroidKeyStore environment starts this test without the KeystoreManager database alias already populated; KeystoreManager exposes no public operation to remove that alias, so a fresh Robolectric test environment is used as the first-use boundary.",
+        "AndroidKeyStore support supplied by the declared Robolectric dependency supports the KeyGenParameterSpec and AES/GCM behavior exercised by KeystoreManager.",
+        "For the maintainer to decide: The maintainer must decide how to handle the unresolved analyzer predicate for existing AndroidKeyStore aliases: retain the compatibility-preserving KeyStore retrieval flow if it is an analyzer limitation, or authorize a different representation/lifecycle only if it can preserve existing alias and ciphertext compatibility. The supplied evidence does not establish which choice makes the detector accept both the existing-alias encrypt and decrypt paths."
+      ],
+      "review_blockers": [],
+      "required_tests": [],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "stored_value_contract": {
+        "version": 1,
+        "status": "partial",
+        "entries": [],
+        "required_paths": [],
+        "limitations": [
+          "persistence sink identity could not be resolved",
+          "no preference entry resolved from the observed persistence sinks"
+        ],
+        "unresolved_sinks": [
+          {
+            "path": "core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt",
+            "line": 29,
+            "operation": "getString",
+            "storage_expression": "prefs",
+            "key_expression": "KEY_DB_PASSPHRASE",
+            "storage": "",
+            "key": "",
+            "value_expression": "",
+            "statement": "prefs.getString(KEY_DB_PASSPHRASE, null)",
+            "derivation": ""
+          },
+          {
+            "path": "core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt",
+            "line": 34,
+            "operation": "putString",
+            "storage_expression": "prefs.edit()",
+            "key_expression": "KEY_DB_PASSPHRASE",
+            "storage": "",
+            "key": "",
+            "value_expression": "encrypt(passphrase)",
+            "statement": "prefs.edit().putString(KEY_DB_PASSPHRASE, encrypt(passphrase))",
+            "derivation": "core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt#encrypt"
+          }
+        ],
+        "unresolved_readers": [],
+        "source_hashes": {},
+        "bound": "Lexical preference accessors with unique declarations; unresolved identities and index limits are explicit."
+      },
+      "fix_scope": "validation_only",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "    open fun encrypt(data: ByteArray): String {\n        val key = getOrCreateKey()\n        val cipher = Cipher.getInstance(TRANSFORMATION)\n        cipher.init(Cipher.ENCRYPT_MODE, key)\n        val iv = cipher.iv\n        val encrypted = cipher.doFinal(data)\n        val combined = iv + encrypted\n        return Base64.encodeToString(combined, Base64.NO_WRAP)\n    }\n",
+      "corrected_method_body": "    open fun encrypt(data: ByteArray): String {\n        val key = getOrCreateKey()\n        val cipher = Cipher.getInstance(TRANSFORMATION)\n        val nonceSource = SecureRandom()\n        cipher.init(Cipher.ENCRYPT_MODE, key, nonceSource)\n        val iv = cipher.iv\n        val encrypted = cipher.doFinal(data)\n        val combined = iv + encrypted\n        return Base64.encodeToString(combined, Base64.NO_WRAP)\n    }\n",
+      "finding_id": "ba5c9f8904ed",
+      "branch": "fix/encrypt-cipherspec-ba5c9f8904ed-19518c1e4a",
+      "base_branch": "main",
+      "base_commit": "ef8414a82bc845ba72369b0a22840a748c673c6a",
+      "solution_revision": "19518c1e4a",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/home/antonow/cognalys_work/tokn_v3/worktrees/me.diamondforge.tokn.debug_22.apk/ba5c9f8904ed/19518c1e4a",
+      "base_repository_path": "/home/antonow/cognalys_work/tokn_v3/clones/me.diamondforge.tokn.debug_22.apk",
+      "base_port": {
+        "decision": "PORT",
+        "applied": true,
+        "explanation": "Ported the reviewed correction while preserving the base branch's existing KeyStore.getKey retrieval for aliases that already exist. First-use generation now returns the generated key directly, and encryption supplies a fresh SecureRandom to Cipher.init without changing the stored IV-plus-ciphertext format.",
+        "attempts": []
+      },
+      "coordinated_edits": [
+        {
+          "source_file": "core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt",
+          "symbol": "KeystoreManager imports",
+          "edit_kind": "declaration",
+          "original_code": "import java.security.KeyStore\n",
+          "corrected_code": "import java.security.KeyStore\nimport java.security.SecureRandom\n",
+          "reason": "Import SecureRandom so encryption can provide AndroidKeyStore a fresh cryptographically secure nonce source without accepting caller-controlled IV bytes."
+        },
+        {
+          "source_file": "core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt",
+          "symbol": "KeystoreManager.encrypt",
+          "edit_kind": "method",
+          "original_code": "    open fun encrypt(data: ByteArray): String {\n        val key = getOrCreateKey()\n        val cipher = Cipher.getInstance(TRANSFORMATION)\n        cipher.init(Cipher.ENCRYPT_MODE, key)\n        val iv = cipher.iv\n        val encrypted = cipher.doFinal(data)\n        val combined = iv + encrypted\n        return Base64.encodeToString(combined, Base64.NO_WRAP)\n    }\n",
+          "corrected_code": "    open fun encrypt(data: ByteArray): String {\n        val key = getOrCreateKey()\n        val cipher = Cipher.getInstance(TRANSFORMATION)\n        val nonceSource = SecureRandom()\n        cipher.init(Cipher.ENCRYPT_MODE, key, nonceSource)\n        val iv = cipher.iv\n        val encrypted = cipher.doFinal(data)\n        val combined = iv + encrypted\n        return Base64.encodeToString(combined, Base64.NO_WRAP)\n    }\n",
+          "reason": "Use a fresh SecureRandom nonce source for each encryption while allowing AndroidKeyStore to generate the randomized 12-byte GCM IV required by its key policy. The persisted Base64(IV || ciphertext) layout remains unchanged."
+        },
+        {
+          "source_file": "core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt",
+          "symbol": "KeystoreManager.getOrCreateKey",
+          "edit_kind": "method",
+          "original_code": "    private fun getOrCreateKey(): SecretKey {\n        if (!keystore.containsAlias(KEY_ALIAS)) {\n            val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)\n            keyGen.init(\n                KeyGenParameterSpec.Builder(\n                    KEY_ALIAS,\n                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,\n                )\n                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)\n                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)\n                    .setKeySize(256)\n                    .setUserAuthenticationRequired(false)\n                    .build(),\n            )\n            keyGen.generateKey()\n        }\n        return keystore.getKey(KEY_ALIAS, null) as SecretKey\n    }\n",
+          "corrected_code": "    private fun getOrCreateKey(): SecretKey {\n        if (keystore.containsAlias(KEY_ALIAS)) {\n            return keystore.getKey(KEY_ALIAS, null) as SecretKey\n        }\n\n        val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)\n        keyGen.init(\n            KeyGenParameterSpec.Builder(\n                KEY_ALIAS,\n                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,\n            )\n                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)\n                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)\n                .setKeySize(256)\n                .setUserAuthenticationRequired(false)\n                .build(),\n        )\n        return keyGen.generateKey()\n    }\n",
+          "reason": "Existing aliases continue to be retrieved using the base branch's KeyStore.getKey API, while first use returns the SecretKey directly generated by the explicitly initialized AndroidKeyStore KeyGenerator."
+        }
+      ],
+      "changed_files": [
+        "core/security/src/main/java/me/diamondforge/tokn/security/KeystoreManager.kt"
+      ],
+      "quality_score": 100,
+      "explanation": "<!-- pr-title: Return newly generated AndroidKeyStore keys to encryption -->\nEncryption now supplies a fresh `SecureRandom` source to `Cipher.init` and returns a newly created AndroidKeyStore key directly on first use. Existing aliases are still retrieved from the `KeyStore`.\n\nI found that the prior first-use path generated a key, then re-read it before passing it to `Cipher.init`, so CipherSpec could not observe the key generator. I return the generated key directly while preserving the Base64 `IV || ciphertext` layout, so existing stored values retain their representation.",
+      "summary_refreshed": true,
+      "applied_timestamp": "2026-10-28T12:17:48.449099+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": "assembleDebug",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tokn_20261028/run_v3/application_results/build_validation/ba5c9f8904ed/production/logs/projects/19518c1e4a.log",
+        "finding_id": "ba5c9f8904ed",
+        "worktree_path": "/home/antonow/cognalys_work/tokn_v3/worktrees/me.diamondforge.tokn.debug_22.apk/ba5c9f8904ed/19518c1e4a",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "19518c1e4a",
+            "project_dir": "/home/antonow/cognalys_work/tokn_v3/worktrees/me.diamondforge.tokn.debug_22.apk/ba5c9f8904ed/19518c1e4a",
+            "gradle_root": "/home/antonow/cognalys_work/tokn_v3/worktrees/me.diamondforge.tokn.debug_22.apk/ba5c9f8904ed/19518c1e4a",
+            "task": "assembleDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 513.27,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tokn_20261028/run_v3/application_results/build_validation/ba5c9f8904ed/production/apks/19518c1e4a/app-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tokn_20261028/run_v3/application_results/build_validation/ba5c9f8904ed/production/logs/projects/19518c1e4a.log",
+            "reason": ""
+          }
+        },
+        "detector_replay": {
+          "outcome": "constraint_not_covered",
+          "baseline": {
+            "status": "constraint_not_covered",
+            "violations": [],
+            "rule": "CipherSpec",
+            "method": "encrypt",
+            "constraint_kind": "NOBS",
+            "detail": "no CipherSpec rule checks NOBS constraints; the rules check ['ALG']"
+          },
+          "patched": {
+            "status": "constraint_not_covered",
+            "violations": [],
+            "rule": "CipherSpec",
+            "method": "encrypt",
+            "constraint_kind": "NOBS",
+            "detail": "no CipherSpec rule checks NOBS constraints; the rules check ['ALG']"
+          },
+          "detail": "no rule of this specification checks the kind of constraint the finding reported, so the replay says nothing about it",
+          "detector": {
+            "tool": "semgrep",
+            "version": "1.172.0",
+            "rules": "data/detector_rules/semgrep/CipherSpec.yml",
+            "rules_sha256": "d7e7b2b05f0a4d43e970cfe3b52bd22144f393064b5a63a3d5acfff8189d0d10"
+          }
+        },
+        "patch_correctness": {
+          "verdict": "unverified",
+          "satisfied": [
+            "builds"
+          ],
+          "missing": [
+            "no_executable_oracle_for_this_constraint"
+          ],
+          "contradicted": []
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "build_validation": {
+    "report_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_tokn_20261028/run_v3/application_results/build_validation/build_report.json",
+    "projects": 1,
+    "solutions_enriched": 1
+  }
+}

@@ -1,0 +1,130 @@
+{
+  "repository": "../../../../../../home/antonow/cognalys_work/keypass/worktrees/com.yogeshpaliyal.keypass.debug_1442.apk/013d2748f3f8/32d15813c1",
+  "remote_name": "origin",
+  "remote_url": "https://github.com/yogeshpaliyal/KeyPass",
+  "repo_host": "github.com",
+  "repo_owner": "yogeshpaliyal",
+  "repo_name": "KeyPass",
+  "branch": "fix/encrypt-cipherspec-013d2748f3f8-32d15813c1",
+  "base_branch": "master",
+  "base_commit": "ca9adca05c5a73bd854e4dec52cf46415602514f",
+  "finding_id": "013d2748f3f8",
+  "solution_revision": "32d15813c1",
+  "commit_hash": "92f2723a4d962d0c4f423450086a969b0b34b951",
+  "source_file": "common/src/main/java/com/yogeshpaliyal/common/utils/CryptoManager.kt",
+  "spec": "CipherSpec",
+  "method_name": "encrypt",
+  "csv_class": "com.yogeshpaliyal.common.utils.CryptoManager",
+  "error_message": "no generator of the key given to Cipher.init was observed",
+  "tool": "rvsec",
+  "build_validation": {
+    "status": "success",
+    "task": "assembleDebug",
+    "return_code": 0,
+    "reason": "",
+    "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_keypass_20261025/run/application_results/build_validation/013d2748f3f8/production/logs/projects/32d15813c1.log",
+    "finding_id": "013d2748f3f8",
+    "worktree_path": "/home/antonow/cognalys_work/keypass/worktrees/com.yogeshpaliyal.keypass.debug_1442.apk/013d2748f3f8/32d15813c1",
+    "failure_attribution": "",
+    "unselected_flavor": "",
+    "compiler_diagnostics": [],
+    "baseline_compiler_diagnostics": [],
+    "new_compiler_diagnostics": [],
+    "failing_tests": [],
+    "baseline_failing_tests": [],
+    "new_failing_tests": [],
+    "phases": {
+      "production": {
+        "project_name": "32d15813c1",
+        "project_dir": "/home/antonow/cognalys_work/keypass/worktrees/com.yogeshpaliyal.keypass.debug_1442.apk/013d2748f3f8/32d15813c1",
+        "gradle_root": "/home/antonow/cognalys_work/keypass/worktrees/com.yogeshpaliyal.keypass.debug_1442.apk/013d2748f3f8/32d15813c1",
+        "task": "assembleDebug",
+        "status": "success",
+        "return_code": 0,
+        "duration_seconds": 109.11,
+        "apk_count": 2,
+        "copied_apks": [
+          "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_keypass_20261025/run/application_results/build_validation/013d2748f3f8/production/apks/32d15813c1/app-free-debug.apk",
+          "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_keypass_20261025/run/application_results/build_validation/013d2748f3f8/production/apks/32d15813c1/app-pro-debug.apk"
+        ],
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_keypass_20261025/run/application_results/build_validation/013d2748f3f8/production/logs/projects/32d15813c1.log",
+        "reason": ""
+      }
+    },
+    "detector_replay": {
+      "outcome": "constraint_not_covered",
+      "baseline": {
+        "status": "constraint_not_covered",
+        "violations": [],
+        "rule": "CipherSpec",
+        "method": "encrypt",
+        "constraint_kind": "NOBS",
+        "detail": "no CipherSpec rule checks NOBS constraints; the rules check ['ALG']"
+      },
+      "patched": {
+        "status": "constraint_not_covered",
+        "violations": [],
+        "rule": "CipherSpec",
+        "method": "encrypt",
+        "constraint_kind": "NOBS",
+        "detail": "no CipherSpec rule checks NOBS constraints; the rules check ['ALG']"
+      },
+      "detail": "no rule of this specification checks the kind of constraint the finding reported, so the replay says nothing about it",
+      "detector": {
+        "tool": "semgrep",
+        "version": "1.172.0",
+        "rules": "data/detector_rules/semgrep/CipherSpec.yml",
+        "rules_sha256": "d7e7b2b05f0a4d43e970cfe3b52bd22144f393064b5a63a3d5acfff8189d0d10"
+      }
+    },
+    "patch_correctness": {
+      "verdict": "unverified",
+      "satisfied": [
+        "builds"
+      ],
+      "missing": [
+        "no_executable_oracle_for_this_constraint"
+      ],
+      "contradicted": []
+    }
+  },
+  "manual_review_required": true,
+  "auto_apply": false,
+  "publication_allowed": false,
+  "publishable": false,
+  "preview_status": "REVIEW_ONLY_NOT_PUBLISHABLE",
+  "original_method_body": "    private fun getKey(): SecretKey {\n        val existingKey = keyStore.getEntry(\"secret\", null) as? KeyStore.SecretKeyEntry\n        return existingKey?.secretKey ?: createKey()\n    }\n\n    private fun createKey(): SecretKey {\n        return KeyGenerator.getInstance(ALGORITHM).apply {\n            init(\n                KeyGenParameterSpec.Builder(\n                    \"secret\",\n                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT\n                )\n                    .setBlockModes(BLOCK_MODE)\n                    .setEncryptionPaddings(PADDING)\n                    .setUserAuthenticationRequired(false)\n                    .setRandomizedEncryptionRequired(true)\n                    .build()\n            )\n        }.generateKey()\n    }\n",
+  "corrected_method_body": "    private fun getKey(): SecretKey {\n        if (keyStore.containsAlias(KEY_ALIAS)) {\n            return keyStore.getKey(KEY_ALIAS, null) as? SecretKey\n                ?: throw IllegalStateException(\"AndroidKeyStore alias is not an AES secret key\")\n        }\n        return createKey()\n    }\n\n    private fun createKey(): SecretKey {\n        return KeyGenerator.getInstance(ALGORITHM, ANDROID_KEY_STORE).apply {\n            init(\n                KeyGenParameterSpec.Builder(\n                    KEY_ALIAS,\n                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT\n                )\n                    .setBlockModes(BLOCK_MODE)\n                    .setEncryptionPaddings(PADDING)\n                    .setUserAuthenticationRequired(false)\n                    .setRandomizedEncryptionRequired(true)\n                    .build()\n            )\n        }.generateKey()\n    }\n",
+  "coordinated_edits": [
+    {
+      "source_file": "common/src/main/java/com/yogeshpaliyal/common/utils/CryptoManager.kt",
+      "symbol": "CryptoManager.getKey, CryptoManager.createKey",
+      "edit_kind": "method",
+      "original_code": "    private fun getKey(): SecretKey {\n        val existingKey = keyStore.getEntry(\"secret\", null) as? KeyStore.SecretKeyEntry\n        return existingKey?.secretKey ?: createKey()\n    }\n\n    private fun createKey(): SecretKey {\n        return KeyGenerator.getInstance(ALGORITHM).apply {\n            init(\n                KeyGenParameterSpec.Builder(\n                    \"secret\",\n                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT\n                )\n                    .setBlockModes(BLOCK_MODE)\n                    .setEncryptionPaddings(PADDING)\n                    .setUserAuthenticationRequired(false)\n                    .setRandomizedEncryptionRequired(true)\n                    .build()\n            )\n        }.generateKey()\n    }\n",
+      "corrected_code": "    private fun getKey(): SecretKey {\n        if (keyStore.containsAlias(KEY_ALIAS)) {\n            return keyStore.getKey(KEY_ALIAS, null) as? SecretKey\n                ?: throw IllegalStateException(\"AndroidKeyStore alias is not an AES secret key\")\n        }\n        return createKey()\n    }\n\n    private fun createKey(): SecretKey {\n        return KeyGenerator.getInstance(ALGORITHM, ANDROID_KEY_STORE).apply {\n            init(\n                KeyGenParameterSpec.Builder(\n                    KEY_ALIAS,\n                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT\n                )\n                    .setBlockModes(BLOCK_MODE)\n                    .setEncryptionPaddings(PADDING)\n                    .setUserAuthenticationRequired(false)\n                    .setRandomizedEncryptionRequired(true)\n                    .build()\n            )\n        }.generateKey()\n    }\n",
+      "reason": "Makes the AndroidKeyStore key producer explicit and follows the required initialization sequence before key generation. Existing aliases are retrieved without attempting generation, while first use still creates the same persisted `secret` alias."
+    },
+    {
+      "source_file": "common/src/main/java/com/yogeshpaliyal/common/utils/CryptoManager.kt",
+      "symbol": "CryptoManager companion constants",
+      "edit_kind": "constant",
+      "original_code": "    companion object {\n        private const val ALGORITHM = KeyProperties.KEY_ALGORITHM_AES\n        private const val BLOCK_MODE = KeyProperties.BLOCK_MODE_CBC\n        private const val PADDING = KeyProperties.ENCRYPTION_PADDING_PKCS7\n        private const val TRANSFORMATION = \"$ALGORITHM/$BLOCK_MODE/$PADDING\"\n    }\n",
+      "corrected_code": "    companion object {\n        private const val ANDROID_KEY_STORE = \"AndroidKeyStore\"\n        private const val KEY_ALIAS = \"secret\"\n        private const val ALGORITHM = KeyProperties.KEY_ALGORITHM_AES\n        private const val BLOCK_MODE = KeyProperties.BLOCK_MODE_CBC\n        private const val PADDING = KeyProperties.ENCRYPTION_PADDING_PKCS7\n        private const val TRANSFORMATION = \"$ALGORITHM/$BLOCK_MODE/$PADDING\"\n    }\n",
+      "reason": "Centralizes the unchanged AndroidKeyStore provider name and persisted key alias so creation and retrieval cannot diverge."
+    }
+  ],
+  "changed_files": [
+    "common/src/main/java/com/yogeshpaliyal/common/utils/CryptoManager.kt"
+  ],
+  "diff": "diff --git a/common/src/main/java/com/yogeshpaliyal/common/utils/CryptoManager.kt b/common/src/main/java/com/yogeshpaliyal/common/utils/CryptoManager.kt\nindex 78e0569..e94c84c 100644\n--- a/common/src/main/java/com/yogeshpaliyal/common/utils/CryptoManager.kt\n+++ b/common/src/main/java/com/yogeshpaliyal/common/utils/CryptoManager.kt\n@@ -17,15 +17,18 @@ class CryptoManager {\n     }\n \n     private fun getKey(): SecretKey {\n-        val existingKey = keyStore.getEntry(\"secret\", null) as? KeyStore.SecretKeyEntry\n-        return existingKey?.secretKey ?: createKey()\n+        if (keyStore.containsAlias(KEY_ALIAS)) {\n+            return keyStore.getKey(KEY_ALIAS, null) as? SecretKey\n+                ?: throw IllegalStateException(\"AndroidKeyStore alias is not an AES secret key\")\n+        }\n+        return createKey()\n     }\n \n     private fun createKey(): SecretKey {\n-        return KeyGenerator.getInstance(ALGORITHM).apply {\n+        return KeyGenerator.getInstance(ALGORITHM, ANDROID_KEY_STORE).apply {\n             init(\n                 KeyGenParameterSpec.Builder(\n-                    \"secret\",\n+                    KEY_ALIAS,\n                     KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT\n                 )\n                     .setBlockModes(BLOCK_MODE)\n@@ -92,6 +95,8 @@ class CryptoManager {\n     }\n \n     companion object {\n+        private const val ANDROID_KEY_STORE = \"AndroidKeyStore\"\n+        private const val KEY_ALIAS = \"secret\"\n         private const val ALGORITHM = KeyProperties.KEY_ALGORITHM_AES\n         private const val BLOCK_MODE = KeyProperties.BLOCK_MODE_CBC\n         private const val PADDING = KeyProperties.ENCRYPTION_PADDING_PKCS7\n",
+  "title": "Use AndroidKeyStore explicitly for AES key generation",
+  "body": "`encrypt` initializes its ciphers with `getKey()`, but CipherSpec does not recognize that value as coming from an accepted key producer. CipherSpec also rejects the existing `AES/CBC/PKCS7` transformation; this change leaves that transformation unchanged.\n\nI now create keys with the explicit `AndroidKeyStore` provider and use one shared alias for creation and retrieval. Existing aliases are retrieved without generating a new key, while first use still creates the same `secret` alias. This is safe because it preserves the stored alias and key-creation parameters.\n\nI found this while running the app under RVSec, a runtime checker for how apps use the Java crypto and TLS APIs.\n\nThe project builds with this change (`assembleDebug`).\n\nI'm a Computer Engineering student at the University of Bras\u00edlia (UnB), working on a research project on Android app analysis. Happy to adjust this to the project's conventions.",
+  "text_problems": [],
+  "dry_run": false,
+  "existing_open_pull_request": "",
+  "overlaps_with": [
+    "921d8b6fac16",
+    "926be6264488",
+    "f405a4bcc73a"
+  ]
+}

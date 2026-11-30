@@ -1,0 +1,2644 @@
+2026-10-23 17:33:31,123 - INFO - Evidence analysis for load:
+{
+  "architecture_version": "v2",
+  "versions": {
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "spec_version": "2",
+    "context_builder_version": "2.14",
+    "semantic_resolver_version": "tree-sitter-semantic-v2"
+  },
+  "input_hashes": {
+    "finding_sha256": "fa0f2221901d1354a3a6f6faa1523182ad39cf69dc39e10cd1fe3597decfa07f",
+    "diagnostic_evidence_sha256": "30041d737e966d07728af83bdf491292b8e356fb923a0d329fd6ce4a46ad4186",
+    "policy_sha256": "d06437f186a82d59406c8d5013bf781ea97189551da9383ca49559992b816570",
+    "evidence_sha256": "ed77bf739e11d77495a3116758efc81a8e40ee7805406ccca35ce64e7abef91e",
+    "packet_sha256": "8462331562af7e4bf99d84055588c32bcbc0d4adc3f52cf32cca692912aec346",
+    "external_research_sha256": "a1cc4fcb75ba90c4c17550d3c6ee4fab610c61faf4f90d497946754d09a788c2"
+  },
+  "diagnostic_evidence": {
+    "evidence_id": "DET-001",
+    "kind": "detector_diagnostic",
+    "trust_level": "reported_detector_output",
+    "informational_only": true,
+    "decision_authority": "none",
+    "sha256": "e0316b3d66685065597b2f3a7ea152a6976d5246405116d1c08fd14ef37b0eb8",
+    "data": {
+      "finding_id": "xyz.zedler.patrick.grocy.ssl.ikm.X509KeyStoreFile:::load:::KeyStoreSpec:::InvalidSequenceOfMethodCalls:::the observed call sequence is not one KeyStoreSpec accepts",
+      "tool": "rvsec",
+      "specification": "KeyStoreSpec",
+      "message": "the observed call sequence is not one KeyStoreSpec accepts",
+      "reported_class": "xyz.zedler.patrick.grocy.ssl.ikm.X509KeyStoreFile",
+      "reported_method": "load",
+      "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+      "detector_context": {
+        "code": "KEYSTORE-ORDER-00",
+        "site_kind": "ORDER: the call sequence left the rule's order automaton",
+        "label": "sequence",
+        "label_meaning": "The calls on the object left the order the rule admits.",
+        "source_location": "X509KeyStoreFile.java:97",
+        "codes": "KEYSTORE-ORDER-00 [sequence] (8)",
+        "tools": "ape:sata, monkey:fast",
+        "runtime_observation": "Reported in 2 run(s) of the app; each run starts from a clean, read-only emulator.",
+        "runtime_coverage_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/findings_all.coverage.json"
+      }
+    }
+  },
+  "cause_status": "confirmed",
+  "detector_violation": "confirmed",
+  "runtime_security_impact": "not_established",
+  "generation_status": "supported_for_review",
+  "publication_status": "blocked",
+  "evidence_status": {
+    "cause_status": "confirmed",
+    "detector_violation": "confirmed",
+    "runtime_security_impact": "not_established",
+    "scope_status": "complete",
+    "generation_status": "supported_for_review",
+    "publication_status": "blocked"
+  },
+  "external_sources": [
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/security/KeyStore.html",
+      "supported_claim": "Defines `KeyStore` as a storage facility for cryptographic keys and certificates; documents load/access requirements, method behavior and exceptions, and provider-dependent persistence."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/26/docs/specs/security/standard-names.html#keystore-types",
+      "supported_claim": "Describes JKS, JCEKS, DKS, PKCS11, and PKCS12 keystore type meanings."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/26/docs/specs/man/keytool.html",
+      "supported_claim": "States that differing keystore types are not compatible, identifies PKCS12 as the JDK 9+ default, and documents `keytool -importkeystore`."
+    },
+    {
+      "title": "primary",
+      "url": "https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/refs/heads/master/JavaCryptographicArchitecture/src/KeyStore.crysl",
+      "supported_claim": "Declares `SPEC java.security.KeyStore`, the event patterns, `ORDER` expression, type allowlist, and password constraints quoted in the findings."
+    }
+  ],
+  "observed_events": [
+    "Get: keyStore = KeyStore.getInstance(\"BKS\") in X509KeyStoreFile.load.",
+    "Load: keyStore.load(null, null) in X509KeyStoreFile.load.",
+    "Load: keyStore.load(is, password.toCharArray()) in X509KeyStoreFile.load.",
+    "Store: keyStore.store(fos, password.toCharArray()) in X509KeyStoreFile.save.",
+    "GetKey: keyStore.getKey(alias, password.toCharArray()) in X509KeyStoreFile.getPrivateKey.",
+    "SetEntry: keyStore.setEntry(alias, entry, protection) in X509KeyStoreFile.storeKey.",
+    "The supplied runtime exploration executed X509KeyStoreFile.load but did not record KeyStore or BKS execution."
+  ],
+  "predicate_assessment": [
+    {
+      "event": "Each tracked java.security.KeyStore trace follows the KeyStoreSpec order: Get, Load, followed only by permitted read or write repetitions.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001, SEQ-002. The reviewed method assigns the same keyStore field from KeyStore.getInstance(\"BKS\"), then invokes keyStore.load(null, null) and keyStore.load(is, password.toCharArray()) sequentially. KeyStoreSpec permits Get followed by Load, then repetitions of either optional GetEntry followed by GetKey or SetEntry followed by Store; another Load is not an allowed repetition.",
+      "rule_section": "order"
+    },
+    {
+      "event": "The KeyStore type argument is one of the KeyStoreSpec-permitted type strings.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The source calls KeyStore.getInstance(\"BKS\"), while the specification permits only JCEKS, JKS, DKS, PKCS11, and PKCS12.",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "The password argument supplied to the modeled file-input KeyStore.load call is not String-typed.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The modeled load call supplies password.toCharArray(), which is a char[] expression rather than a String expression.",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "The password material supplied to the modeled file-input KeyStore.load call is not hard-coded.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SUP-003, CTOR-001, CTOR-002, SPEC-001. The password field used by X509KeyStoreFile.load is initialized from constructor arguments. Supplied construction sites initialize it from InteractiveKeyManager.KEYSTORE_PASSWORD, a String literal constant, and from the literal \"password\". The value is then converted with password.toCharArray() for the modeled load call.",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "Each modeled getKey password argument is not String-typed.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The reviewed getKey invocation supplies password.toCharArray(), a char[] expression, as required by the specification's neverTypeOf constraint for passwordKey.",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "Each modeled store password argument is not String-typed.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The reviewed store invocation supplies password.toCharArray(), a char[] expression, as required by the specification's neverTypeOf constraint for passwordOut.",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "Every modeled SetEntry operation is followed by Store in its modeled write branch.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001, SEQ-002. storeKey invokes setEntry and then calls save, but save can return before its keyStore.store invocation when its shared-preference version condition is true. The supplied source does not establish whether that branch is reachable for a given setEntry execution.",
+      "rule_section": "order"
+    },
+    {
+      "event": "Every modeled Store operation is preceded by SetEntry in its modeled write branch.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001, SEQ-002. load(boolean) can call save when !file.exists() && createNew, and save invokes keyStore.store without a preceding setEntry in that method. Whether that conditional path executes depends on the file state and createNew value at runtime.",
+      "rule_section": "order"
+    },
+    {
+      "event": "Each modeled getKey operation occurs after Load on the same KeyStore object.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001, SEQ-002. getPrivateKey calls reloadIfNeeded before keyStore.getKey, but reloadIfNeeded only invokes load(false) when the shared-preference version condition holds. The supplied source does not establish initialization state or the version condition for every getPrivateKey invocation.",
+      "rule_section": "order"
+    }
+  ],
+  "collateral_violations": [
+    {
+      "predicate": "The KeyStore type argument is one of the KeyStoreSpec-permitted type strings.",
+      "evidence_ids": [
+        "SRC-001",
+        "SPEC-001"
+      ],
+      "explanation": "The source calls KeyStore.getInstance(\"BKS\"), while the specification permits only JCEKS, JKS, DKS, PKCS11, and PKCS12."
+    },
+    {
+      "predicate": "The password material supplied to the modeled file-input KeyStore.load call is not hard-coded.",
+      "evidence_ids": [
+        "SRC-001",
+        "SUP-003",
+        "CTOR-001",
+        "CTOR-002",
+        "SPEC-001"
+      ],
+      "explanation": "The password field used by X509KeyStoreFile.load is initialized from constructor arguments. Supplied construction sites initialize it from InteractiveKeyManager.KEYSTORE_PASSWORD, a String literal constant, and from the literal \"password\". The value is then converted with password.toCharArray() for the modeled load call."
+    }
+  ],
+  "confirmed_facts": [
+    "X509KeyStoreFile.load creates a java.security.KeyStore using the BKS type string and invokes two load operations on the resulting keyStore field.",
+    "KeyStoreSpec requires the order Get, Load, followed by zero or more modeled read branches or modeled write branches.",
+    "The two consecutive Load events after one Get violate the KeyStoreSpec order expression for the tracked keyStore object.",
+    "BKS is not among the five KeyStore type strings permitted by the supplied KeyStoreSpec constraint.",
+    "The reviewed source contains constructor paths that provide compiled-in password literals to X509KeyStoreFile instances whose load method converts the stored password to char[] for KeyStore.load.",
+    "The supplied runtime exploration reached X509KeyStoreFile.load but did not record execution of the governed KeyStore factory or BKS operations."
+  ],
+  "unsupported_hypotheses": [],
+  "missing_evidence": [
+    "Whether BKS is supported by the provider on the deployed Android runtime.",
+    "Whether either reviewed KeyStore.load invocation completes normally, validates integrity, or unlocks the keystore at runtime.",
+    "Whether save reaches keyStore.store after every setEntry execution, given its conditional early return.",
+    "Whether save executes from load(createNew) before any setEntry for a relevant runtime file state.",
+    "Whether every use of field-dependent methods such as getPrivateKey follows a successful load on the same X509KeyStoreFile instance.",
+    "Which exact detector implementation and rule revision produced the report; this does not affect the source-established KeyStoreSpec order and constraint violations."
+  ],
+  "confirmed_cause": "The tracked java.security.KeyStore instance is created once and receives load(null, null) followed by load(inputStream, password.toCharArray()) in the same load invocation; KeyStoreSpec permits only the first Load after Get before modeled read/write repetitions.",
+  "forward_compatibility_assessment": {
+    "status": "regression_risk",
+    "dimensions_checked": [
+      "single-file KeyStore call-sequence correction that preserves mutually exclusive existing-file and create-new initialization paths"
+    ],
+    "evidence": "Claim IDs: CLM-001, CLM-002, CLM-003",
+    "strategy": "In X509KeyStoreFile.load, make empty-keystore initialization and file-backed loading mutually exclusive: retain load(null, null) only on the no-file/create-new path that requires an initialized empty keystore, and retain load(inputStream, password.toCharArray()) only when loading the existing file. Do not change the BKS type, password representation, or persisted keystore format as part of this sequence repair."
+  },
+  "migration_assessment": {
+    "usage_kind": "unknown",
+    "evidence": [
+      "X509KeyStoreFile.load creates a java.security.KeyStore using the BKS type string and invokes two load operations on the resulting keyStore field.",
+      "KeyStoreSpec requires the order Get, Load, followed by zero or more modeled read branches or modeled write branches.",
+      "The two consecutive Load events after one Get violate the KeyStoreSpec order expression for the tracked keyStore object."
+    ],
+    "legacy_compatibility_required": true,
+    "safe_strategy": "In X509KeyStoreFile.load, make empty-keystore initialization and file-backed loading mutually exclusive: retain load(null, null) only on the no-file/create-new path that requires an initialized empty keystore, and retain load(inputStream, password.toCharArray()) only when loading the existing file. Do not change the BKS type, password representation, or persisted keystore format as part of this sequence repair.",
+    "policy_authorized": false
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "false",
+    "contract_kind": "unknown",
+    "expected_digest_source": "",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [
+      "X509KeyStoreFile.load"
+    ],
+    "required_edits": [
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+        "symbol": "X509KeyStoreFile.load",
+        "reason": "Make the two initialization modes mutually exclusive: invoke load(null, null) only when the keystore file is absent and an empty store must be initialized, and invoke load(inputStream, password.toCharArray()) only when loading an existing file. This leaves each KeyStore instance with exactly one initial load after getInstance while preserving file-backed loading and create-new behavior.",
+        "create_new_file": false,
+        "edit_category": "single-file KeyStore call-sequence correction",
+        "supporting_claim_ids": [
+          "CLM-001",
+          "CLM-002",
+          "CLM-003",
+          "CLM-007"
+        ]
+      }
+    ],
+    "required_tests": [],
+    "compatibility_policy_required": false,
+    "scope_evidence": [
+      "Claim IDs: CLM-001, CLM-002, CLM-003"
+    ]
+  },
+  "scope_assessment": {
+    "status": "complete",
+    "local_code_scope": "complete",
+    "external_contract_scope": "unresolved",
+    "multi_file_change_required": false,
+    "reviewed_files": [
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+        "action": "edit",
+        "symbols": [
+          "X509KeyStoreFile.load"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-001, CLM-002, CLM-003, CLM-007"
+      },
+      {
+        "source_file_path": "app/src/main/java/com/google/android/material/bottomsheet/CustomBottomSheetDialog.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-002 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/google/android/material/bottomsheet/CustomBottomSheetDialogFragment.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-003 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/Constants.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-004 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/activity/MainActivity.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-005 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/activity/SplashActivity.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-006 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/adapter/ChooseProductAdapter.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-007 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/adapter/LanguageAdapter.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-008 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/adapter/MasterPlaceholderAdapter.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-009 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/fragment/MasterLocationFragment.java",
+        "action": "semantic_ambiguity_accounted",
+        "symbols": [
+          "load"
+        ],
+        "evidence": "EDGE-001 records a ambiguous_relation relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/fragment/MasterProductGroupFragment.java",
+        "action": "semantic_ambiguity_accounted",
+        "symbols": [
+          "load"
+        ],
+        "evidence": "EDGE-002 records a ambiguous_relation relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/fragment/MasterQuantityUnitFragment.java",
+        "action": "semantic_ambiguity_accounted",
+        "symbols": [
+          "load"
+        ],
+        "evidence": "EDGE-003 records a ambiguous_relation relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/fragment/MasterStoreFragment.java",
+        "action": "semantic_ambiguity_accounted",
+        "symbols": [
+          "load"
+        ],
+        "evidence": "EDGE-004 records a ambiguous_relation relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/fragment/MasterTaskCategoryFragment.java",
+        "action": "semantic_ambiguity_accounted",
+        "symbols": [
+          "load"
+        ],
+        "evidence": "EDGE-005 records a ambiguous_relation relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/InteractiveKeyManager.java",
+        "action": "semantic_ambiguity_accounted",
+        "symbols": [
+          "load"
+        ],
+        "evidence": "EDGE-006 records a ambiguous_relation relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/mtm/MemorizingTrustManager.java",
+        "action": "semantic_ambiguity_accounted",
+        "symbols": [
+          "load"
+        ],
+        "evidence": "EDGE-008 records a ambiguous_relation relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/util/PictureUtil.java",
+        "action": "semantic_ambiguity_accounted",
+        "symbols": [
+          "load"
+        ],
+        "evidence": "EDGE-010 records a ambiguous_relation relation; it is accounted for but is not automatically an edit target."
+      }
+    ],
+    "unresolved_relations": [
+      {
+        "kind": "other",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The repair is source-local and preserves the intended two initialization modes, but provider support and normal BKS load behavior are not established by the packet. The pipeline does not run instrumentation or device/provider tests."
+      }
+    ]
+  },
+  "issue_candidate": {
+    "eligible": false,
+    "title": "",
+    "finding_summary": "",
+    "why_no_pr": "",
+    "maintainer_question": "",
+    "proposed_next_step": ""
+  },
+  "v2": {
+    "evidence_packet_sha256": "8462331562af7e4bf99d84055588c32bcbc0d4adc3f52cf32cca692912aec346",
+    "claims": [
+      {
+        "claim_id": "CLM-001",
+        "statement": "X509KeyStoreFile.load creates a java.security.KeyStore using the BKS type string and invokes two load operations on the resulting keyStore field.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "SEQ-002"
+        ]
+      },
+      {
+        "claim_id": "CLM-002",
+        "statement": "KeyStoreSpec requires the order Get, Load, followed by zero or more modeled read branches or modeled write branches.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SPEC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-003",
+        "statement": "The two consecutive Load events after one Get violate the KeyStoreSpec order expression for the tracked keyStore object.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "SPEC-001",
+          "SEQ-002"
+        ]
+      },
+      {
+        "claim_id": "CLM-004",
+        "statement": "BKS is not among the five KeyStore type strings permitted by the supplied KeyStoreSpec constraint.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "SPEC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-005",
+        "statement": "The reviewed source contains constructor paths that provide compiled-in password literals to X509KeyStoreFile instances whose load method converts the stored password to char[] for KeyStore.load.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "SUP-003",
+          "CTOR-001",
+          "CTOR-002"
+        ]
+      },
+      {
+        "claim_id": "CLM-006",
+        "statement": "The supplied runtime exploration reached X509KeyStoreFile.load but did not record execution of the governed KeyStore factory or BKS operations.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SUP-001",
+          "SUP-002"
+        ]
+      },
+      {
+        "claim_id": "CLM-007",
+        "statement": "The supplied evidence does not establish whether the selected runtime provider supports BKS or whether either KeyStore.load invocation completed normally.",
+        "epistemic_status": "unknown",
+        "evidence_ids": [
+          "SRC-001",
+          "SUP-001",
+          "WEB-001"
+        ]
+      }
+    ],
+    "adjudication": {
+      "generation_status": "supported_for_review",
+      "forward_compatibility_strategy": "In X509KeyStoreFile.load, make empty-keystore initialization and file-backed loading mutually exclusive: retain load(null, null) only on the no-file/create-new path that requires an initialized empty keystore, and retain load(inputStream, password.toCharArray()) only when loading the existing file. Do not change the BKS type, password representation, or persisted keystore format as part of this sequence repair.",
+      "review_assumptions": [
+        "The reported order violation is source-established for the same java.security.KeyStore object: one Get is followed by load(null, null) and then load(inputStream, password.toCharArray()) in the reviewed method (CLM-001; SRC-001, SEQ-002).",
+        "The confirmed cause concerns the reported order section only. The rule permits one initial Load after Get, not a second Load (CLM-002, CLM-003; SPEC-001, SRC-001, SEQ-002).",
+        "The literal BKS type violates the raw rule's type allowlist (CLM-004; SRC-001, SPEC-001), but the verified rule documents Android/provider-integrated BKS usage as a known false-positive shape for that separate type-allowlist condition. It does not excuse the reported duplicate-Load sequence.",
+        "Compiled-in password literals reach the modeled load password through constructor paths (CLM-005; SRC-001, SUP-003, CTOR-001, CTOR-002). This is a separate violated constraint that the sequence edit does not remediate.",
+        "The patch must preserve the no-file initialization path; simply deleting the null-input Load could leave a newly created keystore uninitialized before save. The existing conditional creation behavior must remain intact.",
+        "The supplied evidence does not establish deployed-provider support for BKS or whether the relevant loads complete normally on the target Android runtime (CLM-007; SRC-001, SUP-001, WEB-001). Official JDK documentation is informative about the API but does not establish Android provider behavior."
+      ],
+      "cause_status": "confirmed",
+      "decision": "FIX_SUPPORTED",
+      "blocking_for_generation": [],
+      "blocking_for_publication": [
+        {
+          "discharged_by_pipeline_validation": false,
+          "kind": "Verify on the deployed Android provider that an existing BKS keystore can be loaded when the file-backed load is the sole initialization call, and that the missing-file/create-new path still initializes and saves an empty keystore correctly.",
+          "supporting_claim_ids": [
+            "CLM-007"
+          ],
+          "category": "runtime_behavior",
+          "description": "The repair is source-local and preserves the intended two initialization modes, but provider support and normal BKS load behavior are not established by the packet. The pipeline does not run instrumentation or device/provider tests."
+        }
+      ],
+      "compatibility_status": "regression_risk",
+      "required_tests": [
+        "Run the patched module Gradle build and unit-test task.",
+        "Compile androidTest sources.",
+        "Run the deterministic source-level recheck that no execution path in X509KeyStoreFile.load performs two modeled KeyStore.load calls after one getInstance call.",
+        "Run an Android/provider integration test covering both an existing BKS file and the absent-file/create-new path; confirm existing entries remain readable and newly created stores remain writable."
+      ],
+      "scope_status": "complete",
+      "confirmed_cause": "The tracked java.security.KeyStore instance is created once and receives load(null, null) followed by load(inputStream, password.toCharArray()) in the same load invocation; KeyStoreSpec permits only the first Load after Get before modeled read/write repetitions.",
+      "cause_rule_section": "order",
+      "decision_claim_ids": [
+        "CLM-001",
+        "CLM-002",
+        "CLM-003"
+      ],
+      "detector_violation": "confirmed",
+      "publication_status": "blocked",
+      "required_edit_categories": [
+        "single-file KeyStore call-sequence correction that preserves mutually exclusive existing-file and create-new initialization paths"
+      ],
+      "runtime_security_impact": "not_established",
+      "authorized_behavior_change": {
+        "authorized": true,
+        "description": "The authorized repair is limited to restoring the documented KeyStoreSpec call order while preserving BKS selection, password conversion, existing-file loading, and empty-store creation behavior.",
+        "policy_reference": "The confirmed KeyStoreSpec order violation establishes the repair scope; no additional case policy was supplied."
+      }
+    },
+    "patch_plan": {
+      "publication_blockers": [
+        "Reviewer checklist: run the patched module Gradle build and unit-test task.",
+        "Reviewer checklist: compile androidTest sources.",
+        "Reviewer checklist: perform a deterministic source-level recheck that no execution path in X509KeyStoreFile.load invokes two modeled KeyStore.load calls after one KeyStore.getInstance call.",
+        "Verify on the deployed Android provider that an existing BKS keystore loads correctly when the file-backed load is the only initialization call, and that the absent-file/create-new path initializes and saves an empty keystore correctly; confirm existing entries remain readable and newly created stores remain writable. Provider support and normal BKS load behavior are not established by the supplied evidence (CLM-007)."
+      ],
+      "decision": "FIX_SUPPORTED",
+      "forbidden_changes": [
+        "Do not change the BKS keystore type or migrate the persisted keystore format; the supplied repair authorization is limited to call sequencing (CLM-004).",
+        "Do not change password representation, constructor-supplied password values, or callers; compiled-in password literals are a separate finding outside this sequence repair (CLM-005).",
+        "Do not remove empty-keystore initialization from the no-file/create-new path.",
+        "Do not add a second KeyStore.load call on any branch after the KeyStore instance has been initialized.",
+        "Do not edit InteractiveKeyManager or unrelated caller, UI, build, or test files; their code need not change for the local load-sequence correction.",
+        "Do not introduce stored-value, legacy-format, current-format, verifier, or emergency-value migrations: stored_value_contract has no entries or required paths."
+      ],
+      "required_edits": [
+        {
+          "create_new_file": false,
+          "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-003",
+            "CLM-007"
+          ],
+          "edit_category": "single-file KeyStore call-sequence correction",
+          "symbol": "X509KeyStoreFile.load",
+          "reason": "Make the two initialization modes mutually exclusive: invoke load(null, null) only when the keystore file is absent and an empty store must be initialized, and invoke load(inputStream, password.toCharArray()) only when loading an existing file. This leaves each KeyStore instance with exactly one initial load after getInstance while preserving file-backed loading and create-new behavior."
+        }
+      ],
+      "behavioral_invariants": [
+        "A KeyStore object is obtained before exactly one initialization load in each execution path, satisfying the KeyStoreSpec Get, Load ordering requirement (CLM-002, CLM-003).",
+        "When no keystore file exists, load(null, null) still initializes an empty keystore before it can be saved.",
+        "When a keystore file exists, its stream is loaded with password.toCharArray() and is not preceded by load(null, null) on the same KeyStore instance (CLM-001).",
+        "The BKS type selection and persisted keystore format remain unchanged (CLM-004).",
+        "Existing entry-point names, caller contracts, and password conversion behavior remain unchanged (CLM-005).",
+        "No stored verifier migration is applicable: stored_value_contract contains no entries and no required_paths."
+      ],
+      "generation_blockers": [],
+      "allowed_apis": [
+        "java.security.KeyStore.getInstance(String)",
+        "java.security.KeyStore.load(InputStream, char[])",
+        "java.io.FileInputStream"
+      ],
+      "required_tests": []
+    }
+  }
+}
+2026-10-23 17:41:24,221 - INFO - Evidence analysis for save:
+{
+  "architecture_version": "v2",
+  "versions": {
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "spec_version": "2",
+    "context_builder_version": "2.14",
+    "semantic_resolver_version": "tree-sitter-semantic-v2"
+  },
+  "input_hashes": {
+    "finding_sha256": "6ddc9a2cc79fc3c0b7f0d8dcff84b046e5739ca355d2fcd4a5e33c052de567a2",
+    "diagnostic_evidence_sha256": "f8de9901be10628ab0285726a43fe736dea19e3f0ba6e2de96ad3249047caf7c",
+    "policy_sha256": "d06437f186a82d59406c8d5013bf781ea97189551da9383ca49559992b816570",
+    "evidence_sha256": "112fec6cf284fb3ccd444ad93ca38be6163b523d77e365d61b4fc1d043164262",
+    "packet_sha256": "0877f8038568ef3708bd4b8e281f50b3af79b1f4237665047687516c02b69976",
+    "external_research_sha256": "3d9b9ecf3abbee09b7a3a8599ff7fd09e369f5ddeac5e2bafa7f8370ebdba0c6"
+  },
+  "diagnostic_evidence": {
+    "evidence_id": "DET-001",
+    "kind": "detector_diagnostic",
+    "trust_level": "reported_detector_output",
+    "informational_only": true,
+    "decision_authority": "none",
+    "sha256": "5f5da249b50e7bab3a6c5657d8ebebd7953f063d38e6d2523300f5bf09d88679",
+    "data": {
+      "finding_id": "xyz.zedler.patrick.grocy.ssl.ikm.X509KeyStoreFile:::save:::KeyStoreSpec:::InvalidSequenceOfMethodCalls:::the observed call sequence is not one KeyStoreSpec accepts",
+      "tool": "rvsec",
+      "specification": "KeyStoreSpec",
+      "message": "the observed call sequence is not one KeyStoreSpec accepts",
+      "reported_class": "xyz.zedler.patrick.grocy.ssl.ikm.X509KeyStoreFile",
+      "reported_method": "save",
+      "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+      "detector_context": {
+        "code": "KEYSTORE-ORDER-00",
+        "site_kind": "ORDER: the call sequence left the rule's order automaton",
+        "label": "sequence",
+        "label_meaning": "The calls on the object left the order the rule admits.",
+        "source_location": "X509KeyStoreFile.java:129",
+        "codes": "KEYSTORE-ORDER-00 [sequence] (2)",
+        "tools": "ape:sata, monkey:fast",
+        "runtime_observation": "Reported in 2 run(s) of the app; each run starts from a clean, read-only emulator.",
+        "runtime_coverage_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/findings_all.coverage.json"
+      }
+    }
+  },
+  "cause_status": "confirmed",
+  "detector_violation": "confirmed",
+  "runtime_security_impact": "not_established",
+  "generation_status": "supported_for_review",
+  "publication_status": "blocked",
+  "evidence_status": {
+    "cause_status": "confirmed",
+    "detector_violation": "confirmed",
+    "runtime_security_impact": "not_established",
+    "scope_status": "incomplete",
+    "generation_status": "supported_for_review",
+    "publication_status": "blocked"
+  },
+  "external_sources": [
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/security/KeyStore.html",
+      "supported_claim": "Defines `KeyStore` as a storage facility for cryptographic keys and certificates; documents load/access requirements, method behavior and exceptions, and provider-dependent persistence."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/26/docs/specs/security/standard-names.html#keystore-types",
+      "supported_claim": "Describes JKS, JCEKS, DKS, PKCS11, and PKCS12 keystore type meanings."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/26/docs/specs/man/keytool.html",
+      "supported_claim": "States that differing keystore types are not compatible, identifies PKCS12 as the JDK 9+ default, and documents `keytool -importkeystore`."
+    },
+    {
+      "title": "primary",
+      "url": "https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/refs/heads/master/JavaCryptographicArchitecture/src/KeyStore.crysl",
+      "supported_claim": "Declares `SPEC java.security.KeyStore`, the event patterns, `ORDER` expression, type allowlist, and password constraints quoted in the findings."
+    }
+  ],
+  "observed_events": [
+    "Get: SRC-001 invokes java.security.KeyStore.getInstance(\"BKS\") and assigns its result to the keyStore field.",
+    "Load: SRC-001 invokes keyStore.load(null, null) after Get and later invokes keyStore.load(is, password.toCharArray()).",
+    "Store: SRC-001 save() invokes keyStore.store(fos, password.toCharArray()).",
+    "GetKey: SRC-001 getPrivateKey invokes keyStore.getKey(alias, password.toCharArray()).",
+    "SetEntry: SRC-001 storeKey invokes keyStore.setEntry(alias, entry, protection).",
+    "The reviewed save method body has the lexical Store event identified in SEQ-001.",
+    "RUN-001 records a runtime sequence-label observation at the save method's store source location in two runs."
+  ],
+  "predicate_assessment": [
+    {
+      "event": "The KeyStore factory type argument is one of the KeyStoreSpec-allowed type strings.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The source invokes java.security.KeyStore.getInstance with the literal \"BKS\". KeyStoreSpec allows only JCEKS, JKS, DKS, PKCS11, and PKCS12, which does not include BKS.",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "Each governed KeyStore Store event follows SetEntry on the same KeyStore object in the modeled write branch.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. In load(boolean), the source assigns keyStore from KeyStore.getInstance(\"BKS\"), calls keyStore.load(null, null), and, when the file does not exist and createNew is true, calls save(). save() invokes keyStore.store(fos, password.toCharArray()) on that field without a preceding setEntry on this path. The specification permits Store only after SetEntry in its modeled write branch.",
+      "rule_section": "order"
+    },
+    {
+      "event": "A governed KeyStore Load event follows Get on the same KeyStore object.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. load(boolean) first assigns the keyStore field from KeyStore.getInstance(\"BKS\") and then invokes keyStore.load(null, null) on that field. The same method later invokes keyStore.load(is, password.toCharArray()) on the same field.",
+      "rule_section": "order"
+    },
+    {
+      "event": "A governed KeyStore SetEntry event follows Load on the same KeyStore object.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. storeKey calls load(false) before invoking keyStore.setEntry(alias, entry, protection). load(boolean) constructs and loads the keyStore field before returning normally.",
+      "rule_section": "order"
+    },
+    {
+      "event": "The password values passed to modeled KeyStore load, store, and getKey calls are not String-typed.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The password arguments at the modeled calls are password.toCharArray(), whose source expression produces char[]. This applies to load(InputStream, char[]), store(OutputStream, char[]), and getKey(String, char[]) in the reviewed class.",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "The password supplied to the modeled KeyStore load operation is not hard-coded.",
+      "status": "violated",
+      "evidence": "Evidence IDs: CTOR-002, SRC-001, SPEC-001. A construction site creates X509KeyStoreFile with the literal \"password\" and immediately invokes ks.load(false). The constructor stores that argument in the password field, and load passes password.toCharArray() to keyStore.load(is, password.toCharArray()).",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "Each governed KeyStore getKey event is preceded by Load on the same KeyStore object.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. getPrivateKey invokes reloadIfNeeded before keyStore.getKey, but reloadIfNeeded calls load(false) only when sharedPrefs is non-null and the recorded version differs. The supplied evidence does not establish initialization for every getPrivateKey invocation or all externally possible lifecycle paths.",
+      "rule_section": "order"
+    },
+    {
+      "event": "Each governed KeyStore SetEntry event is followed by Store on every relevant execution path.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. storeKey invokes save() after setEntry, but save() can return before invoking keyStore.store when its SharedPreferences version check detects that the keystore is not up to date. Whether that branch is reachable after the observed setEntry depends on runtime state and interleavings not established by the supplied evidence.",
+      "rule_section": "order"
+    }
+  ],
+  "collateral_violations": [
+    {
+      "predicate": "The KeyStore factory type argument is one of the KeyStoreSpec-allowed type strings.",
+      "evidence_ids": [
+        "SRC-001",
+        "SPEC-001"
+      ],
+      "explanation": "The source invokes java.security.KeyStore.getInstance with the literal \"BKS\". KeyStoreSpec allows only JCEKS, JKS, DKS, PKCS11, and PKCS12, which does not include BKS."
+    },
+    {
+      "predicate": "The password supplied to the modeled KeyStore load operation is not hard-coded.",
+      "evidence_ids": [
+        "CTOR-002",
+        "SRC-001",
+        "SPEC-001"
+      ],
+      "explanation": "A construction site creates X509KeyStoreFile with the literal \"password\" and immediately invokes ks.load(false). The constructor stores that argument in the password field, and load passes password.toCharArray() to keyStore.load(is, password.toCharArray())."
+    }
+  ],
+  "confirmed_facts": [
+    "The reviewed class imports java.security.KeyStore, declares keyStore with that type, and invokes KeyStore.getInstance(\"BKS\"), keyStore.load, keyStore.getKey, keyStore.setEntry, and keyStore.store.",
+    "KeyStoreSpec governs java.security.KeyStore and defines the modeled protocol Get, Load, followed by repetitions of either optional GetEntry then GetKey or SetEntry then Store.",
+    "The source contains a conditional execution path that loads a newly created KeyStore and then stores it without a preceding setEntry call on that object.",
+    "The reviewed factory argument is the literal BKS, while the specification's factory-type allowlist excludes BKS.",
+    "A literal password flows from a supplied X509KeyStoreFile construction site to a modeled KeyStore load password argument.",
+    "A runtime detector measurement reports the sequence label at X509KeyStoreFile.java:129 in two exploration runs; the measurement does not identify the individual KeyStore events or their same-object order."
+  ],
+  "unsupported_hypotheses": [],
+  "missing_evidence": [
+    "Which exact KeyStore events, object identities, and call order occurred in the two runtime exploration runs.",
+    "Whether the BKS provider is available and supports the reviewed file and operations on the deployed Android runtime.",
+    "Whether every public getPrivateKey invocation is preceded by successful KeyStore initialization.",
+    "Whether the save version-guard return can occur after storeKey has performed setEntry in a relevant execution.",
+    "Which detector version, configuration, and historical CrySL rule revision produced the reported sequence label."
+  ],
+  "confirmed_cause": "The initial-keystore creation branch invokes Store on the same java.security.KeyStore field after Get and Load but before any SetEntry, which violates the reported KeyStoreSpec order requirement (C-001, C-002, C-003).",
+  "forward_compatibility_assessment": {
+    "status": "regression_risk",
+    "dimensions_checked": [
+      "protocol_sequence",
+      "initialization_persistence_control_flow"
+    ],
+    "evidence": "Claim IDs: C-001, C-002, C-003",
+    "strategy": "Keep the BKS format unchanged and remove or defer the initial-creation-path Store that occurs immediately after Load with no SetEntry. Persist a newly created keystore through the existing SetEntry-to-save path once an entry is actually written. Do not replace BKS merely to satisfy the rule's type allowlist: BKS usage matches the rule's documented provider-integrated false-positive shape, and changing keystore type risks incompatible persisted files."
+  },
+  "migration_assessment": {
+    "usage_kind": "unknown",
+    "evidence": [
+      "The reviewed class imports java.security.KeyStore, declares keyStore with that type, and invokes KeyStore.getInstance(\"BKS\"), keyStore.load, keyStore.getKey, keyStore.setEntry, and keyStore.store.",
+      "KeyStoreSpec governs java.security.KeyStore and defines the modeled protocol Get, Load, followed by repetitions of either optional GetEntry then GetKey or SetEntry then Store.",
+      "The source contains a conditional execution path that loads a newly created KeyStore and then stores it without a preceding setEntry call on that object."
+    ],
+    "legacy_compatibility_required": true,
+    "safe_strategy": "Keep the BKS format unchanged and remove or defer the initial-creation-path Store that occurs immediately after Load with no SetEntry. Persist a newly created keystore through the existing SetEntry-to-save path once an entry is actually written. Do not replace BKS merely to satisfy the rule's type allowlist: BKS usage matches the rule's documented provider-integrated false-positive shape, and changing keystore type risks incompatible persisted files.",
+    "policy_authorized": false
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "false",
+    "contract_kind": "unknown",
+    "expected_digest_source": "",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [
+      "X509KeyStoreFile new-keystore initialization path and its persistence flow"
+    ],
+    "required_edits": [
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+        "symbol": "X509KeyStoreFile new-keystore initialization path and its persistence flow",
+        "reason": "Remove or defer the Store reached immediately after creating and loading a new KeyStore when no SetEntry has occurred. Retain the existing SetEntry-to-save route so a newly created keystore is persisted only after an entry is written, restoring the required Get, Load, SetEntry, Store ordering.",
+        "create_new_file": false,
+        "edit_category": "protocol_sequence; initialization_persistence_control_flow",
+        "supporting_claim_ids": [
+          "C-001",
+          "C-002",
+          "C-003"
+        ]
+      }
+    ],
+    "required_tests": [],
+    "compatibility_policy_required": true,
+    "scope_evidence": [
+      "Claim IDs: C-001, C-002, C-003"
+    ]
+  },
+  "scope_assessment": {
+    "status": "incomplete",
+    "local_code_scope": "incomplete",
+    "external_contract_scope": "unresolved",
+    "multi_file_change_required": false,
+    "reviewed_files": [
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+        "action": "edit",
+        "symbols": [
+          "X509KeyStoreFile new-keystore initialization path and its persistence flow"
+        ],
+        "evidence": "Planned from adjudicated claims: C-001, C-002, C-003"
+      },
+      {
+        "source_file_path": "app/src/main/java/com/google/android/material/bottomsheet/CustomBottomSheetDialog.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-002 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/com/google/android/material/bottomsheet/CustomBottomSheetDialogFragment.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-003 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/Constants.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-004 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/activity/MainActivity.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-005 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/activity/SplashActivity.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-006 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/adapter/ChooseProductAdapter.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-007 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/adapter/LanguageAdapter.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-008 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/adapter/MasterPlaceholderAdapter.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-009 records a related_source relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/view/BezierCurveChart.java",
+        "action": "semantic_ambiguity_accounted",
+        "symbols": [
+          "save"
+        ],
+        "evidence": "EDGE-001 records a ambiguous_relation relation; it is accounted for but is not automatically an edit target."
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/view/swiperefreshlayout/CircularProgressDrawable.java",
+        "action": "semantic_ambiguity_accounted",
+        "symbols": [
+          "save"
+        ],
+        "evidence": "EDGE-002 records a ambiguous_relation relation; it is accounted for but is not automatically an edit target."
+      }
+    ],
+    "unresolved_relations": [
+      {
+        "kind": "other",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "Deferring the empty Store changes when a BKS file first exists. The examined source cannot establish whether an external consumer, backup flow, or persisted-data expectation relies on the prior timing; Gradle build/test and source recheck cannot decide that contract."
+      },
+      {
+        "kind": "other",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The source establishes the call sequence but not provider-specific runtime behavior, successful persistence, or lifecycle behavior on the deployed Android environment. The pipeline does not run device or provider integration tests."
+      }
+    ]
+  },
+  "issue_candidate": {
+    "eligible": false,
+    "title": "",
+    "finding_summary": "",
+    "why_no_pr": "",
+    "maintainer_question": "",
+    "proposed_next_step": ""
+  },
+  "v2": {
+    "evidence_packet_sha256": "0877f8038568ef3708bd4b8e281f50b3af79b1f4237665047687516c02b69976",
+    "claims": [
+      {
+        "claim_id": "C-001",
+        "statement": "The reviewed class imports java.security.KeyStore, declares keyStore with that type, and invokes KeyStore.getInstance(\"BKS\"), keyStore.load, keyStore.getKey, keyStore.setEntry, and keyStore.store.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C-002",
+        "statement": "KeyStoreSpec governs java.security.KeyStore and defines the modeled protocol Get, Load, followed by repetitions of either optional GetEntry then GetKey or SetEntry then Store.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SPEC-001"
+        ]
+      },
+      {
+        "claim_id": "C-003",
+        "statement": "The source contains a conditional execution path that loads a newly created KeyStore and then stores it without a preceding setEntry call on that object.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C-004",
+        "statement": "The reviewed factory argument is the literal BKS, while the specification's factory-type allowlist excludes BKS.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "SPEC-001"
+        ]
+      },
+      {
+        "claim_id": "C-005",
+        "statement": "A literal password flows from a supplied X509KeyStoreFile construction site to a modeled KeyStore load password argument.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "CTOR-002",
+          "SRC-001",
+          "SPEC-001"
+        ]
+      },
+      {
+        "claim_id": "C-006",
+        "statement": "A runtime detector measurement reports the sequence label at X509KeyStoreFile.java:129 in two exploration runs; the measurement does not identify the individual KeyStore events or their same-object order.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "RUN-001"
+        ]
+      }
+    ],
+    "adjudication": {
+      "generation_status": "supported_for_review",
+      "forward_compatibility_strategy": "Keep the BKS format unchanged and remove or defer the initial-creation-path Store that occurs immediately after Load with no SetEntry. Persist a newly created keystore through the existing SetEntry-to-save path once an entry is actually written. Do not replace BKS merely to satisfy the rule's type allowlist: BKS usage matches the rule's documented provider-integrated false-positive shape, and changing keystore type risks incompatible persisted files.",
+      "review_assumptions": [
+        "The rendered detector message is corroborated for the reported order predicate by the reviewed source: the initial-creation branch reaches Store on the keyStore field after Get and Load without SetEntry (C-001, C-002, C-003). Runtime event-to-source-path correlation is not required to establish this source-level protocol violation.",
+        "The BKS factory-type constraint is separately violated literally (C-004), but the verified rule identifies provider-integrated BKS use as a known false-positive shape for that constraint. This does not dismiss the independently established reported order violation (WEB-004).",
+        "A separate KeyStoreSpec password constraint is violated: a literal password flows to a modeled load password argument (C-005). It is not the reported order predicate and must not be hidden by the BKS false-positive classification or by the sequence repair.",
+        "The exact behavior of the BKS provider and the compatibility significance of initially persisting an empty keystore are not established by the bounded source. These are publication-review concerns, not impediments to writing the single-file sequence repair.",
+        "The existing SetEntry-to-save route is the source-established route that persists after an entry is written; the source does not establish whether save's version guard can suppress that Store after SetEntry on a relevant execution (C-003)."
+      ],
+      "cause_status": "confirmed",
+      "decision": "FIX_SUPPORTED",
+      "blocking_for_generation": [],
+      "blocking_for_publication": [
+        {
+          "discharged_by_pipeline_validation": false,
+          "kind": "Preserve any external or persisted-file contract that relies on creation-time persistence of an empty BKS keystore, including the existence or timing of the file before its first entry is written.",
+          "supporting_claim_ids": [
+            "C-003",
+            "C-004"
+          ],
+          "category": "compatibility_contract",
+          "description": "Deferring the empty Store changes when a BKS file first exists. The examined source cannot establish whether an external consumer, backup flow, or persisted-data expectation relies on the prior timing; Gradle build/test and source recheck cannot decide that contract."
+        },
+        {
+          "discharged_by_pipeline_validation": false,
+          "kind": "Verify the deferred-persistence behavior on the deployed Android BKS provider for both a new keystore and an existing keystore.",
+          "supporting_claim_ids": [
+            "C-001",
+            "C-003"
+          ],
+          "category": "runtime_behavior",
+          "description": "The source establishes the call sequence but not provider-specific runtime behavior, successful persistence, or lifecycle behavior on the deployed Android environment. The pipeline does not run device or provider integration tests."
+        }
+      ],
+      "compatibility_status": "regression_risk",
+      "required_tests": [
+        "Run the patched module Gradle build and unit-test task.",
+        "Compile the patched module's androidTest sources.",
+        "Run the deterministic source-level recheck that the reported Load-to-Store-without-SetEntry predicate is absent from the patched file.",
+        "Add or run a regression test covering first-use initialization followed by SetEntry and persistence, without an initial empty Store.",
+        "Perform provider/device validation of new and existing BKS keystore behavior before publication."
+      ],
+      "scope_status": "incomplete",
+      "confirmed_cause": "The initial-keystore creation branch invokes Store on the same java.security.KeyStore field after Get and Load but before any SetEntry, which violates the reported KeyStoreSpec order requirement (C-001, C-002, C-003).",
+      "cause_rule_section": "order",
+      "decision_claim_ids": [
+        "C-001",
+        "C-002",
+        "C-003"
+      ],
+      "detector_violation": "confirmed",
+      "publication_status": "blocked",
+      "required_edit_categories": [
+        "protocol_sequence",
+        "initialization_persistence_control_flow"
+      ],
+      "runtime_security_impact": "not_established",
+      "authorized_behavior_change": {
+        "authorized": false,
+        "description": "No case-policy authorization was supplied. The repair may be generated for review because the reported source-level protocol violation and its single-file target are established, but it cannot be automatically generated as compatibility-preserving: publication requires review of the persisted-file contract and deployed-provider behavior.",
+        "policy_reference": "none"
+      }
+    },
+    "patch_plan": {
+      "publication_blockers": [
+        "Confirm that no external consumer, backup flow, or persisted-file contract requires an empty BKS keystore file to exist before the first entry is written; deferring the creation-time store changes that timing (C-003, C-004).",
+        "Validate on the deployed Android BKS provider that both new-keystore initialization followed by the first SetEntry/save and existing-keystore loading retain successful persistence and lifecycle behavior (C-001, C-003).",
+        "Reviewer checklist: run the patched module Gradle build and unit-test task, compile the module androidTest sources, and perform a deterministic source-level recheck that no Load-to-Store path without an intervening SetEntry remains in X509KeyStoreFile.java. No repository test source set is established, and this provider-observable persistence-timing change has no supported unit-test edit."
+      ],
+      "decision": "FIX_SUPPORTED",
+      "forbidden_changes": [
+        "Do not change the BKS keystore type or migrate existing persisted keystore files solely to satisfy the factory-type allowlist (C-004).",
+        "Do not alter X509KeyStoreFile entry-point names or edit callers whose code does not need to change.",
+        "Do not address the separately identified literal-password flow as part of this order-only repair (C-005).",
+        "Do not add or modify tests: repository_has_test_source_set is false, no established test source root is available, and the change only defers provider-observable persistence timing."
+      ],
+      "required_edits": [
+        {
+          "create_new_file": false,
+          "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/X509KeyStoreFile.java",
+          "supporting_claim_ids": [
+            "C-001",
+            "C-002",
+            "C-003"
+          ],
+          "edit_category": "protocol_sequence; initialization_persistence_control_flow",
+          "symbol": "X509KeyStoreFile new-keystore initialization path and its persistence flow",
+          "reason": "Remove or defer the Store reached immediately after creating and loading a new KeyStore when no SetEntry has occurred. Retain the existing SetEntry-to-save route so a newly created keystore is persisted only after an entry is written, restoring the required Get, Load, SetEntry, Store ordering."
+        }
+      ],
+      "behavioral_invariants": [
+        "Keep the BKS format unchanged and preserve compatibility with existing BKS persisted files (C-004).",
+        "A newly created KeyStore must not execute Store after Load unless SetEntry has first occurred on that KeyStore (C-001, C-002, C-003).",
+        "Persist a newly created keystore through the established SetEntry-to-save path once an entry is actually written (C-003).",
+        "Preserve existing-keystore load, key retrieval, entry-setting, and save behavior outside the invalid empty-initialization Store path (C-001).",
+        "Keep existing X509KeyStoreFile entry-point names so callers require no changes."
+      ],
+      "generation_blockers": [],
+      "allowed_apis": [
+        "java.security.KeyStore.getInstance(\"BKS\")",
+        "java.security.KeyStore.load(...)",
+        "java.security.KeyStore.setEntry(...)",
+        "java.security.KeyStore.store(...)"
+      ],
+      "required_tests": []
+    }
+  }
+}
+2026-10-23 17:58:49,577 - INFO - Evidence analysis for insertConscrypt:
+{
+  "architecture_version": "v2",
+  "versions": {
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "spec_version": "2",
+    "context_builder_version": "2.14",
+    "semantic_resolver_version": "tree-sitter-semantic-v2"
+  },
+  "input_hashes": {
+    "finding_sha256": "c5a00c45ba89638626a66866939202c098a4d06e04b10e68ca6ee13bb76ae8b5",
+    "diagnostic_evidence_sha256": "0520c9918377e5d02df24e0f9058e3bddff931536b75ab17299bda57dc8f0bdb",
+    "policy_sha256": "7f8e75666abb17f1622a4b7660d9c50c41ace01771e530d8c9dba63dc296d177",
+    "evidence_sha256": "d5acf9f53d729cd74bfa664af99a5b4919c84a9c3bb191c3e516aec99fa0b72b",
+    "packet_sha256": "ef8058f4cce74ee3dbc610eab46df0fec7bfbc2ff9f5156abf9ba635d2300299",
+    "external_research_sha256": "6a0ff634fe8a543fbcfdec82bed3d0c6b214fb2485f0ab8bbd85e274a3ebbef1"
+  },
+  "diagnostic_evidence": {
+    "evidence_id": "DET-001",
+    "kind": "detector_diagnostic",
+    "trust_level": "reported_detector_output",
+    "informational_only": true,
+    "decision_authority": "none",
+    "sha256": "ed6ace5129346762b54e310c0c309f6f14cd9d708cf31fb0fb11fb3795ffd33a",
+    "data": {
+      "finding_id": "xyz.zedler.patrick.grocy.util.NetUtil:::insertConscrypt:::SSLContextSpec:::ForbiddenMethod:::SSLContext.getDefault() is forbidden by the expert SSLContext.crysl",
+      "tool": "rvsec",
+      "specification": "SSLContextSpec",
+      "message": "SSLContext.getDefault() is forbidden by the expert SSLContext.crysl",
+      "reported_class": "xyz.zedler.patrick.grocy.util.NetUtil",
+      "reported_method": "insertConscrypt",
+      "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/util/NetUtil.java",
+      "detector_context": {
+        "code": "SSLCONTEXT-FORB-00",
+        "site_kind": "FORB: a forbidden method was called",
+        "label": "violation",
+        "label_meaning": "A value check of the rule fired: an algorithm, key size, protocol, keystore type or other constraint outside what the rule admits, a required origin positively contradicted, or a forbidden call. The value seen and the admitted values are in value/expected.",
+        "expected": "SSLContext.getInstance(String)",
+        "source_location": "NetUtil.java:87",
+        "codes": "SSLCONTEXT-FORB-00 [violation] (12), SSLCONTEXT-ORDER-02 [creation-refused] (12)",
+        "tools": "ape:sata, monkey:fast",
+        "runtime_observation": "Reported in 2 run(s) of the app; each run starts from a clean, read-only emulator.",
+        "runtime_coverage_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/findings_all.coverage.json"
+      }
+    }
+  },
+  "cause_status": "confirmed",
+  "detector_violation": "confirmed",
+  "runtime_security_impact": "unknown",
+  "generation_status": "supported",
+  "publication_status": "eligible_after_validation",
+  "evidence_status": {
+    "cause_status": "confirmed",
+    "detector_violation": "confirmed",
+    "runtime_security_impact": "unknown",
+    "scope_status": "complete",
+    "generation_status": "supported",
+    "publication_status": "eligible_after_validation"
+  },
+  "external_sources": [
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/javax/net/ssl/SSLContext.html#getDefault()",
+      "supported_claim": "`SSLContext.getDefault()` is documented as a Java `SSLContext` API method."
+    }
+  ],
+  "observed_events": [
+    "NetUtil.insertConscrypt invokes Security.insertProviderAt(Conscrypt.newProvider(), 1).",
+    "NetUtil.insertConscrypt invokes SSLContext.getDefault().",
+    "The SSLContext result is immediately chained to createSSLEngine().",
+    "When debug is true, the resulting SSLEngine is queried for enabled protocols and enabled cipher suites and the returned arrays are logged.",
+    "MainActivity.onCreate invokes netUtil.insertConscrypt() after constructing NetUtil on the path that does not return for runAsSuperClass.",
+    "The supplied runtime traces list NetUtil.insertConscrypt as executed by both explorers and report the governed source location in two runs."
+  ],
+  "predicate_assessment": [
+    {
+      "event": "The reviewed SSLContext trace avoids SSLContext.getDefault().",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. NetUtil.insertConscrypt directly invokes SSLContext.getDefault(), which the applicable SSLContextSpec declares forbidden.",
+      "rule_section": "forbidden_call"
+    },
+    {
+      "event": "A context used to create an SSLEngine follows the SSLContextSpec Get(getInstance with an accepted protocol) then Init sequence before Engine.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The source chains SSLContext.getDefault() directly to createSSLEngine(). The reviewed method contains neither SSLContext.getInstance(...) nor SSLContext.init(...) on that trace, whereas the specification requires Get followed by Init before Engine.",
+      "rule_section": "order"
+    },
+    {
+      "event": "The SSLEngine's effective enabled protocol list excludes deprecated protocol versions.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001, SUP-001. The source conditionally logs engine.getEnabledProtocols(), but it neither configures the engine's enabled protocols nor supplies the logged values. Provider defaults and runtime configuration are not supplied.",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "The TLS connection path negotiates an acceptable protocol version.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SPEC-001, SUP-002. No handshake result is supplied. The runtime traces do not show a TLS, WebSocket, SSLEngine, SSLSocket, or SSLParameters execution record establishing a negotiated protocol.",
+      "rule_section": "other"
+    },
+    {
+      "event": "The TLS-consuming connection path preserves certificate validation and hostname verification.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The reviewed method does not configure trust managers or hostname verification, and the WebSocket client's TLS configuration source was not available in the supplied repository evidence.",
+      "rule_section": "other"
+    },
+    {
+      "event": "The default SSLContext used by the reviewed call selects Conscrypt as its effective provider.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001, SUP-003. The method inserts a new Conscrypt provider at position 1 before calling SSLContext.getDefault(), but the supplied evidence does not establish the provider selected for the runtime default context.",
+      "rule_section": "other"
+    }
+  ],
+  "collateral_violations": [
+    {
+      "predicate": "The reviewed SSLContext trace avoids SSLContext.getDefault().",
+      "evidence_ids": [
+        "SRC-001",
+        "SPEC-001"
+      ],
+      "explanation": "NetUtil.insertConscrypt directly invokes SSLContext.getDefault(), which the applicable SSLContextSpec declares forbidden."
+    },
+    {
+      "predicate": "A context used to create an SSLEngine follows the SSLContextSpec Get(getInstance with an accepted protocol) then Init sequence before Engine.",
+      "evidence_ids": [
+        "SRC-001",
+        "SPEC-001"
+      ],
+      "explanation": "The source chains SSLContext.getDefault() directly to createSSLEngine(). The reviewed method contains neither SSLContext.getInstance(...) nor SSLContext.init(...) on that trace, whereas the specification requires Get followed by Init before Engine."
+    }
+  ],
+  "confirmed_facts": [
+    "NetUtil.insertConscrypt imports javax.net.ssl.SSLContext and invokes SSLContext.getDefault().createSSLEngine().",
+    "SSLContextSpec applies to javax.net.ssl.SSLContext, forbids getDefault(), and requires Get followed by Init before the optional Engine event.",
+    "The reviewed SSLContext trace does not comply with the SSLContextSpec forbidden-call and call-order requirements.",
+    "Both supplied runtime explorers executed NetUtil.insertConscrypt, and the runtime detector reported the governed source location in two clean-emulator runs.",
+    "The source-level SSLContextSpec violation does not establish which TLS protocol was enabled or negotiated for any connection."
+  ],
+  "unsupported_hypotheses": [],
+  "missing_evidence": [
+    "Which provider supplies the SSLContext returned by SSLContext.getDefault() at runtime after Conscrypt insertion?",
+    "What protocols are enabled on the connection object that actually performs application TLS or WebSocket communication?",
+    "Does the WebSocket client use the SSLEngine created solely for debug logging, another default TLS context, or its own TLS configuration?",
+    "What TrustManager and hostname-verification behavior does the WebSocket client use?",
+    "What protocol, cipher suite, peer identity, and certificate-validation outcome occur during connections to configured Home Assistant endpoints?"
+  ],
+  "confirmed_cause": "NetUtil.insertConscrypt directly invokes the SSLContextSpec-forbidden javax.net.ssl.SSLContext.getDefault() and immediately invokes createSSLEngine() on that result. This also lacks the rule-required getInstance(...)-then-init(...) sequence before Engine, but the reported ForbiddenMethod cause is the getDefault() call itself.",
+  "forward_compatibility_assessment": {
+    "status": "preserved",
+    "dimensions_checked": [
+      "Remove the forbidden SSLContext.getDefault().createSSLEngine() diagnostic probe from NetUtil.insertConscrypt.",
+      "Do not replace the removed probe with a single-version SSLContext protocol pin or an incomplete getInstance/init sequence."
+    ],
+    "evidence": "Claim IDs: C-001, C-002, C-003, C-004",
+    "strategy": "Remove the SSLContext.getDefault().createSSLEngine() probe from NetUtil.insertConscrypt rather than replacing it with a pinned TLSv1.2 or TLSv1.3 context. Pinning a single version would be a poor forward-compatible TLS strategy because it can exclude TLS 1.3 or future negotiated versions. A hypothetical negotiating getInstance(\"TLS\") replacement would also not satisfy this CrySL rule's exact TLSv1.2/TLSv1.3 factory-argument predicate, and init would still need the rule's manager/random provenance predicates; it is therefore not a substitute for removing this debug-only forbidden trace."
+  },
+  "migration_assessment": {
+    "usage_kind": "protocol",
+    "evidence": [
+      "NetUtil.insertConscrypt imports javax.net.ssl.SSLContext and invokes SSLContext.getDefault().createSSLEngine().",
+      "SSLContextSpec applies to javax.net.ssl.SSLContext, forbids getDefault(), and requires Get followed by Init before the optional Engine event.",
+      "The reviewed SSLContext trace does not comply with the SSLContextSpec forbidden-call and call-order requirements.",
+      "Both supplied runtime explorers executed NetUtil.insertConscrypt, and the runtime detector reported the governed source location in two clean-emulator runs."
+    ],
+    "legacy_compatibility_required": false,
+    "safe_strategy": "Remove the SSLContext.getDefault().createSSLEngine() probe from NetUtil.insertConscrypt rather than replacing it with a pinned TLSv1.2 or TLSv1.3 context. Pinning a single version would be a poor forward-compatible TLS strategy because it can exclude TLS 1.3 or future negotiated versions. A hypothetical negotiating getInstance(\"TLS\") replacement would also not satisfy this CrySL rule's exact TLSv1.2/TLSv1.3 factory-argument predicate, and init would still need the rule's manager/random provenance predicates; it is therefore not a substitute for removing this debug-only forbidden trace.",
+    "policy_authorized": false
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "false",
+    "contract_kind": "unknown",
+    "expected_digest_source": "",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "FIX_SUPPORTED",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [
+      "NetUtil.insertConscrypt"
+    ],
+    "required_edits": [
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/util/NetUtil.java",
+        "symbol": "NetUtil.insertConscrypt",
+        "reason": "Delete the direct SSLContext.getDefault().createSSLEngine() diagnostic trace. This removes both the forbidden getDefault() call and the noncompliant missing getInstance(...)-then-init(...) sequence without introducing a protocol-pinned or incomplete replacement.",
+        "create_new_file": false,
+        "edit_category": "Remove forbidden diagnostic probe",
+        "supporting_claim_ids": [
+          "C-001",
+          "C-002",
+          "C-003",
+          "C-004"
+        ]
+      }
+    ],
+    "required_tests": [],
+    "compatibility_policy_required": false,
+    "scope_evidence": [
+      "Claim IDs: C-001, C-002, C-003, C-004"
+    ]
+  },
+  "scope_assessment": {
+    "status": "complete",
+    "local_code_scope": "complete",
+    "external_contract_scope": "not_applicable",
+    "multi_file_change_required": false,
+    "reviewed_files": [
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/util/NetUtil.java",
+        "action": "edit",
+        "symbols": [
+          "NetUtil.insertConscrypt"
+        ],
+        "evidence": "Planned from adjudicated claims: C-001, C-002, C-003, C-004"
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/activity/MainActivity.java",
+        "action": "lexical_caller_accounted",
+        "symbols": [
+          "onCreate"
+        ],
+        "evidence": "CALL-001 records a lexical_caller relation; it is accounted for but is not automatically an edit target."
+      }
+    ],
+    "unresolved_relations": []
+  },
+  "issue_candidate": {
+    "eligible": false,
+    "title": "",
+    "finding_summary": "",
+    "why_no_pr": "",
+    "maintainer_question": "",
+    "proposed_next_step": ""
+  },
+  "v2": {
+    "evidence_packet_sha256": "ef8058f4cce74ee3dbc610eab46df0fec7bfbc2ff9f5156abf9ba635d2300299",
+    "claims": [
+      {
+        "claim_id": "C-001",
+        "statement": "NetUtil.insertConscrypt imports javax.net.ssl.SSLContext and invokes SSLContext.getDefault().createSSLEngine().",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C-002",
+        "statement": "SSLContextSpec applies to javax.net.ssl.SSLContext, forbids getDefault(), and requires Get followed by Init before the optional Engine event.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SPEC-001"
+        ]
+      },
+      {
+        "claim_id": "C-003",
+        "statement": "The reviewed SSLContext trace does not comply with the SSLContextSpec forbidden-call and call-order requirements.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "SPEC-001"
+        ]
+      },
+      {
+        "claim_id": "C-004",
+        "statement": "Both supplied runtime explorers executed NetUtil.insertConscrypt, and the runtime detector reported the governed source location in two clean-emulator runs.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SUP-001",
+          "RUN-001"
+        ]
+      },
+      {
+        "claim_id": "C-005",
+        "statement": "The source-level SSLContextSpec violation does not establish which TLS protocol was enabled or negotiated for any connection.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SPEC-001"
+        ]
+      },
+      {
+        "claim_id": "C-006",
+        "statement": "The supplied evidence does not establish the effective TLS provider selected for the default context, protocol configuration of a connection consumer, trust-manager behavior, hostname-verification behavior, or handshake outcome.",
+        "epistemic_status": "unknown",
+        "evidence_ids": [
+          "SRC-001",
+          "SUP-001",
+          "SUP-002",
+          "SUP-003",
+          "SPEC-001"
+        ]
+      }
+    ],
+    "adjudication": {
+      "generation_status": "supported",
+      "forward_compatibility_strategy": "Remove the SSLContext.getDefault().createSSLEngine() probe from NetUtil.insertConscrypt rather than replacing it with a pinned TLSv1.2 or TLSv1.3 context. Pinning a single version would be a poor forward-compatible TLS strategy because it can exclude TLS 1.3 or future negotiated versions. A hypothetical negotiating getInstance(\"TLS\") replacement would also not satisfy this CrySL rule's exact TLSv1.2/TLSv1.3 factory-argument predicate, and init would still need the rule's manager/random provenance predicates; it is therefore not a substitute for removing this debug-only forbidden trace.",
+      "review_assumptions": [
+        "The reviewed call is javax.net.ssl.SSLContext.getDefault().createSSLEngine(), and the verified SSLContextSpec both forbids getDefault() and requires Get followed by Init before Engine. [C-001, C-002, C-003]",
+        "The detector rendered a concrete ForbiddenMethod message and two clean-emulator executions reached the governed source location, so the detector event is corroborated rather than merely source-established. [C-004]",
+        "The reported forbidden-call violation is sufficient to repair. The separately established missing Get/Init-before-Engine sequence is also eliminated when the chained probe is removed. [C-003]",
+        "This adjudication does not infer TLS transport security from the CrySL violation: the supplied evidence does not establish the effective provider, enabled or negotiated protocols, trust/hostname behavior, or handshake result. [C-005, C-006]",
+        "No negotiating SSLContext selector is being retained by this deletion. If one were introduced later, CrySL's exact-version predicate would not be met by a generic \"TLS\" selector even though retaining negotiation is preferable to pinning a single protocol version."
+      ],
+      "cause_status": "confirmed",
+      "decision": "FIX_SUPPORTED",
+      "blocking_for_generation": [],
+      "blocking_for_publication": [],
+      "compatibility_status": "preserved",
+      "required_tests": [
+        "Run the Gradle build for the patched app module.",
+        "Run the patched module's unit-test task.",
+        "Compile the patched module's androidTest sources.",
+        "Run the deterministic source-level recheck confirming SSLContext.getDefault() and the associated SSLContext-to-createSSLEngine forbidden trace are absent from the patched NetUtil.java implementation."
+      ],
+      "scope_status": "complete",
+      "confirmed_cause": "NetUtil.insertConscrypt directly invokes the SSLContextSpec-forbidden javax.net.ssl.SSLContext.getDefault() and immediately invokes createSSLEngine() on that result. This also lacks the rule-required getInstance(...)-then-init(...) sequence before Engine, but the reported ForbiddenMethod cause is the getDefault() call itself.",
+      "cause_rule_section": "forbidden_call",
+      "decision_claim_ids": [
+        "C-001",
+        "C-002",
+        "C-003",
+        "C-004"
+      ],
+      "detector_violation": "confirmed",
+      "publication_status": "eligible_after_validation",
+      "required_edit_categories": [
+        "Remove the forbidden SSLContext.getDefault().createSSLEngine() diagnostic probe from NetUtil.insertConscrypt.",
+        "Do not replace the removed probe with a single-version SSLContext protocol pin or an incomplete getInstance/init sequence."
+      ],
+      "runtime_security_impact": "unknown",
+      "authorized_behavior_change": {
+        "authorized": false,
+        "description": "No case-policy authorization is supplied. The supported repair removes the noncompliant diagnostic SSLContext/SSLEngine trace and does not authorize a broader change to the application's TLS transport, provider selection, trust configuration, hostname verification, or protocol policy.",
+        "policy_reference": "not_applicable"
+      }
+    },
+    "patch_plan": {
+      "publication_blockers": [
+        "Reviewer validation checklist (repository_has_test_source_set is false, so no test-source edit is planned): run the Gradle build for the patched app module.",
+        "Reviewer validation checklist (repository_has_test_source_set is false, so no test-source edit is planned): run the patched module's unit-test task.",
+        "Reviewer validation checklist (repository_has_test_source_set is false, so no test-source edit is planned): compile the patched module's androidTest sources.",
+        "Reviewer validation checklist: perform a deterministic source-level recheck that NetUtil.java no longer contains SSLContext.getDefault() or the associated SSLContext-to-createSSLEngine forbidden trace."
+      ],
+      "decision": "FIX_SUPPORTED",
+      "forbidden_changes": [
+        "Do not replace the removed probe with SSLContext.getInstance(\"TLS\"), a TLSv1.2- or TLSv1.3-pinned context, or any other SSLContext/SSLEngine sequence.",
+        "Do not change TLS provider selection, transport configuration, trust-manager behavior, hostname verification, enabled protocols, or connection-handshake behavior.",
+        "Do not alter NetUtil.insertConscrypt's entry-point name or callers."
+      ],
+      "required_edits": [
+        {
+          "create_new_file": false,
+          "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/util/NetUtil.java",
+          "supporting_claim_ids": [
+            "C-001",
+            "C-002",
+            "C-003",
+            "C-004"
+          ],
+          "edit_category": "Remove forbidden diagnostic probe",
+          "symbol": "NetUtil.insertConscrypt",
+          "reason": "Delete the direct SSLContext.getDefault().createSSLEngine() diagnostic trace. This removes both the forbidden getDefault() call and the noncompliant missing getInstance(...)-then-init(...) sequence without introducing a protocol-pinned or incomplete replacement."
+        }
+      ],
+      "behavioral_invariants": [
+        "NetUtil.insertConscrypt remains the existing entry point; callers require no changes.",
+        "The SSLContext.getDefault().createSSLEngine() diagnostic probe is absent after the edit.",
+        "No replacement SSLContext selector, engine creation, or protocol pin is introduced.",
+        "TLS provider selection, protocol negotiation, trust-manager behavior, hostname verification, and handshake behavior remain unchanged by this narrowly scoped deletion.",
+        "No test file is created or edited: the change only removes a diagnostic forbidden-call trace, and the repository has no established test source set."
+      ],
+      "generation_blockers": [],
+      "allowed_apis": [
+        "No SSLContext replacement API is allowed; remove the diagnostic probe entirely."
+      ],
+      "required_tests": []
+    }
+  }
+}
+2026-10-23 17:58:56,243 - INFO - Model response received in 915.7s
+2026-10-23 18:06:46,248 - INFO - Evidence analysis for <init>:
+{
+  "architecture_version": "v2",
+  "versions": {
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "spec_version": "2",
+    "context_builder_version": "2.14",
+    "semantic_resolver_version": "tree-sitter-semantic-v2"
+  },
+  "input_hashes": {
+    "finding_sha256": "3072ff0ed96c098f46d5c2a6e55e796d0d9c6709ac8fd87384ec5baa91fd7074",
+    "diagnostic_evidence_sha256": "4f5d9029141fcb77d4e728fcbf3f2d24e3005080b160cb37fc98db4c19a3007d",
+    "policy_sha256": "7f8e75666abb17f1622a4b7660d9c50c41ace01771e530d8c9dba63dc296d177",
+    "evidence_sha256": "9fdb2207622775ad0a3724f91a1a89a5fc0c94d541b3b3c27f5d91e8c72f7247",
+    "packet_sha256": "d02bca5999bde24939af8891ad0333477f001e896f8c8149caf4d159a84930d6",
+    "external_research_sha256": "ae3eaab0a7776aaa0397135d26f0579bc2e4304abf9b172770f2776cefe9deca"
+  },
+  "diagnostic_evidence": {
+    "evidence_id": "DET-001",
+    "kind": "detector_diagnostic",
+    "trust_level": "reported_detector_output",
+    "informational_only": true,
+    "decision_authority": "none",
+    "sha256": "cdc8411d5d8f4d19ae53af6d9046b8a9bb0f75bd80f38fbdd7ab7435f9e2f588",
+    "data": {
+      "finding_id": "xyz.zedler.patrick.grocy.web.RequestQueueSingleton$TLSSocketFactory:::<init>:::SSLContextSpec:::InvalidSequenceOfMethodCalls:::the observed call sequence is not one SSLContextSpec accepts",
+      "tool": "rvsec",
+      "specification": "SSLContextSpec",
+      "message": "the observed call sequence is not one SSLContextSpec accepts",
+      "reported_class": "xyz.zedler.patrick.grocy.web.RequestQueueSingleton$TLSSocketFactory",
+      "reported_method": "<init>",
+      "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/web/RequestQueueSingleton.java",
+      "detector_context": {
+        "code": "SSLCONTEXT-ORDER-00",
+        "site_kind": "ORDER: the call sequence left the rule's order automaton",
+        "label": "sequence",
+        "label_meaning": "The calls on the object left the order the rule admits.",
+        "source_location": "RequestQueueSingleton.java:108",
+        "codes": "SSLCONTEXT-NOBS-03 [platform-default] (8), SSLCONTEXT-NOBS-04 [platform-default] (8), SSLCONTEXT-NOBS-06 [platform-default] (8), SSLCONTEXT-NOBS-00 [not-observed] (8), SSLCONTEXT-NOBS-05 [application-manager] (8), SSLCONTEXT-ORDER-00 [sequence] (8)",
+        "tools": "ape:sata, monkey:fast",
+        "runtime_observation": "Reported in 2 run(s) of the app; each run starts from a clean, read-only emulator. Trust manager class(es) in the array: xyz.zedler.patrick.grocy.ssl.mtm.MemorizingTrustManager.",
+        "runtime_coverage_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/findings_all.coverage.json"
+      }
+    }
+  },
+  "cause_status": "confirmed",
+  "detector_violation": "confirmed",
+  "runtime_security_impact": "not_established",
+  "generation_status": "supported_for_review",
+  "publication_status": "blocked",
+  "evidence_status": {
+    "cause_status": "confirmed",
+    "detector_violation": "confirmed",
+    "runtime_security_impact": "not_established",
+    "scope_status": "complete",
+    "generation_status": "supported_for_review",
+    "publication_status": "blocked"
+  },
+  "external_sources": [
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLContext.html",
+      "supported_claim": "Defines `SSLContext` usage and Java SE 25 platform support requirements."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/docs/specs/security/standard-names.html#sslcontext-algorithms",
+      "supported_claim": "Documents `SSLContext` algorithm names and that implementations may support additional SSL/TLS versions."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/security/java-secure-socket-extension-jsse-reference-guide.html",
+      "supported_claim": "Documents that protocol configuration may affect handshake interoperability and identifies relevant configuration APIs."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLParameters.html",
+      "supported_claim": "Documents protocol and endpoint-identification configuration on sockets and engines."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/11/docs/api/java.base/javax/net/ssl/SSLContext.html",
+      "supported_claim": "Lists Java SE 11 required SSLContext protocol support and directs readers to release documentation for additional support."
+    },
+    {
+      "title": "primary",
+      "url": "https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/refs/heads/master/JavaCryptographicArchitecture/src/SSLContext.crysl",
+      "supported_claim": "Defines the quoted CrySL rule clauses for `javax.net.ssl.SSLContext`."
+    }
+  ],
+  "observed_events": [
+    "Get: javax.net.ssl.SSLContext.getInstance(\"TLS\") in TLSSocketFactory.<init>.",
+    "Init: sslContext.init(null, null, null) in TLSSocketFactory.<init>.",
+    "Init: sslContext.init(new KeyManager[]{keyManager}, new TrustManager[]{mtm}, new SecureRandom()) in TLSSocketFactory.<init>.",
+    "SocketFactory acquisition: sslContext.getSocketFactory() after both Init calls.",
+    "Connection-level configuration attempt: an SSLSocket receives setEnabledProtocols with TLSv1.1, TLSv1.2, and TLSv1.3 when the instanceof condition holds.",
+    "Runtime exploration executed TLSSocketFactory.<init>, createSocket, and enableTLSOnSocket in both reported runs."
+  ],
+  "predicate_assessment": [
+    {
+      "event": "The SSLContext.getInstance protocol argument is exactly \"TLSv1.2\" or \"TLSv1.3\".",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The constructor passes the literal \"TLS\" to javax.net.ssl.SSLContext.getInstance. SSLContextSpec permits only the exact literals \"TLSv1.2\" and \"TLSv1.3\" for its Get event.",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "The SSLContext call trace follows Get → Init → optional Engine without an additional Init event.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SEQ-001, SPEC-001. The local sslContext is obtained once and then receives init(null, null, null) followed by a second init call. The observed sequence is Get, Init, Init, while the specified order admits only Get, Init, and an optional Engine event.",
+      "rule_section": "order"
+    },
+    {
+      "event": "Every governed SSLContext Init event receives a KeyManager array established as generatedKeyManagers.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The first governed Init call passes null for its KeyManager array. SSLContextSpec states that observing init(null, null, null) does not satisfy its required manager or randomness predicates.",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "Every governed SSLContext Init event receives a TrustManager array established as generatedTrustManagers.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The first governed Init call passes null for its TrustManager array. SSLContextSpec states that observing init(null, null, null) does not satisfy its required manager or randomness predicates.",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "Every governed SSLContext Init event receives a SecureRandom established as randomized.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The first governed Init call passes null for its SecureRandom argument. SSLContextSpec states that observing init(null, null, null) does not satisfy its required manager or randomness predicates.",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "The KeyManager array passed to the second Init event is established as generatedKeyManagers.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SRC-002, SPEC-001. The source constructs an InteractiveKeyManager and places it in a one-element KeyManager array, but it does not provide a predicate-producing trace establishing SSLContextSpec's generatedKeyManagers fact.",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "The TrustManager array passed to the second Init event is established as generatedTrustManagers.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SRC-004, SPEC-001. The source constructs a MemorizingTrustManager and places it in a one-element TrustManager array, but it does not provide a predicate-producing trace establishing SSLContextSpec's generatedTrustManagers fact.",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "The SecureRandom passed to the second Init event is established as randomized.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001, SUP-003. The source constructs a SecureRandom at the second Init call, but the supplied evidence does not establish the CrySL predicate-producing provenance that the specific detector requires for randomized[random].",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "The SSLContext trace relevant to this constructor avoids the forbidden SSLContext.getDefault event.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. No SSLContext.getDefault call is shown in the constructor, but absence from the examined method alone does not establish the complete trace condition for all relevant execution and analysis contexts.",
+      "rule_section": "forbidden_call"
+    },
+    {
+      "event": "The effective enabled protocols of connections served by this factory exclude TLSv1.1 and earlier deprecated protocol versions.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SUP-001. The source attempts to set TLSv1.1, TLSv1.2, and TLSv1.3 when the returned socket is an SSLSocket. The supplied runtime observations show enableTLSOnSocket executed, but do not record the socket type, the branch result, or the resulting enabled-protocol list on a connection.",
+      "rule_section": "other"
+    },
+    {
+      "event": "Connections served by this factory negotiate only non-deprecated TLS protocol versions.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001, WEB-002. Neither the SSLContext algorithm string nor the configured socket-protocol source statement establishes the protocol selected in a completed handshake. No negotiated-protocol evidence is supplied.",
+      "rule_section": "other"
+    },
+    {
+      "event": "The HTTP connection path using this socket factory performs sound hostname verification and certificate validation.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SRC-004, SPEC-001. The supplied source shows a custom MemorizingTrustManager and socket-factory flow, but does not establish the HTTP stack's hostname-verification behavior or the outcome of certificate validation for actual connections.",
+      "rule_section": "other"
+    }
+  ],
+  "collateral_violations": [
+    {
+      "predicate": "The SSLContext.getInstance protocol argument is exactly \"TLSv1.2\" or \"TLSv1.3\".",
+      "evidence_ids": [
+        "SRC-001",
+        "SPEC-001"
+      ],
+      "explanation": "The constructor passes the literal \"TLS\" to javax.net.ssl.SSLContext.getInstance. SSLContextSpec permits only the exact literals \"TLSv1.2\" and \"TLSv1.3\" for its Get event."
+    },
+    {
+      "predicate": "Every governed SSLContext Init event receives a KeyManager array established as generatedKeyManagers.",
+      "evidence_ids": [
+        "SRC-001",
+        "SPEC-001"
+      ],
+      "explanation": "The first governed Init call passes null for its KeyManager array. SSLContextSpec states that observing init(null, null, null) does not satisfy its required manager or randomness predicates."
+    },
+    {
+      "predicate": "Every governed SSLContext Init event receives a TrustManager array established as generatedTrustManagers.",
+      "evidence_ids": [
+        "SRC-001",
+        "SPEC-001"
+      ],
+      "explanation": "The first governed Init call passes null for its TrustManager array. SSLContextSpec states that observing init(null, null, null) does not satisfy its required manager or randomness predicates."
+    },
+    {
+      "predicate": "Every governed SSLContext Init event receives a SecureRandom established as randomized.",
+      "evidence_ids": [
+        "SRC-001",
+        "SPEC-001"
+      ],
+      "explanation": "The first governed Init call passes null for its SecureRandom argument. SSLContextSpec states that observing init(null, null, null) does not satisfy its required manager or randomness predicates."
+    }
+  ],
+  "confirmed_facts": [
+    "TLSSocketFactory constructs a javax.net.ssl.SSLContext using the literal algorithm request \"TLS\", initializes that same local context twice, and then obtains its SSLSocketFactory.",
+    "The SSLContextSpec contract accepts Get only for protocol literals \"TLSv1.2\" or \"TLSv1.3\" and requires the order Get → Init → optional Engine.",
+    "The constructor's governed event sequence is Get, Init, Init.",
+    "The second SSLContext initialization uses an InteractiveKeyManager, a MemorizingTrustManager, and a newly constructed SecureRandom.",
+    "MemorizingTrustManager first attempts its application trust manager and then its default trust manager; after both fail, it invokes a user-interaction path that can accept a certificate once or store it for later acceptance.",
+    "For a socket that is an SSLSocket, enableTLSOnSocket explicitly sets its enabled-protocol array to TLSv1.1, TLSv1.2, and TLSv1.3.",
+    "The factory is passed to HurlStack only when neither the Tor nor proxy configuration branch is selected.",
+    "The requested SSLContext algorithm name does not by itself establish the connection's enabled or negotiated TLS version.",
+    "The supplied runtime exploration reached the TLSSocketFactory constructor, socket creation, and enableTLSOnSocket in two runs, but it does not record a handshake result or enabled-protocol array."
+  ],
+  "unsupported_hypotheses": [],
+  "missing_evidence": [
+    "Whether the second Init arguments satisfy the detector-specific generatedKeyManagers, generatedTrustManagers, and randomized provenance predicates.",
+    "Whether enableTLSOnSocket received an SSLSocket and what enabled protocol list was present on each actual connection.",
+    "Which TLS protocol version was negotiated with each peer.",
+    "Whether the HurlStack/HTTPS path performs hostname verification for this custom socket factory.",
+    "Whether MemorizingTrustManager's interactive acceptance behavior is appropriate for the application's intended certificate-validation policy.",
+    "Which JSSE provider, platform configuration, and peer compatibility requirements apply at runtime."
+  ],
+  "confirmed_cause": "The constructor invokes `SSLContext.getInstance(\"TLS\")`, calls `init(null, null, null)` on that context, and then calls `init(...)` again on the same context. This establishes the reported order violation, Get → Init → Init, rather than the permitted Get → Init → optional Engine sequence.",
+  "forward_compatibility_assessment": {
+    "status": "regression_risk",
+    "dimensions_checked": [
+      "remove redundant SSLContext initialization",
+      "restrict enabled socket protocols by removing TLSv1.1",
+      "preserve negotiating SSLContext selector and explicit manager/random initialization"
+    ],
+    "evidence": "Claim IDs: C-001, C-002, C-003, C-006",
+    "strategy": "Remove the preliminary `sslContext.init(null, null, null)` so the context has one initialization, retaining the existing explicit KeyManager, TrustManager, and SecureRandom initialization. Keep `SSLContext.getInstance(\"TLS\")` as the negotiating context selector rather than pinning it to TLSv1.2, because pinning TLSv1.2 would exclude TLS 1.3. Restrict protocol versions at the SSLSocket configuration point by removing TLSv1.1 and retaining TLSv1.2 and TLSv1.3."
+  },
+  "migration_assessment": {
+    "usage_kind": "protocol",
+    "evidence": [
+      "TLSSocketFactory constructs a javax.net.ssl.SSLContext using the literal algorithm request \"TLS\", initializes that same local context twice, and then obtains its SSLSocketFactory.",
+      "The SSLContextSpec contract accepts Get only for protocol literals \"TLSv1.2\" or \"TLSv1.3\" and requires the order Get → Init → optional Engine.",
+      "The constructor's governed event sequence is Get, Init, Init.",
+      "For a socket that is an SSLSocket, enableTLSOnSocket explicitly sets its enabled-protocol array to TLSv1.1, TLSv1.2, and TLSv1.3."
+    ],
+    "legacy_compatibility_required": true,
+    "safe_strategy": "Remove the preliminary `sslContext.init(null, null, null)` so the context has one initialization, retaining the existing explicit KeyManager, TrustManager, and SecureRandom initialization. Keep `SSLContext.getInstance(\"TLS\")` as the negotiating context selector rather than pinning it to TLSv1.2, because pinning TLSv1.2 would exclude TLS 1.3. Restrict protocol versions at the SSLSocket configuration point by removing TLSv1.1 and retaining TLSv1.2 and TLSv1.3.",
+    "policy_authorized": false
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "false",
+    "contract_kind": "unknown",
+    "expected_digest_source": "",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [
+      "RequestQueueSingleton.TLSSocketFactory.<init> and enableTLSOnSocket"
+    ],
+    "required_edits": [
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/web/RequestQueueSingleton.java",
+        "symbol": "RequestQueueSingleton.TLSSocketFactory.<init> and enableTLSOnSocket",
+        "reason": "Remove the preliminary sslContext.init(null, null, null) so the context follows Get → Init and is initialized only once with the existing explicit key manager, trust manager, and SecureRandom. In the SSLSocket protocol configuration, remove TLSv1.1 while retaining TLSv1.2 and TLSv1.3.",
+        "create_new_file": false,
+        "edit_category": "remove redundant SSLContext initialization and restrict enabled socket protocols",
+        "supporting_claim_ids": [
+          "C-001",
+          "C-002",
+          "C-003",
+          "C-004",
+          "C-006"
+        ]
+      }
+    ],
+    "required_tests": [],
+    "compatibility_policy_required": true,
+    "scope_evidence": [
+      "Claim IDs: C-001, C-002, C-003, C-006"
+    ]
+  },
+  "scope_assessment": {
+    "status": "complete",
+    "local_code_scope": "complete",
+    "external_contract_scope": "unresolved",
+    "multi_file_change_required": false,
+    "reviewed_files": [
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/web/RequestQueueSingleton.java",
+        "action": "edit",
+        "symbols": [
+          "RequestQueueSingleton.TLSSocketFactory.<init> and enableTLSOnSocket"
+        ],
+        "evidence": "Planned from adjudicated claims: C-001, C-002, C-003, C-004, C-006"
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/ikm/InteractiveKeyManager.java",
+        "action": "mandatory_context_reviewed",
+        "symbols": [],
+        "evidence": "SRC-002 records a related_source relation; it is accounted for but is not automatically an edit target."
+      }
+    ],
+    "unresolved_relations": [
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "Removing TLSv1.1 from the enabled socket protocols must preserve connectivity to the HTTPS endpoints reached through the affected HurlStack branch. The reviewed scope identifies the configuration but not the endpoints' protocol requirements; builds, unit tests, Android-test compilation, and a source recheck cannot validate live endpoint compatibility."
+      },
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "A reviewer must confirm on supported Android/provider combinations that sockets reach the SSLSocket branch and accept the retained TLSv1.2/TLSv1.3 protocol list. The supplied runs reached the configuration method but did not record socket type, enabled protocols, or a completed handshake; the pipeline does not exercise devices or network handshakes."
+      },
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "A reviewer must approve disabling TLSv1.1 for the identified transport branch after weighing the endpoint compatibility requirement. No case policy grants that behavioral authorization."
+      }
+    ]
+  },
+  "issue_candidate": {
+    "eligible": false,
+    "title": "",
+    "finding_summary": "",
+    "why_no_pr": "",
+    "maintainer_question": "",
+    "proposed_next_step": ""
+  },
+  "v2": {
+    "evidence_packet_sha256": "d02bca5999bde24939af8891ad0333477f001e896f8c8149caf4d159a84930d6",
+    "claims": [
+      {
+        "claim_id": "C-001",
+        "statement": "TLSSocketFactory constructs a javax.net.ssl.SSLContext using the literal algorithm request \"TLS\", initializes that same local context twice, and then obtains its SSLSocketFactory.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C-002",
+        "statement": "The SSLContextSpec contract accepts Get only for protocol literals \"TLSv1.2\" or \"TLSv1.3\" and requires the order Get → Init → optional Engine.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SPEC-001"
+        ]
+      },
+      {
+        "claim_id": "C-003",
+        "statement": "The constructor's governed event sequence is Get, Init, Init.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SEQ-001",
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C-004",
+        "statement": "The second SSLContext initialization uses an InteractiveKeyManager, a MemorizingTrustManager, and a newly constructed SecureRandom.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C-005",
+        "statement": "MemorizingTrustManager first attempts its application trust manager and then its default trust manager; after both fail, it invokes a user-interaction path that can accept a certificate once or store it for later acceptance.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-004"
+        ]
+      },
+      {
+        "claim_id": "C-006",
+        "statement": "For a socket that is an SSLSocket, enableTLSOnSocket explicitly sets its enabled-protocol array to TLSv1.1, TLSv1.2, and TLSv1.3.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C-007",
+        "statement": "The factory is passed to HurlStack only when neither the Tor nor proxy configuration branch is selected.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "CALL-001"
+        ]
+      },
+      {
+        "claim_id": "C-008",
+        "statement": "The requested SSLContext algorithm name does not by itself establish the connection's enabled or negotiated TLS version.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SPEC-001",
+          "WEB-002"
+        ]
+      },
+      {
+        "claim_id": "C-009",
+        "statement": "The supplied runtime exploration reached the TLSSocketFactory constructor, socket creation, and enableTLSOnSocket in two runs, but it does not record a handshake result or enabled-protocol array.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SUP-001",
+          "RUN-001"
+        ]
+      }
+    ],
+    "adjudication": {
+      "generation_status": "supported_for_review",
+      "forward_compatibility_strategy": "Remove the preliminary `sslContext.init(null, null, null)` so the context has one initialization, retaining the existing explicit KeyManager, TrustManager, and SecureRandom initialization. Keep `SSLContext.getInstance(\"TLS\")` as the negotiating context selector rather than pinning it to TLSv1.2, because pinning TLSv1.2 would exclude TLS 1.3. Restrict protocol versions at the SSLSocket configuration point by removing TLSv1.1 and retaining TLSv1.2 and TLSv1.3.",
+      "review_assumptions": [
+        "C-001 and C-003 establish that the same local SSLContext is initialized twice in the reported constructor; C-002 establishes that `Get → Init → optional Engine` is the required order. The rendered detector message is corroborated by source rather than treated as an unresolved analyzer attribution.",
+        "C-001 and C-002 establish a separate literal-constraint violation: `getInstance(\"TLS\")` is not one of the rule's exact TLSv1.2/TLSv1.3 literals. That exact-version predicate remains unmet by the forward-compatible repair; the selector is intentionally retained for protocol negotiation rather than pinned to a single version.",
+        "C-006 establishes that the socket-level enabled-protocol configuration currently includes TLSv1.1. Removing that entry is the source-level protocol restriction; C-008 and C-009 do not establish which protocol any real endpoint negotiates.",
+        "C-007 bounds the factory's identified application use to the HurlStack branch selected when neither Tor nor proxy is used. This bounded caller scope does not prove behavior of unexamined endpoints or platform providers.",
+        "C-005 shows that certificate acceptance behavior is implemented by MemorizingTrustManager. The proposed repair does not alter that trust-manager behavior or make a conclusion about hostname verification."
+      ],
+      "cause_status": "confirmed",
+      "decision": "FIX_SUPPORTED",
+      "blocking_for_generation": [],
+      "blocking_for_publication": [
+        {
+          "discharged_by_pipeline_validation": false,
+          "kind": "legacy-peer compatibility",
+          "supporting_claim_ids": [
+            "C-006",
+            "C-007"
+          ],
+          "category": "compatibility_contract",
+          "description": "Removing TLSv1.1 from the enabled socket protocols must preserve connectivity to the HTTPS endpoints reached through the affected HurlStack branch. The reviewed scope identifies the configuration but not the endpoints' protocol requirements; builds, unit tests, Android-test compilation, and a source recheck cannot validate live endpoint compatibility."
+        },
+        {
+          "discharged_by_pipeline_validation": false,
+          "kind": "Android/provider socket behavior",
+          "supporting_claim_ids": [
+            "C-006",
+            "C-008",
+            "C-009"
+          ],
+          "category": "runtime_behavior",
+          "description": "A reviewer must confirm on supported Android/provider combinations that sockets reach the SSLSocket branch and accept the retained TLSv1.2/TLSv1.3 protocol list. The supplied runs reached the configuration method but did not record socket type, enabled protocols, or a completed handshake; the pipeline does not exercise devices or network handshakes."
+        },
+        {
+          "discharged_by_pipeline_validation": false,
+          "kind": "approval of transport-policy tightening",
+          "supporting_claim_ids": [
+            "C-006",
+            "C-007"
+          ],
+          "category": "maintainer_decision",
+          "description": "A reviewer must approve disabling TLSv1.1 for the identified transport branch after weighing the endpoint compatibility requirement. No case policy grants that behavioral authorization."
+        }
+      ],
+      "compatibility_status": "regression_risk",
+      "required_tests": [
+        "Run the patched module's Gradle build.",
+        "Run the patched module's unit-test task.",
+        "Compile the patched module's androidTest sources.",
+        "Run the deterministic source-level recheck that the constructor no longer contains the reported Get → Init → Init sequence for the same SSLContext.",
+        "Run a deterministic source-level check that the socket enabled-protocol list no longer includes TLSv1.1 and retains TLSv1.2 and TLSv1.3."
+      ],
+      "scope_status": "complete",
+      "confirmed_cause": "The constructor invokes `SSLContext.getInstance(\"TLS\")`, calls `init(null, null, null)` on that context, and then calls `init(...)` again on the same context. This establishes the reported order violation, Get → Init → Init, rather than the permitted Get → Init → optional Engine sequence.",
+      "cause_rule_section": "order",
+      "decision_claim_ids": [
+        "C-001",
+        "C-002",
+        "C-003",
+        "C-006"
+      ],
+      "detector_violation": "confirmed",
+      "publication_status": "blocked",
+      "required_edit_categories": [
+        "remove redundant SSLContext initialization",
+        "restrict enabled socket protocols by removing TLSv1.1",
+        "preserve negotiating SSLContext selector and explicit manager/random initialization"
+      ],
+      "runtime_security_impact": "not_established",
+      "authorized_behavior_change": {
+        "authorized": false,
+        "description": "No maintainer case policy authorizes the externally observable removal of TLSv1.1. The source supports generating the repair, but publication requires reviewer approval that the affected endpoints do not require that protocol.",
+        "policy_reference": "none"
+      }
+    },
+    "patch_plan": {
+      "publication_blockers": [
+        "Reviewer approval is required before publishing the TLSv1.1 removal, because the affected HurlStack transport branch may still need connectivity to legacy HTTPS endpoints (C-006, C-007).",
+        "Reviewer/device validation is required on supported Android and security-provider combinations to confirm that SSLSocket instances accept the retained TLSv1.2/TLSv1.3 enabled-protocol list and can complete affected HTTPS handshakes; supplied runtime evidence did not record enabled protocols or handshake results (C-006, C-008, C-009).",
+        "The retained negotiating selector, SSLContext.getInstance(\"TLS\"), intentionally does not meet the specification's exact TLSv1.2/TLSv1.3 algorithm-literal predicate. Publication requires reviewer acceptance of this forward-compatible deviation rather than pinning the context to TLSv1.2 and excluding TLSv1.3 (C-001, C-002, C-008)."
+      ],
+      "decision": "FIX_SUPPORTED",
+      "forbidden_changes": [
+        "Do not replace SSLContext.getInstance(\"TLS\") with a TLSv1.2-only context selector, because that would exclude TLSv1.3 negotiation.",
+        "Do not alter the surviving SSLContext initialization's InteractiveKeyManager, MemorizingTrustManager, or newly constructed SecureRandom.",
+        "Do not change MemorizingTrustManager certificate-acceptance behavior, hostname-verification behavior, Tor/proxy selection, or the HurlStack branch-selection logic.",
+        "Do not add or modify tests: this patch only removes a redundant initialization and a protocol-list value; observable compatibility and provider behavior require reviewer/device/network validation rather than a new module unit test."
+      ],
+      "required_edits": [
+        {
+          "create_new_file": false,
+          "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/web/RequestQueueSingleton.java",
+          "supporting_claim_ids": [
+            "C-001",
+            "C-002",
+            "C-003",
+            "C-004",
+            "C-006"
+          ],
+          "edit_category": "remove redundant SSLContext initialization and restrict enabled socket protocols",
+          "symbol": "RequestQueueSingleton.TLSSocketFactory.<init> and enableTLSOnSocket",
+          "reason": "Remove the preliminary sslContext.init(null, null, null) so the context follows Get → Init and is initialized only once with the existing explicit key manager, trust manager, and SecureRandom. In the SSLSocket protocol configuration, remove TLSv1.1 while retaining TLSv1.2 and TLSv1.3."
+        }
+      ],
+      "behavioral_invariants": [
+        "The SSLContext used by TLSSocketFactory is initialized exactly once after acquisition, using the existing InteractiveKeyManager, MemorizingTrustManager, and newly constructed SecureRandom (C-001, C-003, C-004).",
+        "The negotiating SSLContext selector remains SSLContext.getInstance(\"TLS\"); TLS-version restriction remains at the SSLSocket configuration point rather than pinning the context to TLSv1.2 (C-001, C-002, C-008).",
+        "For SSLSocket instances, the explicitly enabled protocol list retains TLSv1.2 and TLSv1.3 and no longer enables TLSv1.1 (C-006).",
+        "MemorizingTrustManager retains its existing application-trust-manager, default-trust-manager, and user-interaction certificate-acceptance behavior (C-005).",
+        "The custom TLS socket factory remains limited to the existing non-Tor, non-proxy HurlStack path; Tor and proxy branch behavior is unchanged (C-007)."
+      ],
+      "generation_blockers": [],
+      "allowed_apis": [
+        "javax.net.ssl.SSLContext.getInstance(\"TLS\")",
+        "javax.net.ssl.SSLContext.init(KeyManager[], TrustManager[], SecureRandom)",
+        "javax.net.ssl.SSLSocket.setEnabledProtocols(String[])"
+      ],
+      "required_tests": []
+    }
+  }
+}
+2026-10-23 18:14:28,964 - INFO - Evidence analysis for getTrustManager:
+{
+  "architecture_version": "v2",
+  "versions": {
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "spec_version": "2",
+    "context_builder_version": "2.14",
+    "semantic_resolver_version": "tree-sitter-semantic-v2"
+  },
+  "input_hashes": {
+    "finding_sha256": "3abf1e85dff44711a61e8fc0df51657afaae735c6334e28d38a2808a691068b9",
+    "diagnostic_evidence_sha256": "0a68114b6871d924cd0fe42a0f8922e3118b83eaf485b60cd817ecd50cbd8239",
+    "policy_sha256": "9345e4cfbbba7570c519d6d09e4b18351383be188a383a0e6d1315a04a20ffa8",
+    "evidence_sha256": "874cff3a3f2b617dce2c60e796f27a7c721040215314d71e31655edfdfdc636c",
+    "packet_sha256": "f37cbbf9350da44fcd6eb9f36ca5748291d24f30ba1109c18a10739ee503c3e4",
+    "external_research_sha256": "f6e8b5ea82f31aacc84ce662afc51b707729baf3e7750eaa2505d5f89e2f9b15"
+  },
+  "diagnostic_evidence": {
+    "evidence_id": "DET-001",
+    "kind": "detector_diagnostic",
+    "trust_level": "reported_detector_output",
+    "informational_only": true,
+    "decision_authority": "none",
+    "sha256": "a995118a993f47b3501ce281cb51399684340c8ad1f6bbe920d799df87b3b0e5",
+    "data": {
+      "finding_id": "xyz.zedler.patrick.grocy.ssl.mtm.MemorizingTrustManager:::getTrustManager:::TrustManagerFactorySpec:::UnsatisfiedConstraint:::a null KeyStore given to TrustManagerFactory.init requests the platform default trust store, whose loading was not observed",
+      "tool": "rvsec",
+      "specification": "TrustManagerFactorySpec",
+      "message": "a null KeyStore given to TrustManagerFactory.init requests the platform default trust store, whose loading was not observed",
+      "reported_class": "xyz.zedler.patrick.grocy.ssl.mtm.MemorizingTrustManager",
+      "reported_method": "getTrustManager",
+      "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/mtm/MemorizingTrustManager.java",
+      "detector_context": {
+        "code": "TRUSTMANAGERFACTORY-NOBS-02",
+        "site_kind": "NOBS: a required origin was not observed (not a positive contradiction)",
+        "label": "platform-default",
+        "label_meaning": "NOT OBSERVED: the runtime monitor tracks the producers a rule requires by object identity within one process, and saw none for this object. The argument was null, which the API documents as 'use the platform default' (e.g. TrustManagerFactory.init((KeyStore) null)); correct code produces this.",
+        "value": "X509",
+        "expected": "a KeyStore this instrumentation observed being loaded",
+        "source_location": "MemorizingTrustManager.java:197",
+        "codes": "TRUSTMANAGERFACTORY-NOBS-02 [platform-default] (8)",
+        "tools": "ape:sata, monkey:fast",
+        "runtime_observation": "Reported in 2 run(s) of the app; each run starts from a clean, read-only emulator.",
+        "runtime_coverage_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_grocy_20261022/findings_all.coverage.json"
+      }
+    }
+  },
+  "cause_status": "confirmed",
+  "detector_violation": "confirmed",
+  "runtime_security_impact": "not_established",
+  "generation_status": "blocked",
+  "publication_status": "blocked",
+  "evidence_status": {
+    "cause_status": "confirmed",
+    "detector_violation": "confirmed",
+    "runtime_security_impact": "not_established",
+    "scope_status": "complete",
+    "generation_status": "blocked",
+    "publication_status": "blocked"
+  },
+  "external_sources": [
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/TrustManagerFactory.html",
+      "supported_claim": "`init(KeyStore)` accepts a keystore “or null”; initialization precedes obtaining trust managers; the class is a factory for trust managers."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/security/java-secure-socket-extension-jsse-reference-guide.html",
+      "supported_claim": "For SunJSSE `PKIX`/`SunX509` trust-manager factories, the guide documents default truststore selection involving `javax.net.ssl.trustStore`, `jssecacerts`, and `cacerts`; it also documents choosing the `init` form appropriate to the factory/provider."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/docs/specs/security/standard-names.html#trustmanagerfactory-algorithms",
+      "supported_claim": "Current Java SE requires support for the `PKIX` `TrustManagerFactory` algorithm; `SunX509` is not thereby made a cross-provider Java SE requirement."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/security/KeyStore.html",
+      "supported_claim": "Keystore persistence mechanisms are unspecified and can vary; current Java SE requires `PKCS12` support."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/javase/8/docs/api/javax/net/ssl/TrustManagerFactory.html",
+      "supported_claim": "Java 8 already documented `TrustManagerFactory.init(KeyStore)` as accepting a key store “or null,” and the class has existed since Java 1.4."
+    },
+    {
+      "title": "primary",
+      "url": "https://raw.githubusercontent.com/CROSSINGTUD/Crypto-API-Rules/refs/heads/master/JavaCryptographicArchitecture/src/TrustManagerFactory.crysl",
+      "supported_claim": "The rule declares `SPEC javax.net.ssl.TrustManagerFactory`, the listed `getInstance`, `init`, and `getTrustManagers` event patterns, `algorithm in {\"PKIX\", \"SunX509\"};`, and generated-key-store/parameter requirements; it contains no literal null or default-truststore predicate."
+    },
+    {
+      "title": "official",
+      "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/javax/net/ssl/TrustManagerFactory.html",
+      "supported_claim": "`TrustManagerFactory` is documented by the official Java SE API documentation."
+    }
+  ],
+  "observed_events": [
+    "TrustManagerFactory.getInstance(\"X509\") is invoked in MemorizingTrustManager.getTrustManager. [SRC-001]",
+    "tmf.init(ks) is invoked after acquisition, and tmf.getTrustManagers() is invoked after initialization. [SRC-001, SEQ-001]",
+    "MemorizingTrustManager(Context) invokes getTrustManager(appKeyStore) and getTrustManager(null). [SRC-001, CALL-002, CALL-004]",
+    "RequestQueueSingleton.TLSSocketFactory invokes SSLContext.getInstance(\"TLS\"), installs a MemorizingTrustManager through SSLContext.init, and configures enabled protocols on created SSLSockets. [SRC-007]",
+    "A runtime measurement recorded \"X509\" at the governed source location in two reported runs. [RUN-001]"
+  ],
+  "predicate_assessment": [
+    {
+      "event": "The TrustManagerFactory algorithm argument is one of \"PKIX\" or \"SunX509\".",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001. The reviewed getTrustManager method calls TrustManagerFactory.getInstance(\"X509\"). The governing specification permits only \"PKIX\" and \"SunX509\".",
+      "rule_section": "constraint"
+    },
+    {
+      "event": "TrustManagerFactory acquisition occurs before initialization on the factory instance used in getTrustManager.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SEQ-001. The source assigns TrustManagerFactory.getInstance(\"X509\") to tmf and subsequently invokes tmf.init(ks). The resolved sequence records Get before Init.",
+      "rule_section": "order"
+    },
+    {
+      "event": "TrustManagerFactory initialization occurs before getTrustManagers on the factory instance used in getTrustManager.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-001, SEQ-001. The source invokes tmf.init(ks) before iterating over tmf.getTrustManagers(), and the observed sequence records Init before GetTrustMng.",
+      "rule_section": "order"
+    },
+    {
+      "event": "The KeyStore supplied to TrustManagerFactory.init for the defaultTrustManager construction has generatedKeyStore evidence required by the specification.",
+      "status": "violated",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001, CALL-004. The one-argument MemorizingTrustManager constructor calls getTrustManager(null), and getTrustManager passes its ks parameter directly to tmf.init(ks). A null value cannot be a generated KeyStore satisfying the required predicate.",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "The appKeyStore supplied to TrustManagerFactory.init has generatedKeyStore evidence required by the specification.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-001, SPEC-001, CALL-001, CALL-002, CALL-003. The source constructs appKeyStore through loadAppKeyStore and passes it to getTrustManager, but the supplied specification evidence does not define which source operations establish generatedKeyStore evidence. The source therefore does not settle this rule predicate for the appKeyStore path.",
+      "rule_section": "required_predicate"
+    },
+    {
+      "event": "A null KeyStore is permitted as an argument to TrustManagerFactory.init(KeyStore).",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: WEB-001, WEB-005. The official API evidence states that init(KeyStore) accepts a KeyStore or null. This establishes API permissibility only; it does not establish the provider selected at runtime or equivalence with an explicitly supplied trust store.",
+      "rule_section": "other"
+    },
+    {
+      "event": "Sockets returned by RequestQueueSingleton.TLSSocketFactory have the source-configured enabled-protocol array {\"TLSv1.1\", \"TLSv1.2\", \"TLSv1.3\"} when they are SSLSocket instances.",
+      "status": "confirmed",
+      "evidence": "Evidence IDs: SRC-007. Every createSocket overload delegates its resulting socket to enableTLSOnSocket, which calls setEnabledProtocols with that array when the socket is an SSLSocket.",
+      "rule_section": "other"
+    },
+    {
+      "event": "TLS connections using RequestQueueSingleton.TLSSocketFactory negotiate a protocol version established by runtime evidence.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: SRC-007, SUP-002. The source configures enabled protocols but does not establish which socket type is returned for every connection, peer capabilities, handshake completion, or the protocol selected by an actual handshake. A generic SSLContext.getInstance(\"TLS\") call does not establish negotiated protocols.",
+      "rule_section": "other"
+    }
+  ],
+  "collateral_violations": [
+    {
+      "predicate": "The TrustManagerFactory algorithm argument is one of \"PKIX\" or \"SunX509\".",
+      "evidence_ids": [
+        "SRC-001",
+        "SPEC-001"
+      ],
+      "explanation": "The reviewed getTrustManager method calls TrustManagerFactory.getInstance(\"X509\"). The governing specification permits only \"PKIX\" and \"SunX509\"."
+    },
+    {
+      "predicate": "The KeyStore supplied to TrustManagerFactory.init for the defaultTrustManager construction has generatedKeyStore evidence required by the specification.",
+      "evidence_ids": [
+        "SRC-001",
+        "SPEC-001",
+        "CALL-004"
+      ],
+      "explanation": "The one-argument MemorizingTrustManager constructor calls getTrustManager(null), and getTrustManager passes its ks parameter directly to tmf.init(ks). A null value cannot be a generated KeyStore satisfying the required predicate."
+    }
+  ],
+  "confirmed_facts": [
+    "The reviewed getTrustManager method uses javax.net.ssl.TrustManagerFactory and requests the literal algorithm \"X509\".",
+    "The TrustManagerFactorySpec applies to javax.net.ssl.TrustManagerFactory and requires its algorithm value to be either \"PKIX\" or \"SunX509\".",
+    "The source performs the TrustManagerFactory event sequence Get, Init, then GetTrustMng within getTrustManager.",
+    "The default MemorizingTrustManager constructor creates defaultTrustManager by calling getTrustManager(null).",
+    "The runtime measurement recorded the value \"X509\" at MemorizingTrustManager.java:197 in two reported runs; this measurement does not identify the source expression or establish security impact.",
+    "The null KeyStore argument is permitted by the public TrustManagerFactory.init(KeyStore) API.",
+    "RequestQueueSingleton.TLSSocketFactory installs a MemorizingTrustManager in SSLContext and explicitly enables TLSv1.1, TLSv1.2, and TLSv1.3 on SSLSocket instances it returns."
+  ],
+  "unsupported_hypotheses": [],
+  "missing_evidence": [
+    "Which provider and trust-store source are selected at runtime for TrustManagerFactory.getInstance(\"X509\") and init(null).",
+    "Whether the appKeyStore construction and loading operations satisfy the specification-specific generatedKeyStore predicate.",
+    "Whether a TLS handshake using this socket factory completes and which protocol is negotiated.",
+    "Whether returned trust managers validate any particular certificate chain, enforce hostname verification, or are exercised on a production connection.",
+    "Whether the detector's exact bundled CrySL artifact contains semantics beyond the supplied specification source."
+  ],
+  "confirmed_cause": "The source violates the TrustManagerFactorySpec required-predicate requirement on the default-manager path: MemorizingTrustManager(Context) calls getTrustManager(null), which passes null to tmf.init(ks), while the verified rule requires generatedKeyStore evidence for an init(KeyStore) argument. Separately, the same factory acquisition uses literal \"X509\", which violates the rule's algorithm allowlist of PKIX or SunX509.",
+  "forward_compatibility_assessment": {
+    "status": "regression_risk",
+    "dimensions_checked": [
+      "TrustManagerFactory algorithm allowlist compliance",
+      "Explicit trust-anchor and default-trust-store policy selection",
+      "Trust-manager fallback compatibility preservation"
+    ],
+    "evidence": "Claim IDs: CLM-001, CLM-002, CLM-003, CLM-004, CLM-006, CLM-007, CLM-008",
+    "strategy": "Do not replace the documented null-KeyStore default-trust-store behavior with an arbitrary generated or empty KeyStore. A compliant change requires an explicitly selected trust-anchor source that preserves the application's intended platform-default and custom-certificate fallback behavior; it must also use an algorithm supported by the deployed Android provider rather than assuming Java-SE PKIX availability."
+  },
+  "migration_assessment": {
+    "usage_kind": "protocol",
+    "evidence": [
+      "The reviewed getTrustManager method uses javax.net.ssl.TrustManagerFactory and requests the literal algorithm \"X509\".",
+      "The TrustManagerFactorySpec applies to javax.net.ssl.TrustManagerFactory and requires its algorithm value to be either \"PKIX\" or \"SunX509\".",
+      "The source performs the TrustManagerFactory event sequence Get, Init, then GetTrustMng within getTrustManager.",
+      "The default MemorizingTrustManager constructor creates defaultTrustManager by calling getTrustManager(null).",
+      "The null KeyStore argument is permitted by the public TrustManagerFactory.init(KeyStore) API.",
+      "RequestQueueSingleton.TLSSocketFactory installs a MemorizingTrustManager in SSLContext and explicitly enables TLSv1.1, TLSv1.2, and TLSv1.3 on SSLSocket instances it returns.",
+      "The supplied evidence does not establish a negotiated TLS protocol, successful TLS handshake, hostname-verification behavior, or actual certificate-validation outcome."
+    ],
+    "legacy_compatibility_required": true,
+    "safe_strategy": "Do not replace the documented null-KeyStore default-trust-store behavior with an arbitrary generated or empty KeyStore. A compliant change requires an explicitly selected trust-anchor source that preserves the application's intended platform-default and custom-certificate fallback behavior; it must also use an algorithm supported by the deployed Android provider rather than assuming Java-SE PKIX availability.",
+    "policy_authorized": false
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "false",
+    "contract_kind": "unknown",
+    "expected_digest_source": "",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "NO_SAFE_FIX",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [
+      "MemorizingTrustManager(Context)",
+      "getTrustManager(KeyStore)"
+    ],
+    "required_edits": [
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/mtm/MemorizingTrustManager.java",
+        "symbol": "MemorizingTrustManager(Context)",
+        "reason": "Subject to maintainer selection of a platform-compatible explicit trust-anchor source, change only the default-manager construction path so it supplies the approved explicitly loaded trust material rather than reaching getTrustManager(null). Preserve the constructor entry point and the custom-certificate fallback behavior.",
+        "create_new_file": false,
+        "edit_category": "Explicit trust-anchor and default-trust-store policy selection",
+        "supporting_claim_ids": [
+          "CLM-004",
+          "CLM-006",
+          "CLM-007"
+        ]
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/mtm/MemorizingTrustManager.java",
+        "symbol": "getTrustManager(KeyStore)",
+        "reason": "Replace the X509 factory algorithm with the maintainer-selected deployed-provider-supported allowlisted algorithm, PKIX or SunX509. Initialize the factory from the approved explicit default-path KeyStore when invoked for the default manager, while preserving use of a caller-provided non-null KeyStore for the custom-certificate fallback path and retaining the getInstance, init, getTrustManagers sequence.",
+        "create_new_file": false,
+        "edit_category": "TrustManagerFactory algorithm allowlist compliance; trust-manager fallback compatibility preservation",
+        "supporting_claim_ids": [
+          "CLM-001",
+          "CLM-002",
+          "CLM-003",
+          "CLM-004",
+          "CLM-006",
+          "CLM-007"
+        ]
+      }
+    ],
+    "required_tests": [],
+    "compatibility_policy_required": true,
+    "scope_evidence": [
+      "Claim IDs: CLM-001, CLM-002, CLM-003, CLM-004, CLM-006, CLM-007, CLM-008"
+    ]
+  },
+  "scope_assessment": {
+    "status": "complete",
+    "local_code_scope": "complete",
+    "external_contract_scope": "unresolved",
+    "multi_file_change_required": false,
+    "reviewed_files": [
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/mtm/MemorizingTrustManager.java",
+        "action": "edit",
+        "symbols": [
+          "MemorizingTrustManager(Context)"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-004, CLM-006, CLM-007"
+      },
+      {
+        "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/mtm/MemorizingTrustManager.java",
+        "action": "edit",
+        "symbols": [
+          "getTrustManager(KeyStore)"
+        ],
+        "evidence": "Planned from adjudicated claims: CLM-004, CLM-006, CLM-007"
+      }
+    ],
+    "unresolved_relations": [
+      {
+        "kind": "other",
+        "blocking_for_generation": true,
+        "blocking_for_publication": true,
+        "description": "duplicate planned path: app/src/main/java/xyz/zedler/patrick/grocy/ssl/mtm/MemorizingTrustManager.java"
+      },
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "A human reviewer must decide and approve what trust store replaces the platform-default selection, if any."
+      },
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "Builds, unit tests, androidTest compilation, and source rechecks cannot prove that an explicit trust store preserves real certificate-chain acceptance or external endpoint interoperability."
+      },
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The source establishes the forbidden X509 literal but not whether PKIX, or another allowed replacement, is available and equivalent on each deployed provider. Device/runtime validation is required."
+      },
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The code establishes that the default manager is intentionally constructed through getTrustManager(null), but it does not establish which explicit trust-anchor source is behaviorally equivalent. Choosing one is a security-policy decision, not a source-editing detail."
+      },
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "An explicit generated KeyStore may accept a different set of certificate chains than init(null). The available pipeline validation cannot establish equivalence of trust-anchor contents or external endpoint compatibility."
+      }
+    ]
+  },
+  "issue_candidate": {
+    "eligible": false,
+    "title": "",
+    "finding_summary": "",
+    "why_no_pr": "",
+    "maintainer_question": "",
+    "proposed_next_step": ""
+  },
+  "v2": {
+    "evidence_packet_sha256": "f37cbbf9350da44fcd6eb9f36ca5748291d24f30ba1109c18a10739ee503c3e4",
+    "claims": [
+      {
+        "claim_id": "CLM-001",
+        "statement": "The reviewed getTrustManager method uses javax.net.ssl.TrustManagerFactory and requests the literal algorithm \"X509\".",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-002",
+        "statement": "The TrustManagerFactorySpec applies to javax.net.ssl.TrustManagerFactory and requires its algorithm value to be either \"PKIX\" or \"SunX509\".",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SPEC-001",
+          "WEB-006"
+        ]
+      },
+      {
+        "claim_id": "CLM-003",
+        "statement": "The source performs the TrustManagerFactory event sequence Get, Init, then GetTrustMng within getTrustManager.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "SEQ-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-004",
+        "statement": "The default MemorizingTrustManager constructor creates defaultTrustManager by calling getTrustManager(null).",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "CALL-004"
+        ]
+      },
+      {
+        "claim_id": "CLM-005",
+        "statement": "The runtime measurement recorded the value \"X509\" at MemorizingTrustManager.java:197 in two reported runs; this measurement does not identify the source expression or establish security impact.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "RUN-001"
+        ]
+      },
+      {
+        "claim_id": "CLM-006",
+        "statement": "The null KeyStore argument is permitted by the public TrustManagerFactory.init(KeyStore) API.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "WEB-001",
+          "WEB-005"
+        ]
+      },
+      {
+        "claim_id": "CLM-007",
+        "statement": "RequestQueueSingleton.TLSSocketFactory installs a MemorizingTrustManager in SSLContext and explicitly enables TLSv1.1, TLSv1.2, and TLSv1.3 on SSLSocket instances it returns.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-007"
+        ]
+      },
+      {
+        "claim_id": "CLM-008",
+        "statement": "The supplied evidence does not establish a negotiated TLS protocol, successful TLS handshake, hostname-verification behavior, or actual certificate-validation outcome.",
+        "epistemic_status": "unknown",
+        "evidence_ids": [
+          "SRC-007",
+          "SPEC-001",
+          "SUP-002"
+        ]
+      }
+    ],
+    "adjudication": {
+      "generation_status": "blocked",
+      "forward_compatibility_strategy": "Do not replace the documented null-KeyStore default-trust-store behavior with an arbitrary generated or empty KeyStore. A compliant change requires an explicitly selected trust-anchor source that preserves the application's intended platform-default and custom-certificate fallback behavior; it must also use an algorithm supported by the deployed Android provider rather than assuming Java-SE PKIX availability.",
+      "review_assumptions": [
+        "The reviewed source establishes both source-level rule failures: it requests TrustManagerFactory algorithm \"X509\", outside the verified rule allowlist, and the default constructor reaches tmf.init(null), for which the rule's generatedKeyStore requirement is not met [CLM-001, CLM-002, CLM-004].",
+        "The rendered detector message concerns the null-KeyStore initialization path. Although null is permitted by the public API, that API permissibility does not satisfy the CrySL generatedKeyStore predicate [CLM-004, CLM-006].",
+        "The invalid \"X509\" algorithm is a separate violated constraint in the same specification; acquisition-before-initialization and initialization-before-getTrustManagers are source-confirmed and are not causes of this finding [CLM-001, CLM-002, CLM-003].",
+        "The source does not establish actual negotiated TLS versions, handshake success, hostname-verification behavior, or certificate-validation outcomes. Consequently, no runtime security impact is established from this specification violation alone [CLM-007, CLM-008].",
+        "Replacing init(null) can alter the platform trust anchors used by the defaultTrustManager. The official API permits provider-dependent default behavior, and Java-SE PKIX support does not establish Android-provider support; these are compatibility and runtime-review considerations, not evidence that the rule predicate holds.",
+        "The reviewed target and resolved caller scope are complete only within the supplied bound. That supports the bounded classification but cannot establish the behavior of platform trust-store resolution or external TLS peers."
+      ],
+      "cause_status": "confirmed",
+      "decision": "NO_SAFE_FIX",
+      "blocking_for_generation": [
+        {
+          "kind": "invalid_patch_plan",
+          "description": "duplicate planned path: app/src/main/java/xyz/zedler/patrick/grocy/ssl/mtm/MemorizingTrustManager.java",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-003",
+            "CLM-004",
+            "CLM-006",
+            "CLM-007",
+            "CLM-008"
+          ]
+        }
+      ],
+      "blocking_for_publication": [
+        {
+          "discharged_by_pipeline_validation": false,
+          "kind": "Reviewer confirmation that the selected explicit trust-anchor source preserves the intended default and custom-certificate trust policy.",
+          "supporting_claim_ids": [
+            "CLM-004",
+            "CLM-006",
+            "CLM-007"
+          ],
+          "category": "maintainer_decision",
+          "description": "A human reviewer must decide and approve what trust store replaces the platform-default selection, if any."
+        },
+        {
+          "discharged_by_pipeline_validation": false,
+          "kind": "Compatibility of the replacement trust material with persisted/custom certificates and remote TLS endpoints.",
+          "supporting_claim_ids": [
+            "CLM-004",
+            "CLM-006",
+            "CLM-008"
+          ],
+          "category": "compatibility_contract",
+          "description": "Builds, unit tests, androidTest compilation, and source rechecks cannot prove that an explicit trust store preserves real certificate-chain acceptance or external endpoint interoperability."
+        },
+        {
+          "discharged_by_pipeline_validation": false,
+          "kind": "Deployed Android-provider behavior for the replacement TrustManagerFactory algorithm and trust-store loading path.",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-006"
+          ],
+          "category": "runtime_behavior",
+          "description": "The source establishes the forbidden X509 literal but not whether PKIX, or another allowed replacement, is available and equivalent on each deployed provider. Device/runtime validation is required."
+        },
+        {
+          "discharged_by_pipeline_validation": false,
+          "kind": "A maintainer must select the intended trust-anchor policy for the defaultTrustManager before init(null) can be replaced. The selection must preserve the current platform-default trust semantics and the custom-certificate fallback behavior rather than silently using an empty or unrelated KeyStore.",
+          "supporting_claim_ids": [
+            "CLM-004",
+            "CLM-006",
+            "CLM-007"
+          ],
+          "category": "maintainer_decision",
+          "description": "The code establishes that the default manager is intentionally constructed through getTrustManager(null), but it does not establish which explicit trust-anchor source is behaviorally equivalent. Choosing one is a security-policy decision, not a source-editing detail."
+        },
+        {
+          "discharged_by_pipeline_validation": false,
+          "kind": "Any replacement for the null default trust store must remain compatible with the provider-selected platform trust material and with TLS endpoints relying on those anchors.",
+          "supporting_claim_ids": [
+            "CLM-004",
+            "CLM-006",
+            "CLM-008"
+          ],
+          "category": "compatibility_contract",
+          "description": "An explicit generated KeyStore may accept a different set of certificate chains than init(null). The available pipeline validation cannot establish equivalence of trust-anchor contents or external endpoint compatibility."
+        }
+      ],
+      "compatibility_status": "regression_risk",
+      "required_tests": [
+        "Gradle build and unit-test task for the patched module.",
+        "Compilation of androidTest sources.",
+        "Deterministic source-level recheck that the TrustManagerFactory rule predicates are absent from patched files.",
+        "Device-level TLS tests against representative trusted endpoints, including platform-default CA chains and any user-accepted/custom certificate flow.",
+        "Provider-coverage test on supported Android versions confirming the selected TrustManagerFactory algorithm and trust-store initialization behavior."
+      ],
+      "scope_status": "complete",
+      "confirmed_cause": "The source violates the TrustManagerFactorySpec required-predicate requirement on the default-manager path: MemorizingTrustManager(Context) calls getTrustManager(null), which passes null to tmf.init(ks), while the verified rule requires generatedKeyStore evidence for an init(KeyStore) argument. Separately, the same factory acquisition uses literal \"X509\", which violates the rule's algorithm allowlist of PKIX or SunX509.",
+      "cause_rule_section": "required_predicate",
+      "decision_claim_ids": [
+        "CLM-001",
+        "CLM-002",
+        "CLM-003",
+        "CLM-004",
+        "CLM-006",
+        "CLM-007",
+        "CLM-008"
+      ],
+      "detector_violation": "confirmed",
+      "publication_status": "blocked",
+      "required_edit_categories": [
+        "TrustManagerFactory algorithm allowlist compliance",
+        "Explicit trust-anchor and default-trust-store policy selection",
+        "Trust-manager fallback compatibility preservation"
+      ],
+      "runtime_security_impact": "not_established",
+      "authorized_behavior_change": {
+        "authorized": false,
+        "description": "No case policy authorizes changing the application's platform-default trust-store selection or its certificate-validation policy.",
+        "policy_reference": ""
+      }
+    },
+    "patch_plan": {
+      "publication_blockers": [
+        "Maintainer approval is required for the explicit trust-anchor source used when the default constructor previously selected platform defaults through getTrustManager(null); it must preserve the intended platform-default and custom-certificate fallback policy rather than use an empty or unrelated KeyStore [CLM-004, CLM-006, CLM-007].",
+        "Validate on supported Android providers that the selected allowlisted TrustManagerFactory algorithm is available and that the explicitly loaded trust material is compatible with the provider-selected platform trust store [CLM-001, CLM-002, CLM-006].",
+        "Perform device-level TLS validation against representative endpoints using platform-default CA chains and against the existing user-accepted/custom-certificate flow; source analysis does not establish handshake, hostname-verification, or certificate-validation outcomes [CLM-004, CLM-007, CLM-008].",
+        "Run a deterministic source-level recheck confirming that patched TrustManagerFactory acquisition uses only PKIX or SunX509 and that the default-manager path no longer passes null to TrustManagerFactory.init(KeyStore) [CLM-001, CLM-002, CLM-004, CLM-006]."
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "forbidden_changes": [
+        "Do not replace the null default-trust-store behavior with an empty, arbitrary, or newly generated KeyStore that changes the application's trust anchors.",
+        "Do not change the custom KeyStore path supplied to getTrustManager(KeyStore); custom/user-accepted certificate fallback must continue to use its supplied trust material.",
+        "Do not edit RequestQueueSingleton, InteractiveKeyManager, MemorizingActivity, build files, manifest files, ProGuard rules, or unavailable caller artifacts for this finding; their code need not change to resolve the target factory construction.",
+        "Do not alter TLS protocol enablement, hostname-verification behavior, certificate acceptance policy, or public entry-point names as part of this patch."
+      ],
+      "required_edits": [
+        {
+          "create_new_file": false,
+          "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/mtm/MemorizingTrustManager.java",
+          "supporting_claim_ids": [
+            "CLM-004",
+            "CLM-006",
+            "CLM-007"
+          ],
+          "edit_category": "Explicit trust-anchor and default-trust-store policy selection",
+          "symbol": "MemorizingTrustManager(Context)",
+          "reason": "Subject to maintainer selection of a platform-compatible explicit trust-anchor source, change only the default-manager construction path so it supplies the approved explicitly loaded trust material rather than reaching getTrustManager(null). Preserve the constructor entry point and the custom-certificate fallback behavior."
+        },
+        {
+          "create_new_file": false,
+          "source_file_path": "app/src/main/java/xyz/zedler/patrick/grocy/ssl/mtm/MemorizingTrustManager.java",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-002",
+            "CLM-003",
+            "CLM-004",
+            "CLM-006",
+            "CLM-007"
+          ],
+          "edit_category": "TrustManagerFactory algorithm allowlist compliance; trust-manager fallback compatibility preservation",
+          "symbol": "getTrustManager(KeyStore)",
+          "reason": "Replace the X509 factory algorithm with the maintainer-selected deployed-provider-supported allowlisted algorithm, PKIX or SunX509. Initialize the factory from the approved explicit default-path KeyStore when invoked for the default manager, while preserving use of a caller-provided non-null KeyStore for the custom-certificate fallback path and retaining the getInstance, init, getTrustManagers sequence."
+        }
+      ],
+      "behavioral_invariants": [
+        "TrustManagerFactory acquisition must use only PKIX or SunX509, with the concrete choice supported by deployed Android providers [CLM-001, CLM-002].",
+        "The factory sequence remains getInstance, init, then getTrustManagers [CLM-003].",
+        "The default MemorizingTrustManager construction path must not pass null to TrustManagerFactory.init(KeyStore) [CLM-004, CLM-006].",
+        "The explicit default-path trust material must preserve the intended platform-default trust-anchor semantics; no empty or unrelated trust store may be substituted [CLM-004, CLM-006].",
+        "A caller-provided non-null KeyStore must continue to be used for the custom-certificate fallback path [CLM-004, CLM-007].",
+        "Existing public entry-point names and RequestQueueSingleton TLS socket protocol configuration remain unchanged [CLM-007].",
+        "No unit-test edit is planned: the contemplated algorithm and trust-material substitution is observable through Android providers and external TLS endpoints, and the repository has no established test source root."
+      ],
+      "generation_blockers": [
+        "duplicate planned path: app/src/main/java/xyz/zedler/patrick/grocy/ssl/mtm/MemorizingTrustManager.java"
+      ],
+      "allowed_apis": [
+        "javax.net.ssl.TrustManagerFactory.getInstance with the maintainer-approved, deployed-provider-supported allowlisted algorithm PKIX or SunX509",
+        "javax.net.ssl.TrustManagerFactory.init(KeyStore) supplied with the maintainer-approved explicitly loaded default-path KeyStore",
+        "Existing MemorizingTrustManager.getTrustManager(KeyStore) custom-KeyStore path for non-null inputs"
+      ],
+      "required_tests": []
+    }
+  }
+}

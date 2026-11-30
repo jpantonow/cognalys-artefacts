@@ -1,0 +1,160 @@
+{
+  "trace_version": 2,
+  "call_id": "20261015T191702_980685_134414_0014_code_generation.coordinated_file",
+  "parent_call_id": "",
+  "stage": "code_generation.coordinated_file",
+  "recorded_at": "2026-10-15T19:17:02",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "coordinated_file_draft",
+  "json_schema": {
+    "type": "object",
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW"
+        ]
+      },
+      "source_file_path": {
+        "type": "string"
+      },
+      "explanation": {
+        "type": "string"
+      },
+      "edits": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source_file_path": {
+              "type": "string",
+              "description": "The requested repository-relative path."
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "edit_kind": {
+              "type": "string",
+              "enum": [
+                "method",
+                "declaration",
+                "constant",
+                "test",
+                "create",
+                "delete"
+              ]
+            },
+            "original_code": {
+              "type": "string",
+              "description": "Exact existing source block."
+            },
+            "corrected_code": {
+              "type": "string",
+              "description": "Complete replacement source block; empty only for edit_kind=delete."
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source_file_path",
+            "symbol",
+            "edit_kind",
+            "original_code",
+            "corrected_code",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "no_change_required": {
+        "type": "boolean"
+      },
+      "provided_contracts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "required_contracts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "required_tests": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "manual_review_required": {
+        "type": "boolean"
+      },
+      "review_assumptions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "confidence": {
+        "type": "string",
+        "enum": [
+          "high",
+          "medium",
+          "low"
+        ]
+      }
+    },
+    "required": [
+      "decision",
+      "source_file_path",
+      "explanation",
+      "edits",
+      "no_change_required",
+      "provided_contracts",
+      "required_contracts",
+      "required_tests",
+      "manual_review_required",
+      "review_assumptions",
+      "confidence"
+    ],
+    "additionalProperties": false
+  },
+  "instructions": "Generate edits for exactly one file in an atomic coordinated Java/Kotlin fix. Return JSON only. If this file needs no change because its code already fits the contracts the other files provide (for example a caller whose entry point is kept), return edits [] with no_change_required true and say why in explanation; never change a file only to have an edit to return. When test_classpath is present, this file is a test and may import only the repository's own packages, the listed always_available_prefixes, and the libraries in declared_dependencies: a test runner or helper the module does not declare does not compile, and adding it to the build file is outside this change. Write the test the declared libraries support. The reported target file always needs edits, and no_change_required must be false whenever edits is non-empty.For an existing file, copy every original_code verbatim from the supplied target source. For new_file=true, emit exactly one edit_kind=create with an empty original_code and the complete file in corrected_code. Do not edit another path. When the target file is a build file -- a Gradle script, a version catalog or versions.properties -- change only the declaration lines the plan names, copying each original_code line verbatim, and keep the file's own declaration style (catalog alias, constant or literal). Compatibility uncertainty must be recorded in review_assumptions and must not cause abstention for a review-only decision. Preserve every existing public or protected method signature unless the policy explicitly authorizes an API break. Never keep a function name that states a behaviour the patch removes (an algorithm, an encoding, a version): call an existing correctly named declaration instead, or rename the reported method only when rename_safety.allowed is true, updating every one of rename_safety.references in this batch. When replacing a deprecated API, keep every entry of deprecated_api_invariants (execution order, callback thread, cancellation, exception propagation) unless the plan names the deviation; never let a background task's exception disappear into an unread Future. verified_repository_imports are import lines a passing build of this repository contained: use exactly those for their symbols. previous_attempts_of_this_finding says how earlier runs of this finding ended; do not repeat what stopped them. maintainer_responses_to_this_rule_elsewhere are what other projects' maintainers did with a change for the same rule: shape this change so the objection they raised does not apply (keep a deliberate behaviour behind a setting or a debug-only condition, do not change a value used as a checksum); they say nothing about whether this finding is real. Implement it with recommended_mechanisms; never build a queue, executor or cancellation scheme by hand on top of a mechanism listed under not_recommended. Keep the existing entry-point names so callers need no edit, and do not add a method that only delegates to a renamed one. Keep checked throws/catch contracts compilable across changed callers and callees. Kotlin helpers that are not an intended external API must be declared internal or private; never rely on Kotlin's implicit public visibility for a migration seam. A new declaration's callable scope is fixed by the brace nesting of its original_code anchor, not by how corrected_code is indented. If a new function or property will be called unqualified from another file or from a different class in this same edit batch (including a coordinated test file), the chosen anchor must already sit at file top-level -- outside every class/object/interface body. A helper written with no leading indentation does not become a top-level declaration merely because it looks like one; it inherits the nesting of whatever original_code it replaces. A sibling nested class that is not declared inner has no implicit access to another nested class's or the outer class's instance members. Do not retain a whole owner object merely to replace a retained crypto primitive unless lifecycle evidence and dispose tests require it. Dispose or wipe replaced sensitive wrappers before assignment. Prefer a package-private test seam over reflection. Use edit_kind=delete and corrected_code exactly empty for an intentional deletion such as an obsolete import. Never emit an empty corrected_code for another edit kind. Tamper tests must assert the concrete authentication-failure cause, and lifecycle-changing edits must test dispose behavior. Before adding tests to an existing test source, inspect the entire supplied file for calls to APIs that are absent from the supplied production sources. Never assume a historically stale test container compiles. Prefer another demonstrably compilable test source when the plan permits it; otherwise include only the minimal evidence-backed API migrations required for that edited test source to compile, and describe them explicitly in the edit reasons. When previous_validation_feedback marks verified or preexisting test debt and target_file is one of the diagnosed sources, repair each cited compiler error using only current APIs proven by supplied production declarations. Preserve test intent. Delete a diagnosed test file only if exact source proves it is wholly obsolete or duplicated and it contains no unique valid test behavior; otherwise migrate the failing lines. Do not perform unrelated cleanup. For a runtime discriminator, remove MessageDigest rather than changing its algorithm; preserve every known application-ID to configuration mapping, keep unknown legacy mappings explicit as review assumptions, and add non-reflective tests for known variants and the fallback behavior. Never assert equality between two separately constructed values of a type that does not declare equals(Object): Java compares references, so such an assertion can only fail. Assert on the fields or on the same instance instead.  sibling_files_api_surface lists the declarations of the other files in this batch: their type headers, constructors and member signatures as they exist after the supplied sources. Call only what it shows, with the exact argument count each constructor and method declares. A created test file has no source of its own, so this outline is the only proof of the API it exercises; never assume a constructor, an overload or a nested-class accessor that is absent from it, and never assume a type is an inner class unless its declaration says so. If the API you need is genuinely not there, record that in review_assumptions instead of inventing a signature. Every file in shared_plan is generated separately. Do not claim that another planned file is excluded, omitted, or left as follow-up merely because this call may edit only target_file; use previous_file_contracts and required_contracts to coordinate it. When previous_validation_feedback.semantic_validation_retry is present, this exact target_file was already generated once for this fix and the assembled result failed the listed automated cross-file contract checks; treat every 'code' and its 'details' as a mandatory requirement this new draft must satisfy, not merely a suggestion.",
+  "input": "Generate all edits required for target_file by target_plan. Use previous_file_contracts to keep cross-file APIs consistent. Persisted file-format behavior is outside the authorized change.\n\n{\n  \"decision\": \"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\n  \"target_file\": \"app/src/main/java/cn/gov/xivpn2/Utils.java\",\n  \"target_plan\": [\n    {\n      \"source_file_path\": \"app/src/main/java/cn/gov/xivpn2/Utils.java\",\n      \"symbol\": \"Utils.<clinit>\",\n      \"reason\": \"Replace the literal \\\"SSL\\\" SSLContext selector with the negotiating \\\"TLS\\\" selector. Remove the trust-all X509TrustManager from SSLContext initialization and use the platform-default trust-manager selection while preserving the existing Utils entry-point names and protocol negotiation; do not add unsupported enabled-protocol filtering.\",\n      \"create_new_file\": false,\n      \"edit_category\": \"forward-compatible SSLContext selector replacement and trust-manager hardening\",\n      \"supporting_claim_ids\": [\n        \"C-001\",\n        \"C-002\",\n        \"C-003\",\n        \"C-004\",\n        \"C-006\"\n      ]\n    }\n  ],\n  \"source\": \"package cn.gov.xivpn2;\\n\\nimport org.apache.commons.io.FileUtils;\\n\\nimport java.io.File;\\nimport java.io.IOException;\\nimport java.io.PrintWriter;\\nimport java.io.StringWriter;\\nimport java.security.KeyManagementException;\\nimport java.security.NoSuchAlgorithmException;\\nimport java.security.cert.CertificateException;\\nimport java.util.zip.CRC32;\\nimport java.util.zip.ZipEntry;\\nimport java.util.zip.ZipOutputStream;\\n\\nimport javax.net.ssl.SSLContext;\\nimport javax.net.ssl.SSLSocketFactory;\\nimport javax.net.ssl.TrustManager;\\nimport javax.net.ssl.X509TrustManager;\\n\\npublic class Utils {\\n    public static boolean isValidPort(String v) {\\n        if (v.isEmpty()) return false;\\n        try {\\n            int i = Integer.parseInt(v);\\n            return i <= 65535 && i >= 1;\\n        } catch (NumberFormatException e) {\\n            return false;\\n        }\\n    }\\n\\n    /**\\n     * Add new file to zip\\n     */\\n    public static void addFileToZip(ZipOutputStream zip, String name, byte[] bytes) throws IOException {\\n        CRC32 crc32 = new CRC32();\\n        crc32.update(bytes);\\n\\n        ZipEntry e = new ZipEntry(name);\\n        e.setSize(bytes.length);\\n        e.setCrc(crc32.getValue());\\n        zip.putNextEntry(e);\\n        zip.write(bytes);\\n\\n        zip.closeEntry();\\n    }\\n\\n    /**\\n     * Add new file to zip\\n     */\\n    public static void addFileToZip(ZipOutputStream zip, String name, File file) throws IOException {\\n        byte[] bytes = FileUtils.readFileToByteArray(file);\\n\\n        CRC32 crc32 = new CRC32();\\n        crc32.update(bytes);\\n\\n        ZipEntry e = new ZipEntry(name);\\n        e.setCrc(crc32.getValue());\\n        e.setSize(bytes.length);\\n        zip.putNextEntry(e);\\n        zip.write(bytes);\\n\\n        zip.closeEntry();\\n    }\\n\\n    public static String getExceptionString(Throwable throwable) {\\n        StringWriter sw = new StringWriter();\\n        throwable.printStackTrace(new PrintWriter(sw));\\n        return sw.toString();\\n    }\\n\\n    public static final TrustManager[] trustAllCerts = new TrustManager[]{new X509TrustManager() {\\n        @Override\\n        public void checkClientTrusted(java.security.cert.X509Certificate[] chain, String authType) throws CertificateException {\\n        }\\n\\n        @Override\\n        public void checkServerTrusted(java.security.cert.X509Certificate[] chain, String authType) throws CertificateException {\\n        }\\n\\n        @Override\\n        public java.security.cert.X509Certificate[] getAcceptedIssuers() {\\n            return new java.security.cert.X509Certificate[]{};\\n        }\\n    }};\\n\\n    private static final SSLContext trustAllSslContext;\\n\\n    static {\\n        try {\\n            trustAllSslContext = SSLContext.getInstance(\\\"SSL\\\");\\n            trustAllSslContext.init(null, trustAllCerts, new java.security.SecureRandom());\\n        } catch (NoSuchAlgorithmException | KeyManagementException e) {\\n            throw new RuntimeException(e);\\n        }\\n    }\\n\\n    public static final SSLSocketFactory trustAllSslSocketFactory = trustAllSslContext.getSocketFactory();\\n}\\n\",\n  \"new_file\": false,\n  \"rename_safety\": {\n    \"allowed\": false,\n    \"symbol\": \"<clinit>\",\n    \"declaration\": {},\n    \"references\": [],\n    \"blocked_by\": [\n      \"not_exactly_one_declaration_in_the_reported_file\",\n      \"semantic_resolution_unavailable\"\n    ],\n    \"bound\": \"Lexical and deliberately conservative: any condition it cannot verify blocks the rename. Build validation still compiles every reference after the patch is applied.\",\n    \"module_build_file\": \"app/build.gradle\"\n  },\n  \"deprecated_api_invariants\": [],\n  \"recommended_mechanisms\": [],\n  \"verified_repository_imports\": [\n    {\n      \"symbol\": \"Test\",\n      \"import\": \"import org.junit.Test\",\n      \"verified_in_run\": \"run\"\n    },\n    {\n      \"symbol\": \"assertFalse\",\n      \"import\": \"import static org.junit.Assert.assertFalse\",\n      \"verified_in_run\": \"run\"\n    },\n    {\n      \"symbol\": \"assertNotNull\",\n      \"import\": \"import static org.junit.Assert.assertNotNull\",\n      \"verified_in_run\": \"run\"\n    },\n    {\n      \"symbol\": \"assertTrue\",\n      \"import\": \"import static org.junit.Assert.assertTrue\",\n      \"verified_in_run\": \"run\"\n    }\n  ],\n  \"previous_attempts_of_this_finding\": [\n    {\n      \"run\": \"run\",\n      \"ended_at\": \"validated\",\n      \"failure_signatures\": [],\n      \"details\": []\n    }\n  ],\n  \"maintainer_responses_to_this_rule_elsewhere\": [\n    {\n      \"repository\": \"bitcraze/crazyflie-android-client\",\n      \"outcome\": \"merged\",\n      \"proposal\": \"Fix <init>\",\n      \"maintainer_said\": \"Hi, thanks for the contribution! Could you please clean up the PR title and description to make it clearer what is being fixed and why? “Fix `<init>`” does not really explain the change, and it is difficult to understand the practical impact from the description. A short explanation of the problem and how it affects firmware downloads would help. Looking at the code, I would prefer removing `TLSSo\"\n    },\n    {\n      \"repository\": \"paroj/DSub2000\",\n      \"outcome\": \"merged\",\n      \"proposal\": \"Fix <init>\",\n      \"maintainer_said\": \"Wrapping the global HttpsURLConnection default SSLSocketFactory unconditionally in the constructor can lead to wrapper stacking if RESTMusicService is instantiated more than once, and it makes the global TLS behavior dependent on object construction order. Guard against double-wrapping so subsequent instances don’t keep nesting factories. | If legacy-protocol filtering removes all enabled protocol\"\n    },\n    {\n      \"repository\": \"spacecowboy/Feeder\",\n      \"outcome\": \"open\",\n      \"proposal\": \"Fix trustAllCerts\",\n      \"maintainer_said\": \"now please use your human brain and summarize what your ai-pal did please. I'm not reading through that wall of ai text | This PR would mean some sites would stop working. And that is not acceptable. | Read this carefully — the fix is right, and the delegate approach is the cleanest way to do it. **Context for anyone reading this later:** `trustAllCerts` is Feeder's user-opt-in helper for self-hos\"\n    }\n  ],\n  \"sibling_files_api_surface\": {\n    \"app/src/main/java/cn/gov/xivpn2/service/SubscriptionWork.java\": [\n      \"public class SubscriptionWork extends Worker\",\n      \"public SubscriptionWork(@NonNull Context context, @NonNull WorkerParameters workerParams)\",\n      \"public Result doWork()\",\n      \"public void parseXrayJson(String text, String subscription)\",\n      \"public static void parseV2rayng(String text, String label)\",\n      \"public static void parseLine(String line, String subscription) throws BadShareLinkException\",\n      \"public static String marshalProxy(Proxy proxy) throws MarshalProxyException\"\n    ]\n  },\n  \"shared_plan\": {\n    \"affected_symbols\": [\n      \"SubscriptionWork OkHttpClient.Builder configuration branch\",\n      \"Utils.<clinit>\"\n    ],\n    \"required_edits\": [\n      {\n        \"source_file_path\": \"app/src/main/java/cn/gov/xivpn2/Utils.java\",\n        \"symbol\": \"Utils.<clinit>\",\n        \"reason\": \"Replace the literal \\\"SSL\\\" SSLContext selector with the negotiating \\\"TLS\\\" selector. Remove the trust-all X509TrustManager from SSLContext initialization and use the platform-default trust-manager selection while preserving the existing Utils entry-point names and protocol negotiation; do not add unsupported enabled-protocol filtering.\",\n        \"create_new_file\": false,\n        \"edit_category\": \"forward-compatible SSLContext selector replacement and trust-manager hardening\",\n        \"supporting_claim_ids\": [\n          \"C-001\",\n          \"C-002\",\n          \"C-003\",\n          \"C-004\",\n          \"C-006\"\n        ]\n      },\n      {\n        \"source_file_path\": \"app/src/main/java/cn/gov/xivpn2/service/SubscriptionWork.java\",\n        \"symbol\": \"SubscriptionWork OkHttpClient.Builder configuration branch\",\n        \"reason\": \"Remove the conditional installation of Utils' custom SSLSocketFactory/trust manager and the unconditional hostname-verifier bypass. Leave the builder to use OkHttp/platform default certificate-chain and hostname validation.\",\n        \"create_new_file\": false,\n        \"edit_category\": \"remove insecure OkHttp TLS override\",\n        \"supporting_claim_ids\": [\n          \"C-004\",\n          \"C-005\"\n        ]\n      }\n    ],\n    \"required_tests\": [],\n    \"compatibility_policy_required\": true,\n    \"scope_evidence\": [\n      \"Claim IDs: C-001, C-002, C-003, C-004, C-005, C-006\"\n    ]\n  },\n  \"test_classpath\": {},\n  \"case_migration_policy\": {},\n  \"previous_validation_feedback\": {},\n  \"previous_file_contracts\": [],\n  \"digest_contract_assessment\": {\n    \"security_relevance\": \"false\",\n    \"contract_kind\": \"unknown\",\n    \"expected_digest_source\": \"\",\n    \"backend_repository_available\": false,\n    \"backend_change_required\": false,\n    \"client_only_change_safe\": false,\n    \"rollout_strategy\": \"\",\n    \"pull_request_note\": \"\"\n  },\n  \"review_only\": true\n}\n\nREQUIRED JSON SCHEMA:\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"decision\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\"\n      ]\n    },\n    \"source_file_path\": {\n      \"type\": \"string\"\n    },\n    \"explanation\": {\n      \"type\": \"string\"\n    },\n    \"edits\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"source_file_path\": {\n            \"type\": \"string\",\n            \"description\": \"The requested repository-relative path.\"\n          },\n          \"symbol\": {\n            \"type\": \"string\"\n          },\n          \"edit_kind\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"method\",\n              \"declaration\",\n              \"constant\",\n              \"test\",\n              \"create\",\n              \"delete\"\n            ]\n          },\n          \"original_code\": {\n            \"type\": \"string\",\n            \"description\": \"Exact existing source block.\"\n          },\n          \"corrected_code\": {\n            \"type\": \"string\",\n            \"description\": \"Complete replacement source block; empty only for edit_kind=delete.\"\n          },\n          \"reason\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"source_file_path\",\n          \"symbol\",\n          \"edit_kind\",\n          \"original_code\",\n          \"corrected_code\",\n          \"reason\"\n        ],\n        \"additionalProperties\": false\n      }\n    },\n    \"no_change_required\": {\n      \"type\": \"boolean\"\n    },\n    \"provided_contracts\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"required_contracts\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"required_tests\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"manual_review_required\": {\n      \"type\": \"boolean\"\n    },\n    \"review_assumptions\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"confidence\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"high\",\n        \"medium\",\n        \"low\"\n      ]\n    }\n  },\n  \"required\": [\n    \"decision\",\n    \"source_file_path\",\n    \"explanation\",\n    \"edits\",\n    \"no_change_required\",\n    \"provided_contracts\",\n    \"required_contracts\",\n    \"required_tests\",\n    \"manual_review_required\",\n    \"review_assumptions\",\n    \"confidence\"\n  ],\n  \"additionalProperties\": false\n}",
+  "context": {
+    "finding_id": "cn.gov.xivpn2.Utils:::<clinit>:::SSLContextSpec:::UnsafeProtocol:::expecting one of TLSV1.2,TLSV1.3,TLS but found SSL",
+    "stage": "code_generation.coordinated_file",
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "context_builder_version": "2.13",
+    "semantic_resolver_version": "tree-sitter-semantic-v2",
+    "section_telemetry": {
+      "patch_plan": {
+        "characters": 1387,
+        "approx_tokens": 347,
+        "sha256": "8eaf3d510a71fc20d2ddc76e6c6cf32fd6e8af285cbdcdfbef2e4dff14faeb3d"
+      },
+      "target_file": {
+        "characters": 42,
+        "approx_tokens": 10,
+        "sha256": "1fc607939da9a0878950dc53e6c06da6d2b62a109e76e5f196f25f2863f51e78"
+      },
+      "previous_file_contracts": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    }
+  },
+  "input_sha256": "13eb9f3629fc5db7f5d8488c5c44a4721bf5eefd3b0d716a19eecd991b828f01"
+}

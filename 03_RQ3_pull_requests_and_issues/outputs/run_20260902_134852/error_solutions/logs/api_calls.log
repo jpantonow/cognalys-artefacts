@@ -1,0 +1,527 @@
+2026-09-02 13:56:49,543 - INFO - Evidence analysis for <init>:
+{
+  "architecture_version": "v2",
+  "versions": {
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "spec_version": "2",
+    "context_builder_version": "2.0",
+    "semantic_resolver_version": "tree-sitter-semantic-v1"
+  },
+  "input_hashes": {
+    "finding_sha256": "3344a50081df1112aaaf07d196aa809b41077334fb2781b8f8d854a5d7675969",
+    "diagnostic_evidence_sha256": "a49406caf539da6735a0b774b02246f6b7462967411e55bb1fb186a8f88bd68d",
+    "policy_sha256": "7957b3727f79ca7a2d326961acbf205e622829104630013df230256ad8dc1946",
+    "evidence_sha256": "cb082071f759965d35f4411cbb1e3e37e0cec949701d9ce713e797f20887256a",
+    "packet_sha256": "25a8bee747a5d1909265a4ba1daf82929316b5c949d588febea8ea63c9bc7b31",
+    "external_research_sha256": "295f422e4f6cef68a67aa5cfe4914a7678f20ef72f66436ac9b2eb77a9eaa2d0"
+  },
+  "diagnostic_evidence": {
+    "evidence_id": "DET-001",
+    "kind": "detector_diagnostic",
+    "trust_level": "reported_detector_output",
+    "informational_only": true,
+    "decision_authority": "none",
+    "sha256": "e17684377dea535b49b11d0fa4d3f4d869ea51280886e77324f5b3b8c277b8a5",
+    "data": {
+      "finding_id": "se.bitcraze.crazyfliecontrol.bootloader.TLSSocketFactory:::<init>:::SSLContextSpec:::UnsafeProtocol:::expecting one of {TLSv1.2, TLSv1.3} but found TLS.",
+      "tool": "ape",
+      "specification": "SSLContextSpec",
+      "message": "expecting one of {TLSv1.2, TLSv1.3} but found TLS.",
+      "reported_class": "se.bitcraze.crazyfliecontrol.bootloader.TLSSocketFactory",
+      "reported_method": "<init>",
+      "source_file_path": "src/se/bitcraze/crazyfliecontrol/bootloader/TLSSocketFactory.java"
+    }
+  },
+  "cause_status": "confirmed",
+  "detector_violation": "confirmed",
+  "runtime_security_impact": "not_established",
+  "generation_status": "supported_for_review",
+  "publication_status": "blocked",
+  "evidence_status": {
+    "cause_status": "confirmed",
+    "detector_violation": "confirmed",
+    "runtime_security_impact": "not_established",
+    "scope_status": "complete",
+    "generation_status": "supported_for_review",
+    "publication_status": "blocked"
+  },
+  "external_sources": [
+    {
+      "title": "primary",
+      "url": "https://raw.githubusercontent.com/bitcraze/crazyflie-android-client/master/src/se/bitcraze/crazyfliecontrol/bootloader/TLSSocketFactory.java",
+      "supported_claim": "TLSSocketFactory imports javax.net.ssl.SSLContext and its constructor calls SSLContext.getInstance(\"TLS\"). Its socket-creation handling explicitly calls setEnabledProtocols(new String[] {\"TLSv1.1\", \"TLSv1.2\"})."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/reference/javax/net/ssl/SSLContext",
+      "supported_claim": "SSLContext.getInstance selects an implementation from a registered provider, and SSLContext.getProtocol returns the protocol name supplied to getInstance."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/reference/javax/net/ssl/SSLSocket",
+      "supported_claim": "The negotiated protocol is available from SSLSession.getProtocol after handshake establishment; enabled and supported socket protocols are distinct runtime properties."
+    },
+    {
+      "title": "primary",
+      "url": "https://github.com/bitcraze/crazyflie-android-client/blob/master/src/se/bitcraze/crazyfliecontrol/bootloader/FirmwareDownloader.java",
+      "supported_claim": "FirmwareDownloader constructs TLSSocketFactory and assigns it through HttpsURLConnection.setDefaultSSLSocketFactory for HTTPS release-metadata downloading; cached release metadata is reused subject to the source's freshness logic."
+    },
+    {
+      "title": "primary",
+      "url": "https://github.com/bitcraze/crazyflie-android-client/blob/master/src/se/bitcraze/crazyfliecontrol/bootloader/BootloaderActivity.java",
+      "supported_claim": "BootloaderActivity includes a firmware-file download path that constructs TLSSocketFactory, performs HTTPS downloading, writes firmware into the app external-files area, and proceeds into the bootloader workflow upon a successful result."
+    },
+    {
+      "title": "official",
+      "url": "https://developer.android.com/reference/javax/net/ssl/HttpsURLConnection",
+      "supported_claim": "HttpsURLConnection.setDefaultSSLSocketFactory sets a static default SSLSocketFactory inherited by new HttpsURLConnection instances."
+    },
+    {
+      "title": "primary",
+      "url": "https://github.com/bitcraze/crazyflie-android-client/commit/486c27eae457b03e6cf62f62f220d5241ac7a4bc",
+      "supported_claim": "The cited Bitcraze commit is historical source evidence concerning replacement of the download manager to address a TLSv1.2 problem and includes the default TLSSocketFactory assignment in the firmware-download path."
+    },
+    {
+      "title": "official",
+      "url": "https://www.rfc-editor.org/rfc/rfc8996.html",
+      "supported_claim": "RFC 8996 deprecates TLS 1.0 and TLS 1.1 and recommends migration to TLS 1.2 or later."
+    }
+  ],
+  "observed_events": [
+    "Source-level Get event: TLSSocketFactory.<init> invokes javax.net.ssl.SSLContext.getInstance(\"TLS\") (SRC-001).",
+    "Source-level Init event: the local context is subsequently invoked as context.init(null, null, null) (SRC-001).",
+    "Source-level socket-factory derivation: context.getSocketFactory() is assigned to internalSSLSocketFactory (SRC-001).",
+    "Source-level socket protocol configuration: enableTLSOnSocket conditionally invokes SSLSocket.setEnabledProtocols(new String[] {\"TLSv1.1\", \"TLSv1.2\"}) (SRC-001).",
+    "Source-level HTTPS default-factory installation occurs before URL.openConnection in FirmwareDownloader.downloadUrl and BootloaderActivity.DownloadTask.downloadFile (SRC-003, SRC-004).",
+    "No source-level createSSLEngine or SSLContext.getDefault invocation is present in the supplied complete TLSSocketFactory source (SRC-001)."
+  ],
+  "predicate_assessment": [
+    {
+      "event": "SSLContext requested-protocol literal is one of {\"TLSv1.2\", \"TLSv1.3\"}.",
+      "status": "violated",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001. The target constructor directly supplies the exact literal \"TLS\" to javax.net.ssl.SSLContext.getInstance, rather than either listed literal. This is a detector-literal predicate assessment, not a conclusion about enabled or negotiated TLS versions."
+    },
+    {
+      "event": "The target constructor follows Get before Init on the same local SSLContext variable.",
+      "status": "confirmed",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001. The constructor assigns the getInstance result to context and subsequently invokes context.init(null, null, null)."
+    },
+    {
+      "event": "generatedKeyManagers[km], generatedTrustManagers[tm], and randomized[random] are established for the target init invocation.",
+      "status": "unknown",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001. The observed invocation passes null for all three arguments. The supplied source does not establish the detector-required provenance predicates or the provider-default selections resulting from those nulls."
+    },
+    {
+      "event": "The target constructor avoids the forbidden SSLContext.getDefault event.",
+      "status": "confirmed",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001. The supplied complete constructor body contains getInstance, init, and getSocketFactory calls, but no SSLContext.getDefault call. This assessment is limited to the target constructor."
+    },
+    {
+      "event": "The source-level socket enabled-protocol array excludes deprecated TLSv1.1.",
+      "status": "violated",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001, WEB-008. The only explicit array passed to setEnabledProtocols contains TLSv1.1. RFC 8996 deprecates TLS 1.1; this does not establish that TLSv1.1 is runtime-supported or negotiated."
+    },
+    {
+      "event": "The effective enabled-protocol set on sockets used by affected HTTPS connections excludes legacy protocols.",
+      "status": "unknown",
+      "evidence": "SSLContext.getInstance(\"TLS\"). Evidence IDs: SRC-001, WEB-003. The source shows a conditional setEnabledProtocols call with a literal array, but no runtime socket enabled-protocol output, support information, or confirmation that a particular connection used that socket."
+    },
+    {
+      "event": "Affected TLS handshakes negotiate TLSv1.2 or later.",
+      "status": "unknown",
+      "evidence": "Evidence IDs: WEB-003. No completed-handshake SSLSession.getProtocol result or equivalent runtime record was supplied."
+    }
+  ],
+  "confirmed_facts": [
+    "In TLSSocketFactory.<init>, the resolved javax.net.ssl.SSLContext call is SSLContext.getInstance(\"TLS\").",
+    "The constructor invokes context.init(null, null, null) after obtaining the context and assigns context.getSocketFactory() to internalSSLSocketFactory.",
+    "Each shown TLSSocketFactory.createSocket overload delegates to internalSSLSocketFactory.createSocket and passes the result to enableTLSOnSocket; when that result is non-null and an SSLSocket, enableTLSOnSocket calls setEnabledProtocols with exactly {\"TLSv1.1\", \"TLSv1.2\"}.",
+    "The source-level SSLContext algorithm literal \"TLS\" and the source-level socket protocol array {\"TLSv1.1\", \"TLSv1.2\"} are separate configuration points; neither establishes an actually negotiated protocol.",
+    "FirmwareDownloader.downloadUrl and BootloaderActivity.DownloadTask.downloadFile each construct TLSSocketFactory, install it with HttpsURLConnection.setDefaultSSLSocketFactory, and then create an HttpsURLConnection for HTTPS download activity.",
+    "The examined bootloader paths use this HTTPS transport for release metadata retrieval and firmware-file download activity; the downloaded firmware path writes a file before the bootloader workflow proceeds after a successful download result.",
+    "TLSv1.1 is explicitly present in the socket enabled-protocol array, and TLS 1.1 is deprecated by RFC 8996."
+  ],
+  "unsupported_hypotheses": [],
+  "missing_evidence": [
+    "Which exact repository revision, application artifact, analyzer version, and compiled SSLContextSpec rule produced the reported finding?",
+    "Does the relevant Android/JSSE provider support TLSv1.1, TLSv1.2, TLSv1.3, or other protocols for these created sockets?",
+    "What are the runtime-supported and effective enabled protocol lists immediately before each affected handshake?",
+    "What protocol, cipher suite, peer identity, and certificate-validation result occur for actual release-metadata and firmware-download connections?",
+    "Can TLSv1.1 actually be negotiated with any affected endpoint and deployed Android runtime?",
+    "Which later HttpsURLConnection instances in the same process inherit and use the installed static default socket factory?",
+    "What provider-default KeyManager, TrustManager, SecureRandom, certificate-validation, and hostname-verification behaviors result from context.init(null, null, null)?",
+    "What endpoint and platform compatibility constraints apply to the bootloader download services?",
+    "Are there TLS-focused tests, integration tests, or runtime telemetry outside the supplied examined scope?"
+  ],
+  "confirmed_cause": "The reported detector predicate is triggered because TLSSocketFactory.<init> calls SSLContext.getInstance(\"TLS\"). Separately, its socket configuration explicitly sets enabled protocols to TLSv1.1 and TLSv1.2.",
+  "forward_compatibility_assessment": {
+    "status": "regression_risk",
+    "dimensions_checked": [
+      "Socket-layer protocol filtering that starts from provider-enabled protocols and removes only explicit legacy SSL/TLSv1/TLSv1.0/TLSv1.1 names",
+      "Fail-closed handling when filtering leaves no enabled protocol",
+      "TLS protocol-filtering unit tests",
+      "Preservation of existing trust-manager, certificate-validation, and hostname-verification behavior"
+    ],
+    "evidence": "Claim IDs: C-001, C-003, C-005, C-006",
+    "strategy": "Retain the provider-selected generic TLS SSLContext. At the created SSLSocket layer, obtain the provider-enabled protocol set, remove only explicit legacy SSL variants and TLSv1/TLSv1.0/TLSv1.1 names, retain TLSv1.2, TLSv1.3, and unknown future TLS names that were already enabled, and fail closed if no acceptable protocol remains. Do not construct a closed contemporary-version allowlist."
+  },
+  "migration_assessment": {
+    "usage_kind": "protocol",
+    "evidence": [
+      "In TLSSocketFactory.<init>, the resolved javax.net.ssl.SSLContext call is SSLContext.getInstance(\"TLS\").",
+      "Each shown TLSSocketFactory.createSocket overload delegates to internalSSLSocketFactory.createSocket and passes the result to enableTLSOnSocket; when that result is non-null and an SSLSocket, enableTLSOnSocket calls setEnabledProtocols with exactly {\"TLSv1.1\", \"TLSv1.2\"}.",
+      "FirmwareDownloader.downloadUrl and BootloaderActivity.DownloadTask.downloadFile each construct TLSSocketFactory, install it with HttpsURLConnection.setDefaultSSLSocketFactory, and then create an HttpsURLConnection for HTTPS download activity.",
+      "The examined bootloader paths use this HTTPS transport for release metadata retrieval and firmware-file download activity; the downloaded firmware path writes a file before the bootloader workflow proceeds after a successful download result."
+    ],
+    "legacy_compatibility_required": true,
+    "safe_strategy": "Retain the provider-selected generic TLS SSLContext. At the created SSLSocket layer, obtain the provider-enabled protocol set, remove only explicit legacy SSL variants and TLSv1/TLSv1.0/TLSv1.1 names, retain TLSv1.2, TLSv1.3, and unknown future TLS names that were already enabled, and fail closed if no acceptable protocol remains. Do not construct a closed contemporary-version allowlist.",
+    "policy_authorized": true
+  },
+  "digest_contract_assessment": {
+    "security_relevance": "false",
+    "contract_kind": "unknown",
+    "expected_digest_source": "",
+    "backend_repository_available": false,
+    "backend_change_required": false,
+    "client_only_change_safe": false,
+    "rollout_strategy": "",
+    "pull_request_note": ""
+  },
+  "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+  "dependency_fix_assessment": {
+    "external_class_confirmed": false,
+    "declared_artifact": "",
+    "current_version": "",
+    "target_version": "",
+    "target_artifact": "",
+    "official_migration_source": "",
+    "upgrade_kind": "unknown",
+    "build_files": [],
+    "call_site_migration_required": false,
+    "compatibility_constraints_satisfied": false,
+    "replacement_preserves_required_capabilities": false,
+    "fork_or_vcs_dependency": false
+  },
+  "coordinated_fix_plan": {
+    "affected_symbols": [
+      "BootloaderActivity.DownloadTask.downloadFile",
+      "FirmwareDownloader.downloadUrl",
+      "TLSSocketFactory.enableTLSOnSocket and a private protocol-filtering helper"
+    ],
+    "required_edits": [
+      {
+        "source_file_path": "src/se/bitcraze/crazyfliecontrol/bootloader/TLSSocketFactory.java",
+        "symbol": "TLSSocketFactory.enableTLSOnSocket and a private protocol-filtering helper",
+        "reason": "Replace the fixed enabled-protocol array with filtering derived from SSLSocket.getEnabledProtocols(). Remove only explicit legacy SSL-family names and TLSv1, TLSv1.0, and TLSv1.1; retain provider-enabled TLSv1.2, TLSv1.3, and unknown future protocol names. Fail closed with an SSL/IO failure when filtering leaves no enabled protocol. Retain SSLContext.getInstance(\"TLS\"), context initialization, existing socket-factory delegation, and trust/certificate/hostname-verification behavior.",
+        "create_new_file": false,
+        "edit_category": "Socket-layer protocol filtering and fail-closed handling",
+        "supporting_claim_ids": [
+          "C-001",
+          "C-002",
+          "C-003",
+          "C-004",
+          "C-007",
+          "C-008"
+        ]
+      },
+      {
+        "source_file_path": "src/se/bitcraze/crazyfliecontrol/bootloader/BootloaderActivity.java",
+        "symbol": "BootloaderActivity.DownloadTask.downloadFile",
+        "reason": "Apply the existing TLSSocketFactory to the affected HttpsURLConnection instance rather than changing trust or verification behavior. Preserve the download flow and ensure the hardened socket-layer behavior is scoped to the release/firmware HTTPS connection that uses this factory.",
+        "create_new_file": false,
+        "edit_category": "Connection-scoped HTTPS socket-factory installation",
+        "supporting_claim_ids": [
+          "C-003",
+          "C-005",
+          "C-006"
+        ]
+      },
+      {
+        "source_file_path": "src/se/bitcraze/crazyfliecontrol/bootloader/FirmwareDownloader.java",
+        "symbol": "FirmwareDownloader.downloadUrl",
+        "reason": "Apply the existing TLSSocketFactory to the affected HttpsURLConnection instance, preserving the metadata-download flow while using the hardened socket-layer protocol filtering for this HTTPS connection.",
+        "create_new_file": false,
+        "edit_category": "Connection-scoped HTTPS socket-factory installation",
+        "supporting_claim_ids": [
+          "C-003",
+          "C-005",
+          "C-006"
+        ]
+      }
+    ],
+    "required_tests": [],
+    "compatibility_policy_required": false,
+    "scope_evidence": [
+      "Claim IDs: C-001, C-003, C-005, C-006"
+    ]
+  },
+  "scope_assessment": {
+    "status": "complete",
+    "local_code_scope": "complete",
+    "external_contract_scope": "unresolved",
+    "multi_file_change_required": true,
+    "reviewed_files": [
+      {
+        "source_file_path": "src/se/bitcraze/crazyfliecontrol/bootloader/TLSSocketFactory.java",
+        "action": "edit",
+        "symbols": [
+          "TLSSocketFactory.enableTLSOnSocket and a private protocol-filtering helper"
+        ],
+        "evidence": "Planned from v2 claims: C-001, C-002, C-003, C-004, C-007, C-008"
+      },
+      {
+        "source_file_path": "src/se/bitcraze/crazyfliecontrol/bootloader/BootloaderActivity.java",
+        "action": "edit",
+        "symbols": [
+          "BootloaderActivity.DownloadTask.downloadFile"
+        ],
+        "evidence": "Planned from v2 claims: C-003, C-005, C-006"
+      },
+      {
+        "source_file_path": "src/se/bitcraze/crazyfliecontrol/bootloader/FirmwareDownloader.java",
+        "action": "edit",
+        "symbols": [
+          "FirmwareDownloader.downloadUrl"
+        ],
+        "evidence": "Planned from v2 claims: C-003, C-005, C-006"
+      }
+    ],
+    "unresolved_relations": [
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The source establishes that the factory configures HTTPS download paths, but does not establish provider-supported protocols, effective enabled protocols, completed handshake protocols, or endpoint compatibility after legacy-protocol removal."
+      },
+      {
+        "kind": "external_protocol",
+        "blocking_for_generation": false,
+        "blocking_for_publication": true,
+        "description": "The source-level SSLContext algorithm remains \"TLS\" under the authorized forward-compatible strategy; analyzer acceptance must be validated after the change rather than assumed."
+      }
+    ]
+  },
+  "issue_candidate": {
+    "eligible": false,
+    "title": "",
+    "finding_summary": "",
+    "why_no_pr": "",
+    "maintainer_question": "",
+    "proposed_next_step": ""
+  },
+  "v2": {
+    "evidence_packet_sha256": "25a8bee747a5d1909265a4ba1daf82929316b5c949d588febea8ea63c9bc7b31",
+    "claims": [
+      {
+        "claim_id": "C-001",
+        "statement": "In TLSSocketFactory.<init>, the resolved javax.net.ssl.SSLContext call is SSLContext.getInstance(\"TLS\").",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C-002",
+        "statement": "The constructor invokes context.init(null, null, null) after obtaining the context and assigns context.getSocketFactory() to internalSSLSocketFactory.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C-003",
+        "statement": "Each shown TLSSocketFactory.createSocket overload delegates to internalSSLSocketFactory.createSocket and passes the result to enableTLSOnSocket; when that result is non-null and an SSLSocket, enableTLSOnSocket calls setEnabledProtocols with exactly {\"TLSv1.1\", \"TLSv1.2\"}.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001"
+        ]
+      },
+      {
+        "claim_id": "C-004",
+        "statement": "The source-level SSLContext algorithm literal \"TLS\" and the source-level socket protocol array {\"TLSv1.1\", \"TLSv1.2\"} are separate configuration points; neither establishes an actually negotiated protocol.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "WEB-002",
+          "WEB-003"
+        ]
+      },
+      {
+        "claim_id": "C-005",
+        "statement": "FirmwareDownloader.downloadUrl and BootloaderActivity.DownloadTask.downloadFile each construct TLSSocketFactory, install it with HttpsURLConnection.setDefaultSSLSocketFactory, and then create an HttpsURLConnection for HTTPS download activity.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-003",
+          "SRC-004",
+          "WEB-006"
+        ]
+      },
+      {
+        "claim_id": "C-006",
+        "statement": "The examined bootloader paths use this HTTPS transport for release metadata retrieval and firmware-file download activity; the downloaded firmware path writes a file before the bootloader workflow proceeds after a successful download result.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-003",
+          "SRC-004"
+        ]
+      },
+      {
+        "claim_id": "C-007",
+        "statement": "TLSv1.1 is explicitly present in the socket enabled-protocol array, and TLS 1.1 is deprecated by RFC 8996.",
+        "epistemic_status": "confirmed",
+        "evidence_ids": [
+          "SRC-001",
+          "WEB-008"
+        ]
+      },
+      {
+        "claim_id": "C-008",
+        "statement": "The supplied evidence does not establish the JSSE provider, runtime-supported protocols, effective enabled protocols, handshake completion, peer identity, certificate-validation outcome, hostname-verification behavior, or negotiated protocol for any connection.",
+        "epistemic_status": "unknown",
+        "evidence_ids": [
+          "WEB-002",
+          "WEB-003"
+        ]
+      }
+    ],
+    "adjudication": {
+      "cause_status": "confirmed",
+      "confirmed_cause": "The reported detector predicate is triggered because TLSSocketFactory.<init> calls SSLContext.getInstance(\"TLS\"). Separately, its socket configuration explicitly sets enabled protocols to TLSv1.1 and TLSv1.2.",
+      "detector_violation": "confirmed",
+      "runtime_security_impact": "not_established",
+      "compatibility_status": "regression_risk",
+      "scope_status": "complete",
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "decision_claim_ids": [
+        "C-001",
+        "C-003",
+        "C-005",
+        "C-006"
+      ],
+      "blocking_for_generation": [],
+      "blocking_for_publication": [
+        {
+          "kind": "runtime_and_endpoint_validation",
+          "description": "The source establishes that the factory configures HTTPS download paths, but does not establish provider-supported protocols, effective enabled protocols, completed handshake protocols, or endpoint compatibility after legacy-protocol removal.",
+          "supporting_claim_ids": [
+            "C-003",
+            "C-005",
+            "C-006"
+          ]
+        },
+        {
+          "kind": "analyzer_acceptance",
+          "description": "The source-level SSLContext algorithm remains \"TLS\" under the authorized forward-compatible strategy; analyzer acceptance must be validated after the change rather than assumed.",
+          "supporting_claim_ids": [
+            "C-001"
+          ]
+        }
+      ],
+      "generation_status": "supported_for_review",
+      "publication_status": "blocked",
+      "required_edit_categories": [
+        "Socket-layer protocol filtering that starts from provider-enabled protocols and removes only explicit legacy SSL/TLSv1/TLSv1.0/TLSv1.1 names",
+        "Fail-closed handling when filtering leaves no enabled protocol",
+        "TLS protocol-filtering unit tests",
+        "Preservation of existing trust-manager, certificate-validation, and hostname-verification behavior"
+      ],
+      "required_tests": [
+        "Verify SSL variants, TLSv1, TLSv1.0, and TLSv1.1 names are removed from an initially enabled protocol set.",
+        "Verify TLSv1.2 and TLSv1.3 remain when initially enabled.",
+        "Verify an unknown future TLS protocol name remains enabled.",
+        "Verify filtering fails closed when no acceptable protocol remains.",
+        "Validate affected release-metadata and firmware-download connections against supported runtime/provider and endpoint combinations before publication.",
+        "Rerun the applicable analyzer on the generated change to determine whether the literal-based diagnostic remains."
+      ],
+      "forward_compatibility_strategy": "Retain the provider-selected generic TLS SSLContext. At the created SSLSocket layer, obtain the provider-enabled protocol set, remove only explicit legacy SSL variants and TLSv1/TLSv1.0/TLSv1.1 names, retain TLSv1.2, TLSv1.3, and unknown future TLS names that were already enabled, and fail closed if no acceptable protocol remains. Do not construct a closed contemporary-version allowlist.",
+      "authorized_behavior_change": {
+        "authorized": true,
+        "description": "A signature-preserving internal transport change is authorized to prevent explicit legacy-protocol enablement while preserving provider-selected generic TLS context behavior and leaving trust, certificate validation, and hostname verification unchanged.",
+        "policy_reference": "case_policy.strategy; case_policy.consumer_scope; case_policy.forbidden_changes"
+      },
+      "review_assumptions": [
+        "The bounded source and resolved caller scope is sufficient for a local factory and test change, but publication requires runtime/provider and endpoint compatibility validation.",
+        "The confirmed detector violation is a source-literal violation; it does not establish an actually negotiated legacy TLS protocol.",
+        "Because the generic SSLContext literal is intentionally retained for forward compatibility, detector silence must not be claimed without an analyzer rerun."
+      ]
+    },
+    "patch_plan": {
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "required_edits": [
+        {
+          "source_file_path": "src/se/bitcraze/crazyfliecontrol/bootloader/TLSSocketFactory.java",
+          "symbol": "TLSSocketFactory.enableTLSOnSocket and a private protocol-filtering helper",
+          "reason": "Replace the fixed enabled-protocol array with filtering derived from SSLSocket.getEnabledProtocols(). Remove only explicit legacy SSL-family names and TLSv1, TLSv1.0, and TLSv1.1; retain provider-enabled TLSv1.2, TLSv1.3, and unknown future protocol names. Fail closed with an SSL/IO failure when filtering leaves no enabled protocol. Retain SSLContext.getInstance(\"TLS\"), context initialization, existing socket-factory delegation, and trust/certificate/hostname-verification behavior.",
+          "create_new_file": false,
+          "edit_category": "Socket-layer protocol filtering and fail-closed handling",
+          "supporting_claim_ids": [
+            "C-001",
+            "C-002",
+            "C-003",
+            "C-004",
+            "C-007",
+            "C-008"
+          ]
+        },
+        {
+          "source_file_path": "src/se/bitcraze/crazyfliecontrol/bootloader/BootloaderActivity.java",
+          "symbol": "BootloaderActivity.DownloadTask.downloadFile",
+          "reason": "Apply the existing TLSSocketFactory to the affected HttpsURLConnection instance rather than changing trust or verification behavior. Preserve the download flow and ensure the hardened socket-layer behavior is scoped to the release/firmware HTTPS connection that uses this factory.",
+          "create_new_file": false,
+          "edit_category": "Connection-scoped HTTPS socket-factory installation",
+          "supporting_claim_ids": [
+            "C-003",
+            "C-005",
+            "C-006"
+          ]
+        },
+        {
+          "source_file_path": "src/se/bitcraze/crazyfliecontrol/bootloader/FirmwareDownloader.java",
+          "symbol": "FirmwareDownloader.downloadUrl",
+          "reason": "Apply the existing TLSSocketFactory to the affected HttpsURLConnection instance, preserving the metadata-download flow while using the hardened socket-layer protocol filtering for this HTTPS connection.",
+          "create_new_file": false,
+          "edit_category": "Connection-scoped HTTPS socket-factory installation",
+          "supporting_claim_ids": [
+            "C-003",
+            "C-005",
+            "C-006"
+          ]
+        }
+      ],
+      "required_tests": [],
+      "behavioral_invariants": [
+        "Keep the provider-selected generic TLS SSLContext algorithm and its existing initialization behavior unchanged.",
+        "Derive enabled protocols only from SSLSocket.getEnabledProtocols(); do not enable a protocol disabled by the provider.",
+        "Remove explicit SSL-family legacy protocol names and TLSv1, TLSv1.0, and TLSv1.1 from the provider-enabled protocol set.",
+        "Retain provider-enabled TLSv1.2, TLSv1.3, and previously enabled unknown future protocol names.",
+        "Fail closed when no acceptable enabled protocol remains; do not permit a connection to proceed using an explicitly removed legacy protocol.",
+        "Preserve TLSSocketFactory public signatures, internal socket-factory delegation, trust-manager behavior, certificate validation, hostname verification, and release-metadata and firmware-download workflow semantics.",
+        "Do not claim a negotiated protocol, endpoint compatibility, or analyzer silence without post-generation validation."
+      ],
+      "allowed_apis": [
+        "javax.net.ssl.SSLContext.getInstance(\"TLS\")",
+        "javax.net.ssl.SSLContext.init(null, null, null)",
+        "javax.net.ssl.SSLSocket.getEnabledProtocols()",
+        "javax.net.ssl.SSLSocket.setEnabledProtocols(String[])",
+        "An SSL/IO exception type to terminate socket creation when filtering yields no acceptable protocol",
+        "javax.net.ssl.HttpsURLConnection.setSSLSocketFactory(javax.net.ssl.SSLSocketFactory)"
+      ],
+      "forbidden_changes": [
+        "Do not replace the generic context with TLSv1.2 or TLSv1.3.",
+        "Do not introduce a closed TLSv1.2/TLSv1.3 allowlist.",
+        "Do not enable protocols absent from the provider-enabled protocol set.",
+        "Do not change trust managers, certificate validation, hostname verification, or download workflow behavior.",
+        "Do not add a test file because no established test source root is present in the manifest.",
+        "Do not claim that retaining SSLContext.getInstance(\"TLS\") silences the literal-based diagnostic."
+      ],
+      "generation_blockers": [],
+      "publication_blockers": [
+        "Validate release-metadata retrieval and firmware-download HTTPS connections across supported runtime/provider and endpoint combinations after legacy-protocol removal; the available source does not establish provider capabilities, effective enabled protocols, completed handshakes, or endpoint compatibility. Supporting claims: C-003, C-005, C-006, C-008.",
+        "Obtain and run protocol-filtering unit coverage in an authorized test source root before publication: removal of SSL variants, TLSv1, TLSv1.0, and TLSv1.1; retention of TLSv1.2 and TLSv1.3; retention of an unknown future TLS name; and fail-closed behavior for an all-legacy enabled set. No such root is present in the current manifest.",
+        "Rerun the applicable analyzer on the generated change. The authorized forward-compatible design intentionally retains SSLContext.getInstance(\"TLS\"), so literal-based analyzer acceptance cannot be assumed. Supporting claim: C-001."
+      ]
+    }
+  }
+}

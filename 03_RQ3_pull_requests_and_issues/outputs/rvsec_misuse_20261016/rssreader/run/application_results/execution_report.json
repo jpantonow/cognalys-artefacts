@@ -1,0 +1,266 @@
+{
+  "execution_timestamp": "2026-10-16T08:51:50.089515+00:00",
+  "workflow_status": "SUCCESS",
+  "execution_time_seconds": 6.894467,
+  "config": {
+    "error_solutions_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_misuse_20261016/rssreader/run/error_solutions",
+    "cloned_projects_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_misuse_20261016/rssreader/clones",
+    "output_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_misuse_20261016/rssreader/run/application_results",
+    "worktrees_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees",
+    "save_backups": true,
+    "backup_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_misuse_20261016/rssreader/run/application_results/method_backups",
+    "dry_run": false,
+    "max_solutions": 0,
+    "git_user_name": "jpantonow",
+    "git_user_email": "jpantonow@gmail.com"
+  },
+  "total_solutions": 1,
+  "results": {
+    "successfully_applied": 1,
+    "failed": 0,
+    "dry_run": 0,
+    "review_only_not_applied": 0,
+    "not_applicable_to_base_branch": 0
+  },
+  "per_solution_details": [
+    {
+      "apk_name": "livio.rssreader.debug_120.apk",
+      "method_name": "writeFile",
+      "csv_class": "tools.FileManager",
+      "source_file": "app/src/main/java/tools/FileManager.java",
+      "spec": "MessageDigestSpec",
+      "error_message": "the observed call sequence is not one MessageDigestSpec accepts, after a creation the specification refused",
+      "tool": "ape:sata",
+      "repository_guidance": [],
+      "branch_policy": {},
+      "compatibility_policy": {},
+      "migration_assessment": {
+        "usage_kind": "external_contract",
+        "evidence": [
+          "FileManager.writeFile constructs a java.security.MessageDigest with the literal algorithm name MD5, updates it with UTF-8 bytes of content, and Base64-encodes the completed digest.",
+          "The MD5 literal used by FileManager.writeFile does not meet the MessageDigestSpec acquisition allow-list of SHA-256, SHA-384, and SHA-512.",
+          "The target method's source-level MessageDigest operation order is acquisition, update, and digest completion.",
+          "FileManager.readFile recomputes the same MD5-and-Base64 checksum format for restored text and accepts the text for decoding only when it equals the stored checksum.",
+          "Changing the digest algorithm preserves compatibility with existing backup records or with every consumer of those records."
+        ],
+        "legacy_compatibility_required": true,
+        "safe_strategy": "Replace MD5 with SHA-256 for newly written checksum records in both writeFile and readFile. Make the checksum algorithm/version explicit in the persisted representation for future records rather than relying on digest length. A reviewer must decide whether unversioned MD5 records may be retired or require an externally coordinated migration; retaining an MD5 verification fallback would leave the rule predicate in patched source.",
+        "policy_authorized": false
+      },
+      "publication_considerations": [
+        {
+          "category": "compatibility_contract",
+          "description": "A reviewer must decide the compatibility policy for existing MD5 checksum records and any external readers before publishing a format-changing patch. Gradle compilation, unit tests, and source rechecking cannot establish that an unknown persisted or external consumer accepts the new representation.",
+          "kind": "persisted_checksum_format_policy",
+          "supporting_claim_ids": [
+            "CLM-001",
+            "CLM-004",
+            "CLM-006"
+          ]
+        },
+        {
+          "category": "runtime_behavior",
+          "description": "The review must verify that SHA-256 is available from the configured Android providers on all supported deployed devices. The pipeline does not run on devices or exercise Android runtime providers.",
+          "kind": "android_digest_provider_availability",
+          "supporting_claim_ids": [
+            "CLM-002"
+          ]
+        }
+      ],
+      "digest_contract_assessment": {
+        "security_relevance": "not_established",
+        "contract_kind": "internal",
+        "expected_digest_source": "Evidence IDs: SRC-001, SPEC-001",
+        "backend_repository_available": false,
+        "backend_change_required": false,
+        "client_only_change_safe": false,
+        "rollout_strategy": "",
+        "pull_request_note": ""
+      },
+      "review_assumptions": [
+        "The required reviewer-approved compatibility policy permits writing checksum records as `SHA-256:v1:<base64-digest>` and retiring unversioned legacy MD5 checksum records.",
+        "Unversioned legacy records that otherwise have the current three-line MIME type/checksum/content layout must be rejected with `unsupported legacy checksum`; no MD5 verification or automatic migration is permitted in FileManager.",
+        "The supplied instruction that persisted file-format behavior is outside the authorized change conflicts with the target plan's explicit versioned-representation requirement. This draft is therefore conditional on explicit reviewer approval of that planned persisted-format migration."
+      ],
+      "review_blockers": [],
+      "required_tests": [
+        "Verify through an available project or external test harness that writeFile and readFile round-trip a record using the `SHA-256:v1:<base64-digest>` representation.",
+        "Verify that an unversioned legacy MD5-format checksum record returns `unsupported legacy checksum` and does not decode its payload or acquire an MD5 MessageDigest.",
+        "Run the patched module Gradle build, unit-test task, and androidTest-source compilation.",
+        "Run a deterministic source-level recheck confirming no MD5 MessageDigest acquisition remains in FileManager checksum paths."
+      ],
+      "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+      "manual_review_required": true,
+      "auto_apply": false,
+      "publication_allowed": false,
+      "publication_status": "blocked",
+      "semantic_validation": {
+        "status": "valid",
+        "errors": [],
+        "warnings": []
+      },
+      "fix_scope": "validation_only",
+      "status": "SUCCESS",
+      "error": null,
+      "original_method_body": "    private String readFile(InputStream is, boolean onlyNewMode) throws IOException, NoSuchAlgorithmException, JSONException {\n        String error;\n        BufferedReader br = new BufferedReader(new InputStreamReader(new GZIPInputStream(new BufferedInputStream(is))));\n        String restore = br.readLine();\n        if (debug)\n            Log.d(tag, \"readFile:\"+restore);\n        if (fileHandler.getMimeType().equals(restore)) {\n            String checksum = br.readLine();\n            restore = br.readLine();\n            br.close();\n\n            MessageDigest digester = MessageDigest.getInstance(\"MD5\");\n            digester.update(restore.getBytes(StandardCharsets.UTF_8));\n            String digest = Base64.encodeToString(digester.digest(), Base64.NO_WRAP + Base64.NO_PADDING);\n\n            if (checksum.equals(digest)) {\n                if (fileHandler.decodeFile(restore)) {//twin\n                    Toast.makeText(mActivity, mActivity.getString(backupMode ? R.string.msg_restore_ok : R.string.msg_import_ok), Toast.LENGTH_SHORT).show();\n                    return null;\n                } else error = \"invalid mimetype\";\n            } else {\n                error = \"invalid checksum\";\n            }\n        } else if (!onlyNewMode) {//in case of backup, use old mode as fallback\n            br.close();\n            if (fileHandler.decodeFile(restore)) {//twin\n                Toast.makeText(mActivity, mActivity.getString(backupMode ? R.string.msg_restore_ok : R.string.msg_import_ok), Toast.LENGTH_SHORT).show();\n                return null;\n            } else error = \"invalid mimetype\";\n        } else {\n            br.close();\n            error = \"invalid mimetype\";\n        }\n        return error;\n    }\n\n    private static void writeFile(GZIPOutputStream ostream, String content, String mimetype) throws NoSuchAlgorithmException, IOException {\n        MessageDigest digester = MessageDigest.getInstance(\"MD5\");\n        digester.update(content.getBytes(StandardCharsets.UTF_8));\n        String digest = Base64.encodeToString(digester.digest(), Base64.NO_WRAP + Base64.NO_PADDING);\n\n        ostream.write(mimetype.getBytes(StandardCharsets.UTF_8));\n        ostream.write(EOL.getBytes(StandardCharsets.UTF_8));\n        ostream.write(digest.getBytes(StandardCharsets.UTF_8));\n        ostream.write(EOL.getBytes(StandardCharsets.UTF_8));\n        ostream.write(content.getBytes(StandardCharsets.UTF_8));\n    }",
+      "corrected_method_body": "    private String readFile(InputStream is, boolean onlyNewMode) throws IOException, NoSuchAlgorithmException, JSONException {\n        String error;\n        BufferedReader br = new BufferedReader(new InputStreamReader(new GZIPInputStream(new BufferedInputStream(is))));\n        String restore = br.readLine();\n        if (debug)\n            Log.d(tag, \"readFile:\"+restore);\n        if (fileHandler.getMimeType().equals(restore)) {\n            String checksum = br.readLine();\n            restore = br.readLine();\n            br.close();\n\n            if (checksum == null || restore == null) {\n                error = \"invalid checksum\";\n            } else if (!checksum.startsWith(CHECKSUM_RECORD_PREFIX)) {\n                error = \"unsupported legacy checksum\";\n            } else if (checksum.length() == CHECKSUM_RECORD_PREFIX.length()) {\n                error = \"invalid checksum\";\n            } else {\n                MessageDigest digester = MessageDigest.getInstance(CHECKSUM_ALGORITHM);\n                digester.update(restore.getBytes(StandardCharsets.UTF_8));\n                String digest = Base64.encodeToString(digester.digest(), Base64.NO_WRAP + Base64.NO_PADDING);\n                String expectedChecksum = CHECKSUM_RECORD_PREFIX + digest;\n\n                if (MessageDigest.isEqual(checksum.getBytes(StandardCharsets.UTF_8),\n                        expectedChecksum.getBytes(StandardCharsets.UTF_8))) {\n                    if (fileHandler.decodeFile(restore)) {//twin\n                        Toast.makeText(mActivity, mActivity.getString(backupMode ? R.string.msg_restore_ok : R.string.msg_import_ok), Toast.LENGTH_SHORT).show();\n                        return null;\n                    } else error = \"invalid mimetype\";\n                } else {\n                    error = \"invalid checksum\";\n                }\n            }\n        } else if (!onlyNewMode) {//in case of backup, use old mode as fallback\n            br.close();\n            if (fileHandler.decodeFile(restore)) {//twin\n                Toast.makeText(mActivity, mActivity.getString(backupMode ? R.string.msg_restore_ok : R.string.msg_import_ok), Toast.LENGTH_SHORT).show();\n                return null;\n            } else error = \"invalid mimetype\";\n        } else {\n            br.close();\n            error = \"invalid mimetype\";\n        }\n        return error;\n    }\n\n    private static void writeFile(GZIPOutputStream ostream, String content, String mimetype) throws NoSuchAlgorithmException, IOException {\n        MessageDigest digester = MessageDigest.getInstance(CHECKSUM_ALGORITHM);\n        digester.update(content.getBytes(StandardCharsets.UTF_8));\n        String digest = Base64.encodeToString(digester.digest(), Base64.NO_WRAP + Base64.NO_PADDING);\n        String checksum = CHECKSUM_RECORD_PREFIX + digest;\n\n        ostream.write(mimetype.getBytes(StandardCharsets.UTF_8));\n        ostream.write(EOL.getBytes(StandardCharsets.UTF_8));\n        ostream.write(checksum.getBytes(StandardCharsets.UTF_8));\n        ostream.write(EOL.getBytes(StandardCharsets.UTF_8));\n        ostream.write(content.getBytes(StandardCharsets.UTF_8));\n    }",
+      "finding_id": "e6413a8ebbe9",
+      "branch": "fix/writefile-messagedigestspec-e6413a8ebbe9-55c0864689",
+      "base_branch": "main",
+      "base_commit": "2ab2e69dd82eb55c87fb8f6181e8725ba50d3744",
+      "solution_revision": "55c0864689",
+      "worktree_attempt": 1,
+      "orphaned_worktree_paths": [],
+      "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/livio.rssreader.debug_120.apk/e6413a8ebbe9/55c0864689",
+      "base_repository_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_misuse_20261016/rssreader/clones/livio.rssreader.debug_120.apk",
+      "coordinated_edits": [
+        {
+          "source_file": "app/src/main/java/tools/FileManager.java",
+          "symbol": "tools.FileManager checksum record constants",
+          "edit_kind": "constant",
+          "original_code": "    private final static String EOL = \"\\r\\n\"; //DO NOT CHANGE\n    private static String debug_info = null; // used to show debug info in Credits hidden information",
+          "corrected_code": "    private final static String EOL = \"\\r\\n\"; //DO NOT CHANGE\n    private static final String CHECKSUM_ALGORITHM = \"SHA-256\";\n    private static final String CHECKSUM_RECORD_PREFIX = CHECKSUM_ALGORITHM + \":v1:\";\n    private static String debug_info = null; // used to show debug info in Credits hidden information",
+          "reason": "Defines the approved digest algorithm and an explicit algorithm/version prefix for newly persisted checksum records without changing the public FileManager API."
+        },
+        {
+          "source_file": "app/src/main/java/tools/FileManager.java",
+          "symbol": "tools.FileManager.writeFile and tools.FileManager.readFile",
+          "edit_kind": "method",
+          "original_code": "    private String readFile(InputStream is, boolean onlyNewMode) throws IOException, NoSuchAlgorithmException, JSONException {\n        String error;\n        BufferedReader br = new BufferedReader(new InputStreamReader(new GZIPInputStream(new BufferedInputStream(is))));\n        String restore = br.readLine();\n        if (debug)\n            Log.d(tag, \"readFile:\"+restore);\n        if (fileHandler.getMimeType().equals(restore)) {\n            String checksum = br.readLine();\n            restore = br.readLine();\n            br.close();\n\n            MessageDigest digester = MessageDigest.getInstance(\"MD5\");\n            digester.update(restore.getBytes(StandardCharsets.UTF_8));\n            String digest = Base64.encodeToString(digester.digest(), Base64.NO_WRAP + Base64.NO_PADDING);\n\n            if (checksum.equals(digest)) {\n                if (fileHandler.decodeFile(restore)) {//twin\n                    Toast.makeText(mActivity, mActivity.getString(backupMode ? R.string.msg_restore_ok : R.string.msg_import_ok), Toast.LENGTH_SHORT).show();\n                    return null;\n                } else error = \"invalid mimetype\";\n            } else {\n                error = \"invalid checksum\";\n            }\n        } else if (!onlyNewMode) {//in case of backup, use old mode as fallback\n            br.close();\n            if (fileHandler.decodeFile(restore)) {//twin\n                Toast.makeText(mActivity, mActivity.getString(backupMode ? R.string.msg_restore_ok : R.string.msg_import_ok), Toast.LENGTH_SHORT).show();\n                return null;\n            } else error = \"invalid mimetype\";\n        } else {\n            br.close();\n            error = \"invalid mimetype\";\n        }\n        return error;\n    }\n\n    private static void writeFile(GZIPOutputStream ostream, String content, String mimetype) throws NoSuchAlgorithmException, IOException {\n        MessageDigest digester = MessageDigest.getInstance(\"MD5\");\n        digester.update(content.getBytes(StandardCharsets.UTF_8));\n        String digest = Base64.encodeToString(digester.digest(), Base64.NO_WRAP + Base64.NO_PADDING);\n\n        ostream.write(mimetype.getBytes(StandardCharsets.UTF_8));\n        ostream.write(EOL.getBytes(StandardCharsets.UTF_8));\n        ostream.write(digest.getBytes(StandardCharsets.UTF_8));\n        ostream.write(EOL.getBytes(StandardCharsets.UTF_8));\n        ostream.write(content.getBytes(StandardCharsets.UTF_8));\n    }",
+          "corrected_code": "    private String readFile(InputStream is, boolean onlyNewMode) throws IOException, NoSuchAlgorithmException, JSONException {\n        String error;\n        BufferedReader br = new BufferedReader(new InputStreamReader(new GZIPInputStream(new BufferedInputStream(is))));\n        String restore = br.readLine();\n        if (debug)\n            Log.d(tag, \"readFile:\"+restore);\n        if (fileHandler.getMimeType().equals(restore)) {\n            String checksum = br.readLine();\n            restore = br.readLine();\n            br.close();\n\n            if (checksum == null || restore == null) {\n                error = \"invalid checksum\";\n            } else if (!checksum.startsWith(CHECKSUM_RECORD_PREFIX)) {\n                error = \"unsupported legacy checksum\";\n            } else if (checksum.length() == CHECKSUM_RECORD_PREFIX.length()) {\n                error = \"invalid checksum\";\n            } else {\n                MessageDigest digester = MessageDigest.getInstance(CHECKSUM_ALGORITHM);\n                digester.update(restore.getBytes(StandardCharsets.UTF_8));\n                String digest = Base64.encodeToString(digester.digest(), Base64.NO_WRAP + Base64.NO_PADDING);\n                String expectedChecksum = CHECKSUM_RECORD_PREFIX + digest;\n\n                if (MessageDigest.isEqual(checksum.getBytes(StandardCharsets.UTF_8),\n                        expectedChecksum.getBytes(StandardCharsets.UTF_8))) {\n                    if (fileHandler.decodeFile(restore)) {//twin\n                        Toast.makeText(mActivity, mActivity.getString(backupMode ? R.string.msg_restore_ok : R.string.msg_import_ok), Toast.LENGTH_SHORT).show();\n                        return null;\n                    } else error = \"invalid mimetype\";\n                } else {\n                    error = \"invalid checksum\";\n                }\n            }\n        } else if (!onlyNewMode) {//in case of backup, use old mode as fallback\n            br.close();\n            if (fileHandler.decodeFile(restore)) {//twin\n                Toast.makeText(mActivity, mActivity.getString(backupMode ? R.string.msg_restore_ok : R.string.msg_import_ok), Toast.LENGTH_SHORT).show();\n                return null;\n            } else error = \"invalid mimetype\";\n        } else {\n            br.close();\n            error = \"invalid mimetype\";\n        }\n        return error;\n    }\n\n    private static void writeFile(GZIPOutputStream ostream, String content, String mimetype) throws NoSuchAlgorithmException, IOException {\n        MessageDigest digester = MessageDigest.getInstance(CHECKSUM_ALGORITHM);\n        digester.update(content.getBytes(StandardCharsets.UTF_8));\n        String digest = Base64.encodeToString(digester.digest(), Base64.NO_WRAP + Base64.NO_PADDING);\n        String checksum = CHECKSUM_RECORD_PREFIX + digest;\n\n        ostream.write(mimetype.getBytes(StandardCharsets.UTF_8));\n        ostream.write(EOL.getBytes(StandardCharsets.UTF_8));\n        ostream.write(checksum.getBytes(StandardCharsets.UTF_8));\n        ostream.write(EOL.getBytes(StandardCharsets.UTF_8));\n        ostream.write(content.getBytes(StandardCharsets.UTF_8));\n    }",
+          "reason": "Preserves the existing writeFile/readFile entry points and digest acquisition-update-digest order while using SHA-256. New records carry an explicit SHA-256/v1 representation. readFile validates the representation and checksum before decodeFile, and explicitly rejects unversioned legacy records without an MD5 MessageDigest acquisition."
+        }
+      ],
+      "changed_files": [
+        "app/src/main/java/tools/FileManager.java"
+      ],
+      "quality_score": 90,
+      "explanation": "<!-- pr-title: Use SHA-256 checksums for FileManager records -->\nI found that FileManager’s checksum flow acquired an MD5 `MessageDigest` before updating it and producing a digest. Although the update and digest calls were in the expected order, MD5 is not an accepted algorithm for creating the digest.\n\nI changed FileManager to use SHA-256 and added a `SHA-256:v1:` prefix to newly persisted checksum records. `readFile` now validates the record format and checksum before decoding, and rejects unversioned legacy checksums without acquiring an MD5 digest. This keeps the existing FileManager entry points and digest call order intact while making the stored checksum format explicit.",
+      "applied_timestamp": "2026-10-16T08:51:50.086674+00:00",
+      "build_validation": {
+        "status": "success",
+        "task": "assembleDebug",
+        "return_code": 0,
+        "reason": "",
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_misuse_20261016/rssreader/run/application_results/build_validation/e6413a8ebbe9/production/logs/projects/55c0864689.log",
+        "finding_id": "e6413a8ebbe9",
+        "worktree_path": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/livio.rssreader.debug_120.apk/e6413a8ebbe9/55c0864689",
+        "failure_attribution": "",
+        "unselected_flavor": "",
+        "compiler_diagnostics": [],
+        "baseline_compiler_diagnostics": [],
+        "new_compiler_diagnostics": [],
+        "failing_tests": [],
+        "baseline_failing_tests": [],
+        "new_failing_tests": [],
+        "phases": {
+          "production": {
+            "project_name": "55c0864689",
+            "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/livio.rssreader.debug_120.apk/e6413a8ebbe9/55c0864689",
+            "gradle_root": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/livio.rssreader.debug_120.apk/e6413a8ebbe9/55c0864689",
+            "task": "assembleDebug",
+            "status": "success",
+            "return_code": 0,
+            "duration_seconds": 94.12,
+            "apk_count": 1,
+            "copied_apks": [
+              "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_misuse_20261016/rssreader/run/application_results/build_validation/e6413a8ebbe9/production/apks/55c0864689/app-debug.apk"
+            ],
+            "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_misuse_20261016/rssreader/run/application_results/build_validation/e6413a8ebbe9/production/logs/projects/55c0864689.log",
+            "reason": ""
+          }
+        },
+        "finding_revalidation": {
+          "status": "not_supported",
+          "validation_level": "source_predicate",
+          "analyzer_rerun_required": true,
+          "reason": "detector message has no literal found/allowlist predicate"
+        },
+        "detector_replay": {
+          "outcome": "repaired",
+          "baseline": {
+            "seconds": 1.79,
+            "exit_code": 0,
+            "status": "alert_present",
+            "violations": [
+              {
+                "rule": "message-digest-non-allowlisted-literal-algorithm",
+                "beginline": "553",
+                "endline": "553",
+                "message": "MessageDigest algorithm literal is not SHA-256, SHA-384, or SHA-512",
+                "metadata": {}
+              },
+              {
+                "rule": "message-digest-non-allowlisted-literal-algorithm",
+                "beginline": "579",
+                "endline": "579",
+                "message": "MessageDigest algorithm literal is not SHA-256, SHA-384, or SHA-512",
+                "metadata": {}
+              }
+            ],
+            "rule": "MessageDigestSpec",
+            "method": "writeFile",
+            "match_scope": "method",
+            "method_lines": [
+              578,
+              588
+            ],
+            "matching_violations": [
+              {
+                "rule": "message-digest-non-allowlisted-literal-algorithm",
+                "beginline": "579",
+                "endline": "579",
+                "message": "MessageDigest algorithm literal is not SHA-256, SHA-384, or SHA-512",
+                "metadata": {}
+              }
+            ],
+            "excluded_by_method_conditions": [],
+            "violations_in_file": 2,
+            "detail": "the MessageDigestSpec rule fires in writeFile"
+          },
+          "patched": {
+            "seconds": 2.01,
+            "exit_code": 0,
+            "status": "alert_absent",
+            "violations": [],
+            "rule": "MessageDigestSpec",
+            "method": "writeFile",
+            "match_scope": "method",
+            "method_lines": [
+              590,
+              601
+            ],
+            "matching_violations": [],
+            "excluded_by_method_conditions": [],
+            "violations_in_file": 0,
+            "detail": "the MessageDigestSpec rule does not fire in writeFile"
+          },
+          "detail": "the reported rule fired before the patch and does not fire after it",
+          "detector": {
+            "tool": "semgrep",
+            "version": "1.172.0",
+            "rules": "data/detector_rules/semgrep/MessageDigestSpec.yml",
+            "rules_sha256": "2da80d36f501a65cf0fa8800c2a0912be79108f3ddcddf0c376590a139090a74"
+          }
+        },
+        "patch_correctness": {
+          "verdict": "unverified",
+          "satisfied": [
+            "builds",
+            "violation_reproduced_and_eliminated"
+          ],
+          "missing": [
+            "regression_suite_not_run"
+          ],
+          "contradicted": []
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "build_validation": {
+    "report_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_misuse_20261016/rssreader/run/application_results/build_validation/build_report.json",
+    "projects": 1,
+    "solutions_enriched": 1
+  }
+}

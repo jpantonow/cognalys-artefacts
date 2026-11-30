@@ -1,0 +1,99 @@
+{
+  "finding_id": "ba5c9f8904ed",
+  "worktree_path": "/home/antonow/cognalys_work/tokn_v4/worktrees/me.diamondforge.tokn.debug_22.apk/ba5c9f8904ed/758cab8883",
+  "generated": {
+    "remaining_uncertainties": [],
+    "explanation": "Register a minimal in-memory AndroidKeyStore provider before each fake KeystoreManager is constructed. This lets the superclass initialization complete under Robolectric while preserving the fakes' overridden encryption behavior and existing test intent.",
+    "decision": "REPAIR",
+    "edits": [
+      {
+        "source_file_path": "core/security/src/test/java/me/diamondforge/tokn/security/VaultPasswordManagerTest.kt",
+        "original_code": "import java.util.Base64\n",
+        "occurrences": 1,
+        "corrected_code": "import java.io.InputStream\nimport java.io.OutputStream\nimport java.security.Key\nimport java.security.KeyStoreSpi\nimport java.security.Provider\nimport java.security.Security\nimport java.security.cert.Certificate\nimport java.util.Base64\nimport java.util.Collections\nimport java.util.Date\nimport java.util.Enumeration\n",
+        "reason": "Imports the Java security-provider types required for the test-local AndroidKeyStore implementation used during fake KeystoreManager construction.",
+        "symbol": "VaultPasswordManagerTest imports"
+      },
+      {
+        "source_file_path": "core/security/src/test/java/me/diamondforge/tokn/security/VaultPasswordManagerTest.kt",
+        "original_code": "        fakeKeystore = FakeKeystoreManager(context)\n",
+        "occurrences": 1,
+        "corrected_code": "        fakeKeystore = FakeKeystoreManager(installFakeAndroidKeyStore(context))\n",
+        "reason": "Registers the test-local AndroidKeyStore provider before evaluating the fake subclass constructor, preventing the superclass's eager KeyStore initialization from failing under Robolectric.",
+        "symbol": "VaultPasswordManagerTest.setup"
+      },
+      {
+        "source_file_path": "core/security/src/test/java/me/diamondforge/tokn/security/VaultPasswordManagerTest.kt",
+        "original_code": "        override fun decrypt(encoded: String): ByteArray {\n            require(encoded.startsWith(\"v0:\")) { \"unexpected envelope: $encoded\" }\n            return Base64.getDecoder().decode(encoded.removePrefix(\"v0:\"))\n        }\n    }\n}\n",
+        "occurrences": 1,
+        "corrected_code": "        override fun decrypt(encoded: String): ByteArray {\n            require(encoded.startsWith(\"v0:\")) { \"unexpected envelope: $encoded\" }\n            return Base64.getDecoder().decode(encoded.removePrefix(\"v0:\"))\n        }\n    }\n}\n\ninternal fun installFakeAndroidKeyStore(context: Context): Context {\n    synchronized(Security::class.java) {\n        if (Security.getProvider(FAKE_ANDROID_KEYSTORE_PROVIDER) == null) {\n            Security.addProvider(FakeAndroidKeyStoreProvider())\n        }\n    }\n    return context\n}\n\nprivate const val FAKE_ANDROID_KEYSTORE_PROVIDER = \"TestAndroidKeyStore\"\n\nclass FakeAndroidKeyStoreProvider : Provider(\n    FAKE_ANDROID_KEYSTORE_PROVIDER,\n    1.0,\n    \"In-memory AndroidKeyStore for Robolectric tests\",\n) {\n    init {\n        put(\"KeyStore.AndroidKeyStore\", FakeAndroidKeyStoreSpi::class.java.name)\n    }\n}\n\nclass FakeAndroidKeyStoreSpi : KeyStoreSpi() {\n    override fun engineGetKey(alias: String?, password: CharArray?): Key? = null\n\n    override fun engineGetCertificateChain(alias: String?): Array<Certificate>? = null\n\n    override fun engineGetCertificate(alias: String?): Certificate? = null\n\n    override fun engineGetCreationDate(alias: String?): Date? = null\n\n    override fun engineSetKeyEntry(\n        alias: String?,\n        key: Key?,\n        password: CharArray?,\n        chain: Array<Certificate>?,\n    ) = Unit\n\n    override fun engineSetKeyEntry(\n        alias: String?,\n        key: ByteArray?,\n        chain: Array<Certificate>?,\n    ) = Unit\n\n    override fun engineSetCertificateEntry(alias: String?, cert: Certificate?) = Unit\n\n    override fun engineDeleteEntry(alias: String?) = Unit\n\n    override fun engineAliases(): Enumeration<String> = Collections.emptyEnumeration()\n\n    override fun engineContainsAlias(alias: String?): Boolean = false\n\n    override fun engineSize(): Int = 0\n\n    override fun engineIsKeyEntry(alias: String?): Boolean = false\n\n    override fun engineIsCertificateEntry(alias: String?): Boolean = false\n\n    override fun engineGetCertificateAlias(cert: Certificate?): String? = null\n\n    override fun engineStore(stream: OutputStream?, password: CharArray?) = Unit\n\n    override fun engineLoad(stream: InputStream?, password: CharArray?) = Unit\n}\n",
+        "reason": "Adds a test-only no-op KeyStore provider in the security test package. It implements only the initialization surface needed by KeystoreManager; the existing fake subclasses continue to provide all encryption and passphrase behavior exercised by these tests.",
+        "symbol": "installFakeAndroidKeyStore"
+      },
+      {
+        "source_file_path": "core/security/src/test/java/me/diamondforge/tokn/security/vault/VaultManagerTest.kt",
+        "original_code": "        fakeKeystore = FakeKeystoreManager(context)\n",
+        "occurrences": 1,
+        "corrected_code": "        fakeKeystore = FakeKeystoreManager(me.diamondforge.tokn.security.installFakeAndroidKeyStore(context))\n",
+        "reason": "Ensures the shared test-local AndroidKeyStore provider is installed before the VaultManager test fake invokes KeystoreManager's eager superclass initialization, without adding KeystoreManager test infrastructure to this vault test package.",
+        "symbol": "VaultManagerTest.setup"
+      }
+    ]
+  },
+  "applied_edits": [],
+  "rejected_attempts": [
+    {
+      "generated": {
+        "remaining_uncertainties": [],
+        "explanation": "The test fakes subclass KeystoreManager, whose eager AndroidKeyStore initialization runs before overridden fake methods can be used. Allocate the fake test doubles without invoking that superclass constructor, while retaining their overridden in-memory behavior.",
+        "decision": "REPAIR",
+        "edits": [
+          {
+            "source_file_path": "core/security/src/test/java/me/diamondforge/tokn/security/VaultPasswordManagerTest.kt",
+            "original_code": "import java.util.Base64\n",
+            "occurrences": 1,
+            "corrected_code": "import java.util.Base64\nimport sun.misc.Unsafe\n",
+            "reason": "Imports Unsafe for allocating the in-memory KeystoreManager test double without triggering KeystoreManager's unsupported AndroidKeyStore constructor initialization.",
+            "symbol": "VaultPasswordManagerTest imports"
+          },
+          {
+            "source_file_path": "core/security/src/test/java/me/diamondforge/tokn/security/VaultPasswordManagerTest.kt",
+            "original_code": "    @Before\n    fun setup() {\n        context = ApplicationProvider.getApplicationContext()\n        clearPrefs()\n        fakeKeystore = FakeKeystoreManager(context)\n        manager = VaultPasswordManager(fakeKeystore, context)\n    }\n",
+            "occurrences": 1,
+            "corrected_code": "    @Before\n    fun setup() {\n        context = ApplicationProvider.getApplicationContext()\n        clearPrefs()\n        fakeKeystore = newFakeKeystore()\n        manager = VaultPasswordManager(fakeKeystore, context)\n    }\n\n    private fun newFakeKeystore(): FakeKeystoreManager {\n        val unsafeField = Unsafe::class.java.getDeclaredField(\"theUnsafe\")\n        unsafeField.isAccessible = true\n        val unsafe = unsafeField.get(null) as Unsafe\n        return FakeKeystoreManager::class.java.cast(\n            unsafe.allocateInstance(FakeKeystoreManager::class.java),\n        )\n    }\n",
+            "reason": "Avoids invoking the KeystoreManager superclass constructor, which eagerly requests the unavailable AndroidKeyStore provider; all methods used by this test double are overridden.",
+            "symbol": "VaultPasswordManagerTest.setup"
+          },
+          {
+            "source_file_path": "core/security/src/test/java/me/diamondforge/tokn/security/VaultPasswordManagerTest.kt",
+            "original_code": "        private val fixedPassphrase = ByteArray(32) { (it + 1).toByte() }\n",
+            "occurrences": 1,
+            "corrected_code": "        private val fixedPassphrase: ByteArray\n            get() = ByteArray(32) { (it + 1).toByte() }\n",
+            "reason": "Unsafe allocation bypasses instance field initializers. A computed deterministic passphrase preserves the fake's stable-copy behavior without requiring constructor execution.",
+            "symbol": "VaultPasswordManagerTest.FakeKeystoreManager.fixedPassphrase"
+          },
+          {
+            "source_file_path": "core/security/src/test/java/me/diamondforge/tokn/security/vault/VaultManagerTest.kt",
+            "original_code": "import java.util.Base64\n",
+            "occurrences": 1,
+            "corrected_code": "import java.util.Base64\nimport sun.misc.Unsafe\n",
+            "reason": "Imports Unsafe for allocating the in-memory KeystoreManager test double without triggering KeystoreManager's unsupported AndroidKeyStore constructor initialization.",
+            "symbol": "VaultManagerTest imports"
+          },
+          {
+            "source_file_path": "core/security/src/test/java/me/diamondforge/tokn/security/vault/VaultManagerTest.kt",
+            "original_code": "    @Before\n    fun setup() {\n        context = ApplicationProvider.getApplicationContext()\n        clearPrefs()\n        fakeKeystore = FakeKeystoreManager(context)\n        session = VaultSession()\n        legacyPassword = VaultPasswordManager(fakeKeystore, context)\n        manager = VaultManager(context, fakeKeystore, session, legacyPassword)\n    }\n",
+            "occurrences": 1,
+            "corrected_code": "    @Before\n    fun setup() {\n        context = ApplicationProvider.getApplicationContext()\n        clearPrefs()\n        fakeKeystore = newFakeKeystore()\n        session = VaultSession()\n        legacyPassword = VaultPasswordManager(fakeKeystore, context)\n        manager = VaultManager(context, fakeKeystore, session, legacyPassword)\n    }\n\n    private fun newFakeKeystore(): FakeKeystoreManager {\n        val unsafeField = Unsafe::class.java.getDeclaredField(\"theUnsafe\")\n        unsafeField.isAccessible = true\n        val unsafe = unsafeField.get(null) as Unsafe\n        return FakeKeystoreManager::class.java.cast(\n            unsafe.allocateInstance(FakeKeystoreManager::class.java),\n        )\n    }\n",
+            "reason": "Avoids invoking the KeystoreManager superclass constructor, which eagerly requests the unavailable AndroidKeyStore provider; all KeystoreManager behavior exercised by these tests is overridden by the fake.",
+            "symbol": "VaultManagerTest.setup"
+          }
+        ]
+      },
+      "error": "repair_violates_semantic_gates:TEST_PLACED_IN_UNRELATED_FILE: core/security/src/test/java/me/diamondforge/tokn/security/vault/VaultManagerTest.kt does not cover KeystoreManager | Create a dedicated test file named after the target (for example KeystoreManagerTest) in the target's package 'me/diamondforge/tokn/security' with edit_kind=create, instead of appendi; TEST_PLACED_IN_UNRELATED_FILE: core/security/src/test/java/me/diamondforge/tokn/security/vault/VaultManagerTest.kt does not cover KeystoreManager | Create a dedicated test file named after the target (for example KeystoreManagerTest) in the target's package 'me/diamondforge/tokn/security' with edit_kind=create, instead of appendi; TEST_IMPORT_NOT_ON_TEST_CLASSPATH: sun.misc.Unsafe; TEST_IMPORT_NOT_ON_TEST_CLASSPATH: sun.misc.Unsafe"
+    }
+  ],
+  "removed_generated_tests": [],
+  "status": "failed",
+  "error": "repair_violates_semantic_gates:TEST_PLACED_IN_UNRELATED_FILE: core/security/src/test/java/me/diamondforge/tokn/security/vault/VaultManagerTest.kt does not cover KeystoreManager | Create a dedicated test file named after the target (for example KeystoreManagerTest) in the target's package 'me/diamondforge/tokn/security' with edit_kind=create, instead of appendi"
+}

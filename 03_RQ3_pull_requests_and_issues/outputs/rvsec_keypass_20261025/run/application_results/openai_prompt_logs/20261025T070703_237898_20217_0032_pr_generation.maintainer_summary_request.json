@@ -1,0 +1,39 @@
+{
+  "trace_version": 2,
+  "call_id": "20261025T070703_237898_20217_0032_pr_generation.maintainer_summary",
+  "parent_call_id": "",
+  "stage": "pr_generation.maintainer_summary",
+  "recorded_at": "2026-10-25T07:07:03",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "pr_maintainer_summary",
+  "json_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "summary": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "title",
+      "summary"
+    ]
+  },
+  "instructions": "You write the title and a short, first-person Markdown summary (2-3 short paragraphs, no headings, under 150 words) for a pull request that a human contributor is opening after personally reviewing this code. Lead with what the code does today, explain the rule it violates in plain language, then say what changed and why it is safe. Do not call it a vulnerability unless the supplied evidence confirms real impact, do not invent impact, and do not describe the work as automated or produced by a pipeline -- write as the person who did the review. Use the words a developer of this app would use: no evidence or claim ids, and none of the words governed, predicate, adjudication, coordinated, finalized, deterministic or fail-closed. The title says what the change does, in the imperative and under 70 characters (e.g. 'Disallow mixed content in the WebViews'), never just 'Fix <method>'.",
+  "input": "Write the pull request summary for this finalized, evidence-grounded fix. Use only the supplied facts; do not add claims unsupported by them. Describe the code in coordinated_edits (original_code -> corrected_code): that is what is published. When rule_accepts is not empty, those are exactly the values the rule accepts: never say it accepts only some of them. stated_after_summary is printed right after your summary; do not repeat it, and when it is not empty keep your summary under 100 words. planned_strategy was written before the edits were validated and may have been revised; where it and the edits differ, the edits are right. The rule is the analysis tool's usage rule named by spec, not something the app or its project requires: never call it the app's requirement or policy. also_resolves lists violations of the same rule in methods this one calls that the same change resolves; say so in a sentence. When problems_with_previous_text is not empty, an earlier text had those problems: write one that has none of them.\n\n{\"error_message\":\"no generator of the key given to Cipher.init was observed\",\"tool\":\"rvsec\",\"spec\":\"CipherSpec\",\"method_name\":\"encrypt\",\"csv_class\":\"com.yogeshpaliyal.common.utils.CryptoManager\",\"confirmed_cause\":\"For the reported required-predicate condition, both Cipher initializations receive `getKey()` output and the detector/runtime evidence records no admitted CrySL key producer for that value. The source confirms two key-source branches—new `KeyGenerator.generateKey()` output and an existing AndroidKeyStore entry—but does not establish why either branch fails the rule's required `generatedKey`-family predicate. Separately, the same Cipher usage violates CipherSpec's transformation constraint because it uses `AES/CBC/PKCS7`.\",\"planned_strategy\":\"Do not blindly replace the current key path to silence the reported producer predicate. First establish the installed KeyGenerator/AndroidKeyStore predicate-producer contract for both `generateKey()` and retrieval of the existing alias. If the independently confirmed CipherSpec transformation violation is remediated, preserve existing ciphertext deliberately through a versioned/self-identifying envelope with legacy decryption or an explicitly approved migration; use an authenticated, nonce-based mode for newly written records rather than pinning behavior to the current CBC/PKCS7 framing.\",\"rule_accepts\":[],\"stated_after_summary\":[],\"problems_with_previous_text\":[],\"also_resolves\":[],\"coordinated_edits\":[{\"source_file_path\":\"common/src/main/java/com/yogeshpaliyal/common/utils/CryptoManager.kt\",\"reason\":\"Makes the AndroidKeyStore key producer explicit and follows the required initialization sequence before key generation. Existing aliases are retrieved without attempting generation, while first use still creates the same persisted `secret` alias.\",\"original_code\":\"    private fun getKey(): SecretKey {\\n        val existingKey = keyStore.getEntry(\\\"secret\\\", null) as? KeyStore.SecretKeyEntry\\n        return existingKey?.secretKey ?: createKey()\\n    }\\n\\n    private fun createKey(): SecretKey {\\n        return KeyGenerator.getInstance(ALGORITHM).apply {\\n            init(\\n                KeyGenParameterSpec.Builder(\\n                    \\\"secret\\\",\\n                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT\\n                )\\n                    .setBlockModes(BLOCK_MODE)\\n                    .setEncryptionPaddings(PADDING)\\n                    .setUserAuthenticationRequired(false)\\n                    .setRandomizedEncryptionRequired(true)\\n                    .build()\\n            )\\n        }.generateKey()\\n    }\\n\",\"corrected_code\":\"    private fun getKey(): SecretKey {\\n        if (keyStore.containsAlias(KEY_ALIAS)) {\\n            return keyStore.getKey(KEY_ALIAS, null) as? SecretKey\\n                ?: throw IllegalStateException(\\\"AndroidKeyStore alias is not an AES secret key\\\")\\n        }\\n        return createKey()\\n    }\\n\\n    private fun createKey(): SecretKey {\\n        return KeyGenerator.getInstance(ALGORITHM, ANDROID_KEY_STORE).apply {\\n            init(\\n                KeyGenParameterSpec.Builder(\\n                    KEY_ALIAS,\\n                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT\\n                )\\n                    .setBlockModes(BLOCK_MODE)\\n                    .setEncryptionPaddings(PADDING)\\n                    .setUserAuthenticationRequired(false)\\n                    .setRandomizedEncryptionRequired(true)\\n                    .build()\\n            )\\n        }.generateKey()\\n    }\\n\"},{\"source_file_path\":\"common/src/main/java/com/yogeshpaliyal/common/utils/CryptoManager.kt\",\"reason\":\"Centralizes the unchanged AndroidKeyStore provider name and persisted key alias so creation and retrieval cannot diverge.\",\"original_code\":\"    companion object {\\n        private const val ALGORITHM = KeyProperties.KEY_ALGORITHM_AES\\n        private const val BLOCK_MODE = KeyProperties.BLOCK_MODE_CBC\\n        private const val PADDING = KeyProperties.ENCRYPTION_PADDING_PKCS7\\n        private const val TRANSFORMATION = \\\"$ALGORITHM/$BLOCK_MODE/$PADDING\\\"\\n    }\\n\",\"corrected_code\":\"    companion object {\\n        private const val ANDROID_KEY_STORE = \\\"AndroidKeyStore\\\"\\n        private const val KEY_ALIAS = \\\"secret\\\"\\n        private const val ALGORITHM = KeyProperties.KEY_ALGORITHM_AES\\n        private const val BLOCK_MODE = KeyProperties.BLOCK_MODE_CBC\\n        private const val PADDING = KeyProperties.ENCRYPTION_PADDING_PKCS7\\n        private const val TRANSFORMATION = \\\"$ALGORITHM/$BLOCK_MODE/$PADDING\\\"\\n    }\\n\"}]}",
+  "context": {
+    "finding_id": "com.yogeshpaliyal.common.utils.CryptoManager:::encrypt:::CipherSpec:::UnsatisfiedConstraint:::no generator of the key given to Cipher.init was observed",
+    "prompt_version": "pr-maintainer-summary-v2"
+  },
+  "input_sha256": "5d93c5b9ff475744cf6e208b5a9bcdfb160f2f76c5c5caebad004cd88dbbf4cc"
+}

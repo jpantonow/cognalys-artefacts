@@ -1,0 +1,225 @@
+{
+  "repository": "../../../../../../home/antonow/cognalys_work/eu_fliegendewurst_triliumdroid/worktrees/eu.fliegendewurst.triliumdroid.debug_24.apk/75875e2caca6/c3cf5a7391",
+  "remote_name": "origin",
+  "remote_url": "https://github.com/FliegendeWurst/TriliumDroid",
+  "repo_host": "github.com",
+  "repo_owner": "FliegendeWurst",
+  "repo_name": "TriliumDroid",
+  "branch": "fix/invokesuspend-keymanagerfactoryspec-75875e2caca6-c3cf5a7391",
+  "base_branch": "master",
+  "base_commit": "e0390a996b7439fa0ef65ac9a3bb90f7cffd7e64",
+  "finding_id": "75875e2caca6",
+  "solution_revision": "c3cf5a7391",
+  "commit_hash": "c9da3caba2223056c0e25623be2479ca29890ce5",
+  "source_file": "app/src/main/kotlin/eu/fliegendewurst/triliumdroid/sync/ConnectionUtil.kt",
+  "spec": "KeyManagerFactorySpec",
+  "method_name": "invokeSuspend",
+  "csv_class": "eu.fliegendewurst.triliumdroid.sync.ConnectionUtil$reset$2",
+  "error_message": "a null KeyStore given to KeyManagerFactory.init requests the platform default key source, whose loading was not observed",
+  "tool": "rvsec",
+  "build_validation": {
+    "status": "success",
+    "task": "assembleDebug",
+    "return_code": 0,
+    "reason": "",
+    "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_eu_fliegendewurst_triliumdroid_20261105/run/application_results/build_validation/75875e2caca6/production/logs/projects/c3cf5a7391.log",
+    "finding_id": "75875e2caca6",
+    "worktree_path": "/home/antonow/cognalys_work/eu_fliegendewurst_triliumdroid/worktrees/eu.fliegendewurst.triliumdroid.debug_24.apk/75875e2caca6/c3cf5a7391",
+    "failure_attribution": "",
+    "unselected_flavor": "",
+    "compiler_diagnostics": [],
+    "baseline_compiler_diagnostics": [],
+    "new_compiler_diagnostics": [],
+    "failing_tests": [],
+    "baseline_failing_tests": [],
+    "new_failing_tests": [],
+    "phases": {
+      "production": {
+        "project_name": "c3cf5a7391",
+        "project_dir": "/home/antonow/cognalys_work/eu_fliegendewurst_triliumdroid/worktrees/eu.fliegendewurst.triliumdroid.debug_24.apk/75875e2caca6/c3cf5a7391",
+        "gradle_root": "/home/antonow/cognalys_work/eu_fliegendewurst_triliumdroid/worktrees/eu.fliegendewurst.triliumdroid.debug_24.apk/75875e2caca6/c3cf5a7391",
+        "task": "assembleDebug",
+        "status": "success",
+        "return_code": 0,
+        "duration_seconds": 109.15,
+        "apk_count": 1,
+        "copied_apks": [
+          "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_eu_fliegendewurst_triliumdroid_20261105/run/application_results/build_validation/75875e2caca6/production/apks/c3cf5a7391/app-debug.apk"
+        ],
+        "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/rvsec_eu_fliegendewurst_triliumdroid_20261105/run/application_results/build_validation/75875e2caca6/production/logs/projects/c3cf5a7391.log",
+        "reason": "",
+        "r8_optimized": false,
+        "git_directory_shim": null
+      }
+    },
+    "detector_replay": {
+      "outcome": "no_detector_coverage",
+      "detector": {
+        "tool": "rvsec"
+      },
+      "detail": "no detector adapter re-runs rvsec and its specification has no Semgrep rule; whether the alert still fires was not checked, and any correctness claim has to rest on other evidence"
+    },
+    "patch_correctness": {
+      "verdict": "unverified",
+      "satisfied": [
+        "builds"
+      ],
+      "missing": [
+        "no_executable_oracle_for_this_detector"
+      ],
+      "contradicted": []
+    }
+  },
+  "manual_review_required": true,
+  "auto_apply": false,
+  "publication_allowed": false,
+  "publishable": false,
+  "preview_status": "REVIEW_ONLY_NOT_PUBLISHABLE",
+  "publication_promoted_after_validation": false,
+  "publication_notes": [
+    "The joint SSLContext finding remains unresolved. A reviewer must establish a factory-produced replacement that preserves system trust, the selected-certificate behavior and the hostname exception before a full fix can be published.",
+    "Run the module build, unit tests, androidTest compilation and a source-level predicate recheck.",
+    "On a device, verify ordinary TLS, selected and rejected certificates, the hostname exception and KeyChain mTLS. Confirm that removing the unused factory does not change connection initialization behavior."
+  ],
+  "publication_verdict_blocks": [
+    "compatibility_contract: A reviewer must establish that the replacement preserves the intended certificate and hostname acceptance behavior rather than silently changing what the app trusts.",
+    "compatibility_contract: A review candidate must preserve the existing system-trust, user-selected certificate, and hostname-exception behavior. If a factory-produced manager cannot preserve it, there is no safe full fix on the present evidence.",
+    "compatibility_contract: compatibility_status is regression_risk: a reviewer confirms the change preserves existing behaviour before publication"
+  ],
+  "repair_behavior_review": null,
+  "repaired_patch_review_blocks": [],
+  "decision_label": "SINGLE_FILE_FIX_PROPOSED_FOR_REVIEW",
+  "original_method_body": "import javax.net.ssl.KeyManagerFactory",
+  "corrected_method_body": "\tprivate suspend fun reset(appContext: Context, done: () -> Unit) = withContext(Dispatchers.IO) {\n\t\tvar clientBuilder = OkHttpClient.Builder()\n\t\t\t.cookieJar(CookieJar())\n\t\t\t// bump timeout from default 10s to 30s\n\t\t\t.readTimeout(30, TimeUnit.SECONDS)\n\n\t\t// mTLS authentication setup\n\t\tvar pk: PrivateKey? = null\n\t\tvar chain: Array<X509Certificate>? = null\n\n\t\tval mTLS = Preferences.mTLS()\n\t\tif (mTLS != null) {\n\t\t\ttry {\n\t\t\t\tpk = KeyChain.getPrivateKey(appContext, mTLS)\n\t\t\t\tchain = KeyChain.getCertificateChain(appContext, mTLS)\n\t\t\t} catch (t: Throwable) {\n\t\t\t\tLog.e(TAG, \"failed to read mTLS key \", t)\n\t\t\t}\n\t\t\tif (pk == null || chain == null) {\n\t\t\t\tLog.e(TAG, \"got null response from KeyChain getPrivateKey or getCertificateChain\")\n\t\t\t}\n\t\t}\n\n\t\t// server certificate validation: the CAs trusted by the system,\n\t\t// plus the server certificate the user chose to trust (e.g. self-signed)\n\t\tvar serverCert: Certificate? = null\n\t\ttry {\n\t\t\tval ks: KeyStore = KeyStore.getInstance(\"AndroidKeyStore\").apply {\n\t\t\t\tload(null)\n\t\t\t}\n\t\t\tserverCert = ks.getCertificate(\"syncServer\")\n\t\t} catch (e: Exception) {\n\t\t\tLog.w(TAG, \"KeyStore error: \", e)\n\t\t}\n\t\tval trustManager =\n\t\t\tSyncTrustManager(SyncTrustManager.systemDefault(), serverCert as? X509Certificate)\n\n\n\t\tval keyManagerFactory =\n\t\t\tKeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())\n\t\tkeyManagerFactory.init(null, null)\n\n\t\tval km = object : X509KeyManager {\n\t\t\toverride fun getClientAliases(\n\t\t\t\tkeyType: String?,\n\t\t\t\tissuers: Array<Principal>\n\t\t\t): Array<String> {\n\t\t\t\treturn if (mTLS != null) {\n\t\t\t\t\tarrayOf(mTLS)\n\t\t\t\t} else {\n\t\t\t\t\tarrayOf()\n\t\t\t\t}\n\t\t\t}\n\n\t\t\toverride fun chooseClientAlias(\n\t\t\t\tkeyType: Array<out String>?,\n\t\t\t\tissuers: Array<out Principal>?,\n\t\t\t\tsocket: Socket?\n\t\t\t): String {\n\t\t\t\treturn mTLS ?: \"\"\n\t\t\t}\n\n\t\t\toverride fun getServerAliases(\n\t\t\t\tkeyType: String?,\n\t\t\t\tissuers: Array<Principal>\n\t\t\t): Array<String> {\n\t\t\t\treturn arrayOf()\n\t\t\t}\n\n\t\t\toverride fun chooseServerAlias(\n\t\t\t\tkeyType: String?,\n\t\t\t\tissuers: Array<Principal>,\n\t\t\t\tsocket: Socket\n\t\t\t): String {\n\t\t\t\treturn \"\"\n\t\t\t}\n\n\t\t\toverride fun getCertificateChain(alias: String?): Array<X509Certificate> {\n\t\t\t\treturn chain ?: emptyArray()\n\t\t\t}\n\n\t\t\toverride fun getPrivateKey(alias: String?): PrivateKey {\n\t\t\t\treturn pk!!\n\t\t\t}\n\t\t}\n\n\t\tval sslContext = SSLContext.getInstance(\"TLS\")\n\t\tsslContext.init(arrayOf(km), arrayOf(trustManager), null)\n\n\t\tclientBuilder = clientBuilder\n\t\t\t.sslSocketFactory(sslContext.socketFactory, trustManager)\n\n\t\tif (serverCert != null) {\n\t\t\t// the trusted certificate may not match the hostname (e.g. self-signed),\n\t\t\t// any other certificate is checked as usual\n\t\t\tval defaultVerifier = HttpsURLConnection.getDefaultHostnameVerifier()\n\t\t\tclientBuilder =\n\t\t\t\tclientBuilder.hostnameVerifier { hostname, session ->\n\t\t\t\t\tsession.peerCertificates.contains(\n\t\t\t\t\t\tserverCert\n\t\t\t\t\t) || defaultVerifier.verify(hostname, session)\n\t\t\t\t}\n\t\t}\n\n\t\t// HTTP Basic Authentication\n\t\tval basicAuthUser = Preferences.basicAuthUser()\n\t\tval basicAuthPassword = Preferences.basicAuthPassword()\n\t\tif (basicAuthUser?.isNotBlank() == true && basicAuthPassword?.isNotBlank() == true) {\n\t\t\tval cred = Credentials.basic(basicAuthUser, basicAuthPassword, Charsets.UTF_8)\n\t\t\tclientBuilder.authenticator { _, response ->\n\t\t\t\tresponse.request.newBuilder().header(\"Authorization\", cred).build()\n\t\t\t}\n\t\t}\n\n\t\tclient = clientBuilder\n\t\t\t.build()\n\t\tdone.invoke()\n\t}",
+  "coordinated_edits": [
+    {
+      "source_file": "app/src/main/kotlin/eu/fliegendewurst/triliumdroid/sync/ConnectionUtil.kt",
+      "symbol": "KeyManagerFactory import",
+      "edit_kind": "delete",
+      "original_code": "import javax.net.ssl.KeyManagerFactory",
+      "corrected_code": "",
+      "reason": "The factory is no longer referenced."
+    },
+    {
+      "source_file": "app/src/main/kotlin/eu/fliegendewurst/triliumdroid/sync/ConnectionUtil.kt",
+      "symbol": "reset",
+      "edit_kind": "delete",
+      "original_code": "\t\tval keyManagerFactory =\n\t\t\tKeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())\n\t\tkeyManagerFactory.init(null, null)",
+      "corrected_code": "",
+      "reason": "The initialized factory's managers are never retrieved or installed."
+    }
+  ],
+  "changed_files": [
+    "app/src/main/kotlin/eu/fliegendewurst/triliumdroid/sync/ConnectionUtil.kt"
+  ],
+  "diff": "diff --git a/app/src/main/kotlin/eu/fliegendewurst/triliumdroid/sync/ConnectionUtil.kt b/app/src/main/kotlin/eu/fliegendewurst/triliumdroid/sync/ConnectionUtil.kt\nindex b0765f7..28b0245 100644\n--- a/app/src/main/kotlin/eu/fliegendewurst/triliumdroid/sync/ConnectionUtil.kt\n+++ b/app/src/main/kotlin/eu/fliegendewurst/triliumdroid/sync/ConnectionUtil.kt\n@@ -38,7 +38,6 @@ import java.util.concurrent.TimeUnit\n import javax.crypto.Mac\n import javax.crypto.spec.SecretKeySpec\n import javax.net.ssl.HttpsURLConnection\n-import javax.net.ssl.KeyManagerFactory\n import javax.net.ssl.SSLContext\n import javax.net.ssl.X509KeyManager\n import kotlin.io.encoding.Base64\n@@ -181,10 +180,6 @@ object ConnectionUtil {\n \t\t\tSyncTrustManager(SyncTrustManager.systemDefault(), serverCert as? X509Certificate)\n \n \n-\t\tval keyManagerFactory =\n-\t\t\tKeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())\n-\t\tkeyManagerFactory.init(null, null)\n-\n \t\tval km = object : X509KeyManager {\n \t\t\toverride fun getClientAliases(\n \t\t\t\tkeyType: String?,\n",
+  "title": "Remove the unused key manager factory initialization",
+  "body": "In `ConnectionUtil.reset`, we initialize a `KeyManagerFactory` with a null `KeyStore`, requesting the platform-default key source. RVSec reports the call because its rule requires a generated `KeyStore`, and loading the default source was not observed.\n\nI removed the initialization and its import. This is safe because the factory\u2019s key managers were never retrieved or installed.\n\nI found this while running the app under RVSec, a runtime checker for how apps use the Java crypto and TLS APIs.\n\nThe project builds with this change (`assembleDebug`).\n\nI'm a Computer Engineering student at the University of Bras\u00edlia (UnB), working on a research project on Android app analysis. Happy to adjust this to the project's conventions.",
+  "plain_body": "In `ConnectionUtil.reset`, we initialize a `KeyManagerFactory` with a null `KeyStore`, requesting the platform-default key source. RVSec reports the call because its rule requires a generated `KeyStore`, and loading the default source was not observed.\n\nI removed the initialization and its import. This is safe because the factory\u2019s key managers were never retrieved or installed.\n\nI found this while running the app under RVSec, a runtime checker for how apps use the Java crypto and TLS APIs.\n\nThe project builds with this change (`assembleDebug`).\n\nI'm a Computer Engineering student at the University of Bras\u00edlia (UnB), working on a research project on Android app analysis. Happy to adjust this to the project's conventions.",
+  "pull_request_template": {
+    "path": "",
+    "notes": []
+  },
+  "ai_policy": null,
+  "text_problems": [],
+  "uncommitted_patch_files": [],
+  "repository_formatting": {
+    "formatter": "",
+    "configured_in": [],
+    "status": "NOT_CONFIGURED",
+    "note": "the repository configures no formatter the pipeline can run"
+  },
+  "dry_run": false,
+  "review_assumptions": [
+    "Provider initialization side effects and exceptions from the unused factory are not required behavior."
+  ],
+  "review_blockers": [],
+  "publication_considerations": [
+    {
+      "category": "compatibility_contract",
+      "description": "A reviewer must establish that the replacement preserves the intended certificate and hostname acceptance behavior rather than silently changing what the app trusts.",
+      "kind": "Trust-behavior equivalence",
+      "supporting_claim_ids": [
+        "C6"
+      ]
+    },
+    {
+      "category": "runtime_behavior",
+      "description": "Device testing must establish that ordinary TLS, the selected server certificate, hostname handling, and KeyChain mTLS continue to work. The automated pipeline does not exercise these paths.",
+      "kind": "Device and endpoint behavior",
+      "supporting_claim_ids": [
+        "C4",
+        "C6"
+      ]
+    },
+    {
+      "category": "compatibility_contract",
+      "description": "A review candidate must preserve the existing system-trust, user-selected certificate, and hostname-exception behavior. If a factory-produced manager cannot preserve it, there is no safe full fix on the present evidence.",
+      "kind": "Trust-behavior equivalence",
+      "supporting_claim_ids": [
+        "C6"
+      ]
+    },
+    {
+      "category": "compatibility_contract",
+      "description": "compatibility_status is regression_risk: a reviewer confirms the change preserves existing behaviour before publication",
+      "kind": "compatibility_unsettled",
+      "supporting_claim_ids": [
+        "C1",
+        "C4",
+        "C6"
+      ]
+    }
+  ],
+  "publication_blockers": [
+    "The joint SSLContext finding remains unresolved. A reviewer must establish a factory-produced replacement that preserves system trust, the selected-certificate behavior and the hostname exception before a full fix can be published.",
+    "Run the module build, unit tests, androidTest compilation and a source-level predicate recheck.",
+    "On a device, verify ordinary TLS, selected and rejected certificates, the hostname exception and KeyChain mTLS. Confirm that removing the unused factory does not change connection initialization behavior."
+  ],
+  "review_contract_version": 17,
+  "behavior_review_recorded": true,
+  "fix_scope": "review_only",
+  "publication_blocker_record": {
+    "decision": "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+    "blockers": [
+      {
+        "category": "compatibility_contract",
+        "kind": "Trust-behavior equivalence",
+        "description": "A reviewer must establish that the replacement preserves the intended certificate and hostname acceptance behavior rather than silently changing what the app trusts.",
+        "discharged_by_pipeline_validation": false
+      },
+      {
+        "category": "runtime_behavior",
+        "kind": "Device and endpoint behavior",
+        "description": "Device testing must establish that ordinary TLS, the selected server certificate, hostname handling, and KeyChain mTLS continue to work. The automated pipeline does not exercise these paths.",
+        "discharged_by_pipeline_validation": false
+      },
+      {
+        "category": "compatibility_contract",
+        "kind": "Trust-behavior equivalence",
+        "description": "A review candidate must preserve the existing system-trust, user-selected certificate, and hostname-exception behavior. If a factory-produced manager cannot preserve it, there is no safe full fix on the present evidence.",
+        "discharged_by_pipeline_validation": false
+      },
+      {
+        "category": "compatibility_contract",
+        "kind": "compatibility_unsettled",
+        "description": "compatibility_status is regression_risk: a reviewer confirms the change preserves existing behaviour before publication",
+        "discharged_by_pipeline_validation": false
+      }
+    ],
+    "discharged_blockers": [],
+    "evidence_gap_promoted": [],
+    "plan_publication_blockers": [
+      "The joint SSLContext finding remains unresolved. A reviewer must establish a factory-produced replacement that preserves system trust, the selected-certificate behavior and the hostname exception before a full fix can be published.",
+      "Run the module build, unit tests, androidTest compilation and a source-level predicate recheck.",
+      "On a device, verify ordinary TLS, selected and rejected certificates, the hostname exception and KeyChain mTLS. Confirm that removing the unused factory does not change connection initialization behavior."
+    ],
+    "behavior_review": {
+      "status": "reviewed",
+      "review_contract_version": 17,
+      "regression_count": 0,
+      "patch_has_no_effect": false
+    }
+  },
+  "existing_open_pull_request": ""
+}

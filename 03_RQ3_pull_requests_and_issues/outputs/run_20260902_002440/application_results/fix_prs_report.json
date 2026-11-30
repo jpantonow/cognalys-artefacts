@@ -1,0 +1,161 @@
+{
+  "provider": "openai",
+  "model": "gpt-5.6-terra",
+  "dry_run": false,
+  "token_usage": {
+    "input": 8855,
+    "output": 4508
+  },
+  "pull_requests_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260902_002440/pull_requests",
+  "published_pull_requests_found": 1,
+  "results": [
+    {
+      "project": "com.nononsenseapps.feeder.play_4025.apk",
+      "pull_request": "https://github.com/spacecowboy/Feeder/pull/1210",
+      "comments_url": "https://api.github.com/repos/spacecowboy/Feeder/issues/1210/comments",
+      "pr_state": {
+        "status": "open"
+      },
+      "feedback_count": 3,
+      "self_audit": [
+        "TEST_PLACED_IN_UNRELATED_FILE",
+        "TEST_PLACED_IN_UNRELATED_FILE"
+      ],
+      "feedback_signature": "eeb0cb4e8d97568e64cdcc4c49de932d2780f57561ac3b6c33a9aa1f44135869",
+      "checkout": "outputs/finding_worktrees/com.nononsenseapps.feeder.play_4025.apk/f35c9589f426/ccb2841069",
+      "branch": "fix/trustallcerts-sslcontextspec-f35c9589f426-ccb2841069",
+      "method_name": "trustAllCerts",
+      "candidate_files": [
+        "app/src/androidTest/java/com/nononsenseapps/feeder/DateFormattingTest.kt",
+        "app/src/main/java/com/nononsenseapps/jsonfeed/OkHttpBuilderExtensions.kt"
+      ],
+      "llm_revision": {
+        "decision": "FIX_SUPPORTED",
+        "feedback_analysis": [
+          {
+            "comment": "The ktlint failure is limited to formatting the short ProtocolFilteringSslSocketFactory declaration.",
+            "resolution": "Collapse the short primary-constructor declaration to one line; no TLS-policy, dependency, or Gradle changes are made."
+          },
+          {
+            "comment": "The maintainer requested a human-readable summary rather than a lengthy generated explanation.",
+            "resolution": "The overall explanation concisely states the existing TLS behavior and the test relocation."
+          },
+          {
+            "comment": "The TLS implementation keeps SSLContext.getInstance(\"TLS\") and filters obsolete protocols through ProtocolFilteringSslSocketFactory.",
+            "resolution": "The implementation remains provider-negotiated and continues removing SSL-prefixed protocols and TLSv1/TLSv1.0/TLSv1.1 at socket creation without pinning a closed TLSv1.2/TLSv1.3 list."
+          },
+          {
+            "comment": "The duplicated self-audit reports that TLS assertions were placed in unrelated DateFormattingTest.kt and requests a dedicated OkHttpBuilderExtensions test in com.nononsenseapps.jsonfeed.",
+            "resolution": "Remove the unrelated imports and TLS test methods from DateFormattingTest.kt, and create OkHttpBuilderExtensionsTest.kt in the target package with the same filtering and fail-closed coverage."
+          }
+        ],
+        "forward_compatibility_assessment": {
+          "status": "preserved",
+          "dimensions_checked": [
+            "TLS protocol negotiation and future protocol names",
+            "Android/JSSE provider socket configuration",
+            "OkHttp SSLSocketFactory API behavior",
+            "Android instrumentation test source-set placement"
+          ],
+          "reasoning": "The revision does not replace the provider-selected generic TLS context with a version-pinned context. The existing filter continues to derive its allowlist from provider-enabled protocols, retaining unknown future protocol names while excluding explicitly obsolete SSL and TLSv1/TLSv1.1 variants. The socket-factory behavior is unchanged; the remaining production edit is formatting only. Moving tests within the same androidTest source set changes no runtime behavior."
+        },
+        "edits": [
+          {
+            "source_file_path": "app/src/main/java/com/nononsenseapps/jsonfeed/OkHttpBuilderExtensions.kt",
+            "symbol": "ProtocolFilteringSslSocketFactory",
+            "edit_kind": "declaration",
+            "original_code": "private class ProtocolFilteringSslSocketFactory(\n    private val delegate: SSLSocketFactory,\n) : SSLSocketFactory() {",
+            "corrected_code": "private class ProtocolFilteringSslSocketFactory(private val delegate: SSLSocketFactory) : SSLSocketFactory() {",
+            "reason": "Addresses the reported ktlint failure by formatting the short class declaration according to the repository's ktlint style, without changing TLS behavior.",
+            "required_imports": []
+          },
+          {
+            "source_file_path": "app/src/androidTest/java/com/nononsenseapps/feeder/DateFormattingTest.kt",
+            "symbol": "TLS filtering test imports",
+            "edit_kind": "declaration",
+            "original_code": "import com.nononsenseapps.feeder.archmodel.formatForFeed\nimport com.nononsenseapps.feeder.ui.compose.feedarticle.formatArticleDate\nimport com.nononsenseapps.jsonfeed.filterLegacyTlsProtocols\nimport org.junit.After\nimport org.junit.Before\nimport org.junit.Test\nimport org.junit.runner.RunWith\nimport java.io.IOException\nimport java.time.LocalDate\nimport java.time.ZoneId\nimport java.time.ZonedDateTime\nimport java.util.Locale\nimport kotlin.test.assertEquals\nimport kotlin.test.assertFailsWith\nimport kotlin.test.assertFalse\nimport kotlin.test.assertTrue",
+            "corrected_code": "import com.nononsenseapps.feeder.archmodel.formatForFeed\nimport com.nononsenseapps.feeder.ui.compose.feedarticle.formatArticleDate\nimport org.junit.After\nimport org.junit.Before\nimport org.junit.Test\nimport org.junit.runner.RunWith\nimport java.time.LocalDate\nimport java.time.ZoneId\nimport java.time.ZonedDateTime\nimport java.util.Locale\nimport kotlin.test.assertEquals\nimport kotlin.test.assertFalse\nimport kotlin.test.assertTrue",
+            "reason": "Removes imports used only by the misplaced TLS tests before relocating those tests to the target package.",
+            "required_imports": []
+          },
+          {
+            "source_file_path": "app/src/androidTest/java/com/nononsenseapps/feeder/DateFormattingTest.kt",
+            "symbol": "legacyTlsProtocolsAreRemovedWhileSupportedAndFutureProtocolsRemainEnabled and legacyTlsProtocolFilteringFailsClosedWhenNothingAcceptableRemains",
+            "edit_kind": "delete",
+            "original_code": "    @Test\n    fun legacyTlsProtocolsAreRemovedWhileSupportedAndFutureProtocolsRemainEnabled() {\n        val filteredProtocols =\n            filterLegacyTlsProtocols(\n                arrayOf(\n                    \"SSL\",\n                    \"SSLv2Hello\",\n                    \"SSLv3\",\n                    \"sSlCustom\",\n                    \"TLSv1\",\n                    \"TLSv1.0\",\n                    \"TLSv1.1\",\n                    \"TLSv1.2\",\n                    \"TLSv1.3\",\n                    \"TLSv9.0\",\n                ),\n            )\n\n        assertEquals(listOf(\"TLSv1.2\", \"TLSv1.3\", \"TLSv9.0\"), filteredProtocols.toList())\n    }\n\n    @Test\n    fun legacyTlsProtocolFilteringFailsClosedWhenNothingAcceptableRemains() {\n        assertFailsWith<IOException> {\n            filterLegacyTlsProtocols(\n                arrayOf(\"SSLv3\", \"TLSv1\", \"TLSv1.0\", \"TLSv1.1\"),\n            )\n        }\n    }\n\n",
+            "corrected_code": "",
+            "reason": "Relocates OkHttpBuilderExtensions TLS coverage out of the unrelated date-formatting test file, as required by the self-audit feedback.",
+            "required_imports": []
+          },
+          {
+            "source_file_path": "app/src/androidTest/java/com/nononsenseapps/jsonfeed/OkHttpBuilderExtensionsTest.kt",
+            "symbol": "OkHttpBuilderExtensionsTest",
+            "edit_kind": "create",
+            "original_code": "",
+            "corrected_code": "package com.nononsenseapps.jsonfeed\n\nimport androidx.test.ext.junit.runners.AndroidJUnit4\nimport org.junit.Test\nimport org.junit.runner.RunWith\nimport java.io.IOException\nimport kotlin.test.assertEquals\nimport kotlin.test.assertFailsWith\n\n@RunWith(AndroidJUnit4::class)\nclass OkHttpBuilderExtensionsTest {\n    @Test\n    fun legacyTlsProtocolsAreRemovedWhileSupportedAndFutureProtocolsRemainEnabled() {\n        val filteredProtocols =\n            filterLegacyTlsProtocols(\n                arrayOf(\n                    \"SSL\",\n                    \"SSLv2Hello\",\n                    \"SSLv3\",\n                    \"sSlCustom\",\n                    \"TLSv1\",\n                    \"TLSv1.0\",\n                    \"TLSv1.1\",\n                    \"TLSv1.2\",\n                    \"TLSv1.3\",\n                    \"TLSv9.0\",\n                ),\n            )\n\n        assertEquals(listOf(\"TLSv1.2\", \"TLSv1.3\", \"TLSv9.0\"), filteredProtocols.toList())\n    }\n\n    @Test\n    fun legacyTlsProtocolFilteringFailsClosedWhenNothingAcceptableRemains() {\n        assertFailsWith<IOException> {\n            filterLegacyTlsProtocols(\n                arrayOf(\"SSLv3\", \"TLSv1\", \"TLSv1.0\", \"TLSv1.1\"),\n            )\n        }\n    }\n}\n",
+            "reason": "Creates dedicated target-package instrumentation coverage for the TLS protocol filter, preserving coverage that legacy protocols are removed, future protocol names remain enabled, and an all-legacy set fails closed.",
+            "required_imports": [
+              "androidx.test.ext.junit.runners.AndroidJUnit4",
+              "org.junit.Test",
+              "org.junit.runner.RunWith",
+              "java.io.IOException",
+              "kotlin.test.assertEquals",
+              "kotlin.test.assertFailsWith"
+            ]
+          }
+        ],
+        "explanation": "The existing code keeps provider-negotiated TLS and removes obsolete protocol names when SSL sockets are created. This revision only fixes the reported class-declaration formatting and moves the TLS tests from DateFormattingTest into a dedicated OkHttpBuilderExtensions test file.",
+        "unresolved_feedback": []
+      },
+      "status": "PUBLISHED",
+      "changed_files": [
+        "app/src/androidTest/java/com/nononsenseapps/feeder/DateFormattingTest.kt",
+        "app/src/androidTest/java/com/nononsenseapps/jsonfeed/OkHttpBuilderExtensionsTest.kt",
+        "app/src/main/java/com/nononsenseapps/jsonfeed/OkHttpBuilderExtensions.kt"
+      ],
+      "compile_validation": {
+        "status": "SUCCESS",
+        "tasks": [
+          ":app:assembleFdroidDebug",
+          ":app:assembleFdroidDebugAndroidTest"
+        ],
+        "returncode": 0,
+        "build_result": {
+          "project_name": "ccb2841069",
+          "project_dir": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/com.nononsenseapps.feeder.play_4025.apk/f35c9589f426/ccb2841069",
+          "gradle_root": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/com.nononsenseapps.feeder.play_4025.apk/f35c9589f426/ccb2841069",
+          "task": ":app:assembleFdroidDebug :app:assembleFdroidDebugAndroidTest",
+          "status": "success",
+          "return_code": 0,
+          "duration_seconds": 699.98,
+          "apk_count": 2,
+          "copied_apks": [
+            "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260902_002440/application_results/fix_prs_revalidation/com.nononsenseapps.feeder.play_4025.apk/trustAllCerts/apks/ccb2841069/debug-app-fdroid-debug-androidTest.apk",
+            "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260902_002440/application_results/fix_prs_revalidation/com.nononsenseapps.feeder.play_4025.apk/trustAllCerts/apks/ccb2841069/debug-app-fdroid-debug.apk"
+          ],
+          "log_file": "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/run_20260902_002440/application_results/fix_prs_revalidation/com.nononsenseapps.feeder.play_4025.apk/trustAllCerts/logs/projects/ccb2841069.log",
+          "reason": ""
+        }
+      },
+      "style_repair": {
+        "status": "SUCCESS",
+        "tasks": [
+          ":app:ktlintFormat"
+        ],
+        "returncode": 0,
+        "reverted_unrelated_files": [],
+        "output_tail": "D\n> Task :app:runKtlintFormatOverPlayReleaseSourceSet NO-SOURCE\n> Task :app:ktlintPlayReleaseSourceSetFormat SKIPPED\n> Task :app:runKtlintFormatOverPlaySourceSet NO-SOURCE\n> Task :app:ktlintPlaySourceSetFormat SKIPPED\n> Task :app:ktlintKotlinScriptFormat FROM-CACHE\n> Task :app:runKtlintFormatOverReleaseSourceSet NO-SOURCE\n> Task :app:ktlintReleaseSourceSetFormat SKIPPED\n> Task :app:runKtlintFormatOverTestDebugSourceSet NO-SOURCE\n> Task :app:ktlintTestDebugSourceSetFormat SKIPPED\n> Task :app:runKtlintFormatOverTestFdroidDebugSourceSet NO-SOURCE\n> Task :app:ktlintTestFdroidDebugSourceSetFormat SKIPPED\n> Task :app:runKtlintFormatOverTestFdroidSourceSet NO-SOURCE\n> Task :app:ktlintTestFdroidSourceSetFormat SKIPPED\n> Task :app:runKtlintFormatOverTestFixturesDebugSourceSet NO-SOURCE\n> Task :app:ktlintTestFixturesDebugSourceSetFormat SKIPPED\n> Task :app:runKtlintFormatOverTestFixturesFdroidSourceSet NO-SOURCE\n> Task :app:ktlintTestFixturesFdroidSourceSetFormat SKIPPED\n> Task :app:runKtlintFormatOverTestFixturesPlaySourceSet NO-SOURCE\n> Task :app:ktlintTestFixturesPlaySourceSetFormat SKIPPED\n> Task :app:runKtlintFormatOverTestFixturesReleaseSourceSet NO-SOURCE\n> Task :app:ktlintTestFixturesReleaseSourceSetFormat SKIPPED\n> Task :app:runKtlintFormatOverTestFixturesSourceSet NO-SOURCE\n> Task :app:ktlintTestFixturesSourceSetFormat SKIPPED\n> Task :app:runKtlintFormatOverTestPlaySourceSet NO-SOURCE\n> Task :app:ktlintTestPlaySourceSetFormat SKIPPED\n> Task :app:runKtlintFormatOverTestReleaseSourceSet NO-SOURCE\n> Task :app:ktlintTestReleaseSourceSetFormat SKIPPED\n> Task :app:runKtlintFormatOverTestSourceSet FROM-CACHE\n> Task :app:ktlintTestSourceSetFormat FROM-CACHE\n> Task :app:runKtlintFormatOverAndroidTestSourceSet\n> Task :app:ktlintAndroidTestSourceSetFormat\n> Task :app:runKtlintFormatOverMainSourceSet\n> Task :app:ktlintMainSourceSetFormat\n> Task :app:ktlintFormat\n\nBUILD SUCCESSFUL in 36s\n9 actionable tasks: 4 executed, 4 from cache, 1 up-to-date\nConfiguration cache entry stored."
+      },
+      "style_validation": {
+        "status": "SUCCESS",
+        "command": [
+          "/mnt/c/Users/Antonow/Documents/tcc_v3/outputs/finding_worktrees/com.nononsenseapps.feeder.play_4025.apk/f35c9589f426/ccb2841069/gradlew",
+          ":app:ktlintCheck"
+        ],
+        "returncode": 0,
+        "output_tail": "Starting a Gradle Daemon, 1 incompatible and 1 stopped Daemons could not be reused, use --status for details\nReusing configuration cache.\n> Task :app:loadKtlintReporters FROM-CACHE\n> Task :app:runKtlintCheckOverAndroidTestDebugSourceSet NO-SOURCE\n> Task :app:runKtlintCheckOverAndroidTestPlaySourceSet NO-SOURCE\n> Task :app:runKtlintCheckOverAndroidTestFdroidSourceSet NO-SOURCE\n> Task :app:runKtlintCheckOverAndroidTestFdroidDebugSourceSet NO-SOURCE\n> Task :app:ktlintAndroidTestFdroidSourceSetCheck SKIPPED\n> Task :app:ktlintAndroidTestFdroidDebugSourceSetCheck SKIPPED\n> Task :app:ktlintAndroidTestPlaySourceSetCheck SKIPPED\n> Task :app:ktlintAndroidTestDebugSourceSetCheck SKIPPED\n> Task :app:runKtlintCheckOverAndroidTestReleaseSourceSet NO-SOURCE\n> Task :app:runKtlintCheckOverDebugSourceSet NO-SOURCE\n> Task :app:runKtlintCheckOverFdroidDebugSourceSet NO-SOURCE\n> Task :app:ktlintAndroidTestReleaseSourceSetCheck SKIPPED\n> Task :app:ktlintDebugSourceSetCheck SKIPPED\n> Task :app:ktlintFdroidDebugSourceSetCheck SKIPPED\n> Task :app:runKtlintCheckOverFdroidSourceSet NO-SOURCE\n> Task :app:runKtlintCheckOverFdroidReleaseSourceSet NO-SOURCE\n> Task :app:ktlintFdroidReleaseSourceSetCheck SKIPPED\n> Task :app:ktlintFdroidSourceSetCheck SKIPPED\n> Task :app:runKtlintCheckOverKotlinScripts FROM-CACHE\n> Task :app:ktlintKotlinScriptCheck FROM-CACHE\n> Task :app:runKtlintCheckOverPlaySourceSet NO-SOURCE\n> Task :app:ktlintPlaySourceSetCheck SKIPPED\n> Task :app:runKtlintCheckOverReleaseSourceSet NO-SOURCE\n> Task :app:ktlintReleaseSourceSetCheck SKIPPED\n> Task :app:runKtlintCheckOverAndroidTestSourceSet FROM-CACHE\n> Task :app:runKtlintCheckOverTestDebugSourceSet NO-SOURCE\n> Task :app:ktlintTestDebugSourceSetCheck SKIPPED\n> Task :app:runKtlintCheckOverTestFdroidDebugSourceSet NO-SOURCE\n> Task :app:ktlintTestFdroidDebugSourceSetCheck SKIPPED\n> Task :app:runKtlintCheckOverTestFdroidSourceSet NO-SOURCE\n> Task :app:ktlintTestFdroidSourceSetCheck SKIPPED\n> Task :app:runKtlintCheckOverTestFixturesDebugSourceSet NO-SOURCE\n> Task :app:ktlintTestFixturesDebugSourceSetCheck SKIPPED\n> Task :app:ktlintAndroidTestSourceSetCheck FROM-CACHE\n> Task :app:runKtlintCheckOverTestFixturesFdroidSourceSet NO-SOURCE\n> Task :app:ktlintTestFixturesFdroidSourceSetCheck SKIPPED\n> Task :app:runKtlintCheckOverTestFixturesPlaySourceSet NO-SOURCE\n> Task :app:ktlintTestFixturesPlaySourceSetCheck SKIPPED\n> Task :app:runKtlintCheckOverTestFixturesReleaseSourceSet NO-SOURCE\n> Task :app:ktlintTestFixturesReleaseSourceSetCheck SKIPPED\n> Task :app:runKtlintCheckOverTestFixturesSourceSet NO-SOURCE\n> Task :app:ktlintTestFixturesSourceSetCheck SKIPPED\n> Task :app:runKtlintCheckOverTestPlaySourceSet NO-SOURCE\n> Task :app:ktlintTestPlaySourceSetCheck SKIPPED\n> Task :app:runKtlintCheckOverTestReleaseSourceSet NO-SOURCE\n> Task :app:ktlintTestReleaseSourceSetCheck SKIPPED\n> Task :app:runKtlintCheckOverTestSourceSet FROM-CACHE\n> Task :app:ktlintTestSourceSetCheck FROM-CACHE\n> Task :app:runKtlintCheckOverPlayReleaseSourceSet NO-SOURCE\n> Task :app:ktlintPlayReleaseSourceSetCheck SKIPPED\n> Task :app:runKtlintCheckOverMainSourceSet FROM-CACHE\n> Task :app:ktlintMainSourceSetCheck FROM-CACHE\n> Task :app:ktlintCheck UP-TO-DATE\n\nBUILD SUCCESSFUL in 12s\n9 actionable tasks: 9 from cache\nConfiguration cache entry reused."
+      },
+      "commit": "2770d3ed594d48e6dc4d0e9e692ebfdd0c734490"
+    }
+  ]
+}

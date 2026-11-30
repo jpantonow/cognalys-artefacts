@@ -1,0 +1,195 @@
+{
+  "trace_version": 2,
+  "call_id": "20261029T082104_548216_429936_0017_patch_planning",
+  "parent_call_id": "",
+  "stage": "patch_planning",
+  "recorded_at": "2026-10-29T08:21:04",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "patch_plan_v2",
+  "json_schema": {
+    "type": "object",
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "FIX_SUPPORTED",
+          "MULTI_FILE_FIX_SUPPORTED",
+          "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW",
+          "NO_SAFE_FIX",
+          "SAFE_INTERNAL_DIGEST_MIGRATION",
+          "NON_SECURITY_HASH_USAGE",
+          "CONFIRMED_SPEC_VIOLATION_NON_SECURITY_USAGE",
+          "BACKEND_MIGRATION_REQUIRED_REVIEW_ONLY",
+          "MULTI_REPOSITORY_MIGRATION_SUPPORTED",
+          "EXTERNAL_DIGEST_CONTRACT_NO_CLIENT_ONLY_FIX",
+          "DEPENDENCY_FIX_SUPPORTED",
+          "DEPENDENCY_REPLACEMENT_SUPPORTED",
+          "DEPENDENCY_FIX_REQUIRES_POLICY",
+          "UPSTREAM_FIX_REQUIRES_POLICY",
+          "MULTI_FILE_FIX_REQUIRES_POLICY"
+        ]
+      },
+      "required_edits": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source_file_path": {
+              "type": "string"
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "create_new_file": {
+              "type": "boolean"
+            },
+            "edit_category": {
+              "type": "string"
+            },
+            "supporting_claim_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "source_file_path",
+            "symbol",
+            "reason",
+            "create_new_file",
+            "edit_category",
+            "supporting_claim_ids"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required_tests": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "behavioral_invariants": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "allowed_apis": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "forbidden_changes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "generation_blockers": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "publication_blockers": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "decision",
+      "required_edits",
+      "required_tests",
+      "behavioral_invariants",
+      "allowed_apis",
+      "forbidden_changes",
+      "generation_blockers",
+      "publication_blockers"
+    ],
+    "additionalProperties": false
+  },
+  "instructions": "You create an exact patch plan after adjudication. Do not write code or reopen the finding decision. finding.joint_findings, when present, are violations reported in the same code (this method under another rule, a method it calls, or the same object's lifecycle): the plan must resolve this violation and every joint finding in one change, keeping every path through those methods working (first use and existing data alike). previous_patch_regressions, when present, are scenarios that an earlier patch for this plan broke: plan a change in which none of them changes behaviour. finding.co_reported_findings, when present, lists other violations reported in the same class in this run. When one of them is in the method you change, or its fix has to change the same code, plan the single change that resolves this finding and that one together, as the plan for that finding will: the two would otherwise be incompatible rewrites of one method, each leaving the other violation in place, and only one identical change is proposed. Never plan around them as if they were not there. An entry whose status says it is concluded was already analysed in this run and ended without a change (concluded_outcome says why): leave its code as it is, and change that code only where this finding's own change needs it, such as the other half of a format both methods read. Plan only repository files present in the manifest with exact_source_available=true. A new test file is allowed only below an established_test_source_root and must use create_new_file=true. A test is optional: list one in required_tests only when the change adds or alters logic whose behaviour a unit test can observe through the code's own interface (a branch, a parsed value, an error path). A change that only replaces a value (an algorithm, protocol or mode name, a constant), removes dead or no-op code, or is observable only through the platform, the network or a provider needs none: plan no test and say so in review_assumptions. Never plan an edit to an existing test the finding does not concern (a generated example test is not a place for new assertions). Every required test must have a concrete test file edit, except when repository_has_test_source_set is false: then plan no test edit and list each required test among the publication_blockers as a reviewer checklist, never as a generation blocker. A planned test may rely only on the libraries in test_classpath.declared_dependencies and on its always_available_prefixes; when the test you would need requires anything else, plan the test this module can actually compile, or none plus a reviewer checklist entry. Never plan a build-file edit to make a test compile. MULTI_FILE_FIX_SUPPORTED must plan at least two distinct paths; a review-only decision may plan one. Every edit must cite claim IDs. Plan an edit only for a file whose code must change; never plan an edit that only adds comments or documentation. Never make an edit conditional on evidence the packet does not hold (\"after a trace shows...\", \"do not make this edit if...\"): decide from the packet and plan the edit, or leave the file out (FreeOTP: both production edits were conditional, the generator changed neither, and only a test shipped). Every production edit must change what the reported constraint checks -- the value, origin or call the detector names -- and not another constraint of the same rule. reporting_detector_site, when present, is the checker's own code at the line that raised this finding: plan the change that makes that condition pass, and where its comments name the conforming route, that route is admitted, not a workaround. persisted_object_formats lists classes of these files whose instances the app writes out whole and reads back: their fields and how they are encrypted are a stored format, so keep every value stored before the patch readable, and do not make one that is read back elsewhere (a restore, an import, another device) depend on anything that side may lack, such as a device-bound key; list the read sites among behavioral_invariants. Prefer the smallest change that satisfies the reported check. When migration_grounding is present, replace the deprecated API with the mechanisms in repository_replacement_idioms.recommendation: they are chosen because they guarantee the invariants, and the repository's own idiom is used only where it does. A mechanism listed under not_recommended cannot carry the invariants it is missing, however often the repository uses it. Plan edits for the files in deprecated_usage_contract only where their code must change. List every entry of its invariants as a behavioral invariant and keep it, or state the deviation explicitly. Keep existing entry-point names so callers need no edit; plan a caller edit only when its code must change. Preserve security and compatibility constraints and separate generation from publication blockers. previous_attempts_of_this_finding, when present, says how earlier runs of this same finding ended and why; do not plan the same thing that stopped them again. maintainer_responses_to_this_rule_elsewhere, when present, are what other projects' maintainers did with a change for the same rule: plan a change their objection would not apply to; they say nothing about whether this finding is real. Return only structured output.",
+  "input": "Plan the minimum atomic edit set. When stored_value_contract is present and the policy migrates a stored verifier, account for every required_path in required_edits. All readers and writers must agree on both legacy and current formats, including emergency values. A file already compatible may produce a justified no_change_required draft; do not invent cosmetic edits. Use a common verifier API across the affected screens, preserve all emergency actions, and migrate only after successful authentication. \n\n<planning_data untrusted_data=\"true\">\n{\"finding\":{\"finding_id\":\"org.jimvixx.smsecure.crypto.MasterSecretUtil:::getKeyFromPassphrase:::PBEKeySpecSpec:::ForbiddenMethod:::PBEKeySpec(char[], byte[], int) is forbidden by the expert PBEKeySpec.crysl\",\"specification\":\"PBEKeySpecSpec\",\"spec_family\":\"generic\",\"error_message\":\"PBEKeySpec(char[], byte[], int) is forbidden by the expert PBEKeySpec.crysl\",\"target\":{\"class\":\"org.jimvixx.smsecure.crypto.MasterSecretUtil\",\"method\":\"getKeyFromPassphrase\",\"source_file_path\":\"app/src/main/java/org/jimvixx/smsecure/crypto/MasterSecretUtil.java\"},\"joint_findings\":[{\"specification\":\"SecretKeyFactorySpec\",\"class\":\"org.jimvixx.smsecure.crypto.MasterSecretUtil\",\"method\":\"getKeyFromPassphrase\",\"error_message\":\"expecting one of PBKDF2WithHmacSHA512,PBKDF2WithHmacSHA384,PBKDF2WithHmacSHA256,PBKDF2WithHmacSHA224,PBEWithHmacSHA512AndAES_128,PBEWithHmacSHA384AndAES_128,PBEWithHmacSHA224AndAES_128,PBEWithHmacSHA256AndAES_128,PBEWithHmacSHA224AndAES_256,PBEWithHmacSHA256AndAES_256,PBEWithHmacSHA384AndAES_256,PBEWithHmacSHA512AndAES_256 but found PBEWITHSHA1AND128BITAES-CBC-BC\"}],\"reported_violation\":\"ForbiddenMethod\"},\"validated_claims\":[{\"claim_id\":\"CLM-001\",\"statement\":\"MasterSecretUtil imports javax.crypto.spec.PBEKeySpec and constructs it with three arguments in getKeyFromPassphrase and generateIterationCount.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"CLM-002\",\"statement\":\"The PBEKeySpec specification requires a four-argument construction route, defines PBEKeySpec(char[], byte[], int) as forbidden, and requires clearPassword() after accepted construction.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SPEC-001\"]},{\"claim_id\":\"CLM-003\",\"statement\":\"The three-argument construction in getKeyFromPassphrase is a governed PBEKeySpec use that does not satisfy the required four-argument construction route.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\",\"SPEC-001\"]},{\"claim_id\":\"CLM-004\",\"statement\":\"Freshly generated salts are written with SecureRandom.nextBytes() before use by the initialization and passphrase-change flows.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"CLM-005\",\"statement\":\"Fresh initialization and passphrase-change flows derive their iteration count through generateIterationCount(), whose source returns no value lower than 10000.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"CLM-006\",\"statement\":\"The restoration path can use iteration count 100 when passphrase_iterations is absent because getMasterSecret retrieves that preference with 100 as its default and forwards the value into derivation paths.\",\"epistemic_status\":\"confirmed\",\"evidence_ids\":[\"SRC-001\"]},{\"claim_id\":\"CLM-007\",\"statement\":\"The supplied source does not establish that all passphrase origins meet the specification's notHardCoded predicate or that all salts meet the detector's randomized[salt] predicate.\",\"epistemic_status\":\"unknown\",\"evidence_ids\":[\"SRC-001\",\"SPEC-001\"]}],\"adjudication\":{\"generation_status\":\"supported_for_review\",\"forward_compatibility_strategy\":\"Use a versioned KDF/encryption-format transition: new records should identify the selected rule-approved KDF/cipher parameters and explicit PBE key length, while a legacy read/decrypt path continues to recognize existing records written with the current PBE scheme. Re-encrypt legacy material after successful access where the product’s migration policy permits it. Do not silently replace the algorithm for existing ciphertext without preserving or versioning the parameters required to read it.\",\"review_assumptions\":[\"The rendered PBEKeySpec error is corroborated by source: the complete target imports javax.crypto.spec.PBEKeySpec and invokes the three-argument constructor (CLM-001); the verified CrySL rule forbids that resolved overload and requires the four-argument route (CLM-002, CLM-003).\",\"The joint SecretKeyFactory finding is corroborated by SRC-001: the selected algorithm is PBEWITHSHA1AND128BITAES-CBC-BC, while the detector message identifies the allowed algorithm set. This requires a coordinated KDF/cipher-format change rather than an isolated constructor substitution.\",\"The official Java API documentation confirms that the three-argument overload is a supported API overload, not a deprecated Java API (WEB-001, WEB-002). That does not override the verified CrySL security policy forbidding it (WEB-003).\",\"This bounded report concerns the forbidden PBEKeySpec constructor and the joined SecretKeyFactory algorithm finding. Source also establishes an unreported PBEKeySpec constraint issue: getMasterSecret can forward the default iteration count 100 when passphrase_iterations is absent (CLM-006). The supplied target source also lacks clearPassword() after construction. These are recorded as separate source facts, not folded into the reported forbidden-call cause or required edit scope.\",\"The reviewed source permits the key derived on the low-iteration restoration path to reach cipher and MAC uses, but it does not establish whether deployed persisted records without passphrase_iterations exist (CLM-006).\",\"Provider selection, the derived SecretKey algorithm reported at runtime, and compatibility of Cipher.getInstance(key.getAlgorithm()) after a KDF change are runtime questions not settled by source. The proposed review must validate them on supported Android/provider combinations.\",\"The examined target source and resolved callers are complete, but the bounded extraction does not establish all persisted-record or external-consumer contracts; this is a compatibility-review limitation, not a missing source prerequisite for generating a review patch.\"],\"cause_status\":\"confirmed\",\"decision\":\"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\"correct_use_reason\":\"\",\"blocking_for_generation\":[],\"blocking_for_publication\":[{\"discharged_by_pipeline_validation\":false,\"kind\":\"persisted_encryption_format_compatibility\",\"supporting_claim_ids\":[\"CLM-006\"],\"category\":\"compatibility_contract\",\"description\":\"The review must establish that legacy ciphertext, MACs, salts, and iteration metadata remain readable or are migrated safely. In particular, records missing passphrase_iterations may rely on the source-default value 100; build, unit tests, androidTest compilation, and source recheck cannot establish compatibility with deployed records or external consumers.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"supported_provider_cipher_behavior\",\"supporting_claim_ids\":[],\"category\":\"runtime_behavior\",\"description\":\"The selected replacement SecretKeyFactory algorithm, explicit key length, returned key algorithm, and cipher initialization behavior must work on every supported Android/provider runtime. The automated pipeline does not exercise a device or selected provider.\"},{\"discharged_by_pipeline_validation\":false,\"kind\":\"migration_and_suite_selection\",\"supporting_claim_ids\":[\"CLM-001\",\"CLM-002\"],\"category\":\"maintainer_decision\",\"description\":\"A reviewer must approve the replacement approved KDF/cipher suite and the legacy-read/re-encryption policy. The CrySL rule supplies acceptable algorithm families but does not select the product’s persisted-format migration policy.\"}],\"current_code_is_correct_use\":false,\"compatibility_status\":\"regression_risk\",\"required_tests\":[\"Run the patched module’s Gradle build and unit-test task.\",\"Compile the patched module’s androidTest sources.\",\"Run the deterministic source-level recheck showing that the reported forbidden three-argument PBEKeySpec predicate and joined disallowed SecretKeyFactory algorithm predicate are absent from the patched paths.\",\"Add or run round-trip tests for newly written encrypted/MAC-protected records using the selected approved suite and explicit PBE key length.\",\"Add or run legacy-fixture tests proving that existing records, including records with absent passphrase_iterations where supported, are either readable through the retained legacy path or rejected/migrated according to the approved policy.\",\"Run device/provider compatibility tests on supported Android versions for SecretKeyFactory creation, derived-key use, and Cipher initialization after the migration.\"],\"scope_status\":\"incomplete\",\"confirmed_cause\":\"The reported method constructs governed javax.crypto.spec.PBEKeySpec with the forbidden PBEKeySpec(char[], byte[], int) overload rather than the verified rule’s four-argument construction route (CLM-001, CLM-002, CLM-003). Jointly, the method selects PBEWITHSHA1AND128BITAES-CBC-BC, which is outside the SecretKeyFactory algorithms accepted by the joined detector report (SRC-001).\",\"cause_rule_section\":\"forbidden_call\",\"decision_claim_ids\":[\"CLM-001\",\"CLM-002\",\"CLM-003\",\"CLM-006\"],\"detector_violation\":\"confirmed\",\"publication_status\":\"blocked\",\"required_edit_categories\":[\"Replace the reported three-argument PBEKeySpec construction in getKeyFromPassphrase with a four-argument construction using an explicit key length appropriate to the selected replacement suite.\",\"Replace the joined disallowed SecretKeyFactory algorithm with a rule-approved algorithm and update dependent key/cipher handling as required by that suite.\",\"Introduce a versioned new-record format and a compatibility-preserving legacy-read or approved migration path for persisted encrypted and MAC-protected records.\",\"Keep the reported edit scope distinct from separately observed, unreported PBEKeySpec iteration-count and password-clearing predicates.\"],\"runtime_security_impact\":\"confirmed\",\"authorized_behavior_change\":{\"authorized\":false,\"description\":\"No case policy authorizes a breaking cryptographic-format migration. A review patch may be generated, but publication requires maintainer approval of the replacement suite and preservation or migration of persisted data.\",\"policy_reference\":\"\"}},\"exact_source_manifest\":[{\"evidence_id\":\"SRC-001\",\"source_file_path\":\"app/src/main/java/org/jimvixx/smsecure/crypto/MasterSecretUtil.java\",\"kind\":\"target_source\",\"sha256\":\"7846114e346f87f0f52abd79d9111228b429b5fcac3499ef8ccf02bffa641100\",\"exact_source_available\":true},{\"evidence_id\":\"TEST-001\",\"source_file_path\":\"app/src/androidTest/java/org/jimvixx/smsecure/crypto/MasterSecretInitializationTest.java\",\"kind\":\"test_source\",\"sha256\":\"35a4afdec8068cba8b9377831ad69e595da068fc523361ec41e7350a23524048\",\"exact_source_available\":true},{\"evidence_id\":\"TEST-002\",\"source_file_path\":\"app/src/androidTest/java/org/jimvixx/smsecure/logsubmit/SubmitLogDeviceTest.java\",\"kind\":\"test_source\",\"sha256\":\"ce84149c227b3f6e1cc2a26fdfd890e1a090e3441297552e85378123f169725d\",\"exact_source_available\":true},{\"evidence_id\":\"TEST-003\",\"source_file_path\":\"app/src/androidTest/java/org/jimvixx/smsecure/logsubmit/SubmitLogViewModelTest.java\",\"kind\":\"test_source\",\"sha256\":\"face496c34091488bf8359273b9e5f78a7c8c54cbfe6c859f740e913a50f1def\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-002\",\"source_file_path\":\"app/src/main/java/org/jimvixx/smsecure/ApplicationPreferencesActivity.java\",\"kind\":\"related_source\",\"sha256\":\"622a596fc40feb43ec8fec4df23b48874d70745f20a26775cca36ac2454ffae7\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-003\",\"source_file_path\":\"app/src/main/java/org/jimvixx/smsecure/BaseIdentityActivity.java\",\"kind\":\"related_source\",\"sha256\":\"b069c9e33afa00c7686bacdfde05057738ace32ea3ab6bcbbc772cb42eef84bc\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-004\",\"source_file_path\":\"app/src/main/java/org/jimvixx/smsecure/ConversationAdapter.java\",\"kind\":\"related_source\",\"sha256\":\"e9018aa63e79e3c60a96516eb26294ef28f00d45b2cbccee31eae8d409a7e595\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-005\",\"source_file_path\":\"app/src/main/java/org/jimvixx/smsecure/PanicResponderActivity.java\",\"kind\":\"related_source\",\"sha256\":\"11cfa1f95a324f34d77205f878b7f6702a3e0f2bdad722dc5a4fbcb9683cfd30\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-006\",\"source_file_path\":\"app/src/main/java/org/jimvixx/smsecure/PassphrasePromptActivity.java\",\"kind\":\"related_source\",\"sha256\":\"a638e947b6e824cf9ce19c9fb2b62dca13a1d4c0f8c57816e701971764f0b13f\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-007\",\"source_file_path\":\"app/src/main/java/org/jimvixx/smsecure/components/ComposeText.java\",\"kind\":\"related_source\",\"sha256\":\"c2738c78c7d709cb2b828ab6bbe5333b044860cf77efd35902b667b6ae6dee37\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-008\",\"source_file_path\":\"app/src/main/java/org/jimvixx/smsecure/components/RepeatableImageKey.java\",\"kind\":\"related_source\",\"sha256\":\"9c06a5f5cf46f417127dccb1c7b1958fad3c195afb402c0988be63063ae5c400\",\"exact_source_available\":true},{\"evidence_id\":\"SRC-009\",\"source_file_path\":\"app/src/main/java/org/jimvixx/smsecure/crypto/AsymmetricMasterSecret.java\",\"kind\":\"related_source\",\"sha256\":\"a0d2c5289b3575dab31a6af436460fc97505c7ba8b4935b609a67c7d2c5d3a60\",\"exact_source_available\":true},{\"evidence_id\":\"CALLEE-001\",\"source_file_path\":\"app/src/main/java/org/jimvixx/smsecure/ApplicationContext.java\",\"kind\":\"callee_definition\",\"sha256\":\"cf147e0ee29f050c426e4aedd7dc1fa257f0d3e514c51eaf50a4fd00b6763bf5\",\"exact_source_available\":true},{\"evidence_id\":\"CALL-001\",\"source_file_path\":\"app/src/main/java/org/jimvixx/smsecure/crypto/MasterSecretUtil.java\",\"kind\":\"resolved_caller\",\"sha256\":\"58d4c089723bfc17d43065504eb83e0233aeabbb7475d87bac7d51719f497977\",\"exact_source_available\":false},{\"evidence_id\":\"CALL-002\",\"source_file_path\":\"app/src/main/java/org/jimvixx/smsecure/crypto/MasterSecretUtil.java\",\"kind\":\"resolved_caller\",\"sha256\":\"73e3830c2f2ac01bf6f7100db30e1490f5ab22db9216645e2f2415a5110aac10\",\"exact_source_available\":false},{\"evidence_id\":\"TEST-004\",\"source_file_path\":\"app/src/androidTest/java/org/jimvixx/smsecure/crypto/MasterSecretInitializationTest.java\",\"kind\":\"test_context\",\"sha256\":\"614a01cf9effbf5a6f7e6657d2c2002718659af5586030acdd65ed079b532efd\",\"exact_source_available\":false}],\"established_test_source_roots\":[\"app/src/androidTest/java\",\"app/src/test/java\",\"libs/org.whispersystems.jobmanager/src/androidTest/java\",\"libs/org.whispersystems.libsignal/java/src/test/java\",\"libs/org.whispersystems.libsignal/tests/src/test/java\"],\"repository_has_test_source_set\":true,\"test_classpath\":{\"module_build_file\":\"app/build.gradle.kts\",\"declared_dependencies\":[\"androidx.appcompat:appcompat\",\"androidx.browser:browser\",\"androidx.cardview:cardview\",\"androidx.constraintlayout:constraintlayout\",\"androidx.core:core\",\"androidx.fragment:fragment\",\"androidx.gridlayout:gridlayout\",\"androidx.legacy:legacy-support-v13\",\"androidx.preference:preference\",\"androidx.preference:preference-ktx\",\"androidx.recyclerview:recyclerview\",\"androidx.test.ext:junit\",\"androidx.test:core\",\"androidx.test:runner\",\"androidx.viewpager2:viewpager2\",\"com.annimon:stream\",\"com.davemorrissey.labs:subsampling-scale-image-view\",\"com.fasterxml.jackson.core:jackson-annotations\",\"com.fasterxml.jackson.core:jackson-core\",\"com.fasterxml.jackson.core:jackson-databind\",\"com.github.bumptech.glide:compiler\",\"com.github.bumptech.glide:glide\",\"com.github.bumptech.glide:okhttp3-integration\",\"com.github.chrisbanes.photoview:library\",\"com.github.guardianproject:TrustedIntents\",\"com.google.android.material:material\",\"com.google.protobuf:protobuf-java\",\"com.google.zxing:core\",\"com.googlecode.libphonenumber:libphonenumber\",\"com.journeyapps:zxing-android-embedded\",\"com.jpardogo.materialtabstrip:library\",\"com.klinkerapps:android-smsmms\",\"com.makeramen:roundedimageview\",\"com.melnykov:floatingactionbutton\",\"com.squareup.dagger:dagger\",\"com.squareup.dagger:dagger-compiler\",\"com.squareup.okhttp3:okhttp\",\"com.takisoft.preferencex:preferencex\",\"com.takisoft.preferencex:preferencex-colorpicker\",\"junit:junit\",\"org.apache.httpcomponents:httpclient-android\",\"org.assertj:assertj-core\",\"org.greenrobot:eventbus\",\"org.mockito:mockito-core\",\"pl.tajchert:waitingdots\",\"se.emilsjolander:stickylistheaders\"],\"always_available_prefixes\":[\"java.\",\"javax.\",\"jakarta.\",\"kotlin.\",\"android.\",\"dalvik.\",\"org.w3c.\",\"org.xml.\",\"org.json.\"],\"rule\":\"A generated test may import the repository's own packages, the always-available prefixes, and the libraries among declared_dependencies. kotlin.test is not always available: it needs a declared org.jetbrains.kotlin:kotlin-test* artifact. Anything else does not compile in this module, and adding it would mean editing the build file, which the finding does not authorise.\"},\"case_policy\":{},\"stored_value_contract\":{},\"previous_attempts_of_this_finding\":[{\"run\":\"run\",\"ended_at\":\"generation\",\"failure_signatures\":[\"generation:semantic:constant_key_material_kept\"],\"details\":[{\"signature\":\"generation:semantic:constant_key_material_kept\",\"detail\":\"the key material still comes from BENCHMARK_ITERATION_COUNT, the constant this finding reports; the patch moves or wraps it but adds no other source of key material, so the key is as fixed and as public as before. Derive or store a key that is not in the application (Android Keystore, a generated ke\"}]}],\"persisted_object_formats\":{\"status\":\"none_in_these_files\",\"classes\":[],\"meaning\":\"an instance of each class listed is written out whole and read back (from preferences, a file, a backup or an export): its fields and how they are encrypted form a stored format. Values already stored must still read after the patch, and a value read back elsewhere (a restore, an import, another device) must not come to depend on anything that side may lack, such as a key that never leaves the device.\"}}\n</planning_data>",
+  "context": {
+    "finding_id": "org.jimvixx.smsecure.crypto.MasterSecretUtil:::getKeyFromPassphrase:::PBEKeySpecSpec:::ForbiddenMethod:::PBEKeySpec(char[], byte[], int) is forbidden by the expert PBEKeySpec.crysl",
+    "stage": "patch_planning",
+    "prompt_version": "llm-pipeline-v2.1",
+    "schema_version": "2.1",
+    "policy_version": "2.0",
+    "context_builder_version": "2.14",
+    "semantic_resolver_version": "tree-sitter-semantic-v2",
+    "section_telemetry": {
+      "finding": {
+        "characters": 1105,
+        "approx_tokens": 276,
+        "sha256": "db131f0b93cf25a13c1013b3bcaf10b0b8b7c8d7fd9a42fa2f25122a65793382"
+      },
+      "validated_claims": {
+        "characters": 1847,
+        "approx_tokens": 462,
+        "sha256": "150272ce6031b0d6e360fce30b6fff0eae7e7eb85285bf97b6f4308f4bf9395f"
+      },
+      "adjudication": {
+        "characters": 6796,
+        "approx_tokens": 1699,
+        "sha256": "cf1d048f4d41466de1b951ba17a07a81da41db8b09a7442b277bde77d56bcdb1"
+      },
+      "exact_source_manifest": {
+        "characters": 4003,
+        "approx_tokens": 1001,
+        "sha256": "bd462f212bf757378d5eba44b5f53b7d1bf638d491068a6ecd7f7787d80e576e"
+      },
+      "established_test_source_roots": {
+        "characters": 217,
+        "approx_tokens": 54,
+        "sha256": "8444f9a60259462e456116b3a24d19aa148c232ca64e17443598cc6923290bf1"
+      },
+      "repository_has_test_source_set": {
+        "characters": 4,
+        "approx_tokens": 1,
+        "sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      },
+      "test_classpath": {
+        "characters": 2173,
+        "approx_tokens": 543,
+        "sha256": "580a836aa22b70eb9ce17b5a7b3a03d970ac714b4b22769bbfccc3a1e6876044"
+      },
+      "case_policy": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "stored_value_contract": {
+        "characters": 2,
+        "approx_tokens": 1,
+        "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      },
+      "previous_attempts_of_this_finding": {
+        "characters": 498,
+        "approx_tokens": 124,
+        "sha256": "91835490da70467e4a93325e8fe6e082d58bfff7baeeaa5e0e04d37b7e0db4ce"
+      },
+      "persisted_object_formats": {
+        "characters": 462,
+        "approx_tokens": 116,
+        "sha256": "6374d3aa0c4f09a2f856ad0ff0f1f382b096ae3766607770f0940f629f0d9f27"
+      }
+    }
+  },
+  "input_sha256": "e795c85eb07866cfbf987c8490ebc3cd6a663c633fe0b006648b69205467a94b"
+}

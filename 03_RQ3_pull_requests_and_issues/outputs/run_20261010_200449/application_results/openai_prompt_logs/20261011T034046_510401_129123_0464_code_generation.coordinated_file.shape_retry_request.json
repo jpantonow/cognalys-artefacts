@@ -1,0 +1,160 @@
+{
+  "trace_version": 2,
+  "call_id": "20261011T034046_510401_129123_0464_code_generation.coordinated_file.shape_retry",
+  "parent_call_id": "",
+  "stage": "code_generation.coordinated_file.shape_retry",
+  "recorded_at": "2026-10-11T03:40:46",
+  "delivery": "sent_to_openai",
+  "endpoint": "https://api.openai.com/v1",
+  "model": "gpt-5.6-terra",
+  "timeout_seconds": 600,
+  "max_output_tokens": 32768,
+  "reasoning_effort": "high",
+  "web_search": false,
+  "json_mode": true,
+  "schema_name": "coordinated_file_draft",
+  "json_schema": {
+    "type": "object",
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "MULTI_FILE_FIX_PROPOSED_FOR_REVIEW"
+        ]
+      },
+      "source_file_path": {
+        "type": "string"
+      },
+      "explanation": {
+        "type": "string"
+      },
+      "edits": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source_file_path": {
+              "type": "string",
+              "description": "The requested repository-relative path."
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "edit_kind": {
+              "type": "string",
+              "enum": [
+                "method",
+                "declaration",
+                "constant",
+                "test",
+                "create",
+                "delete"
+              ]
+            },
+            "original_code": {
+              "type": "string",
+              "description": "Exact existing source block."
+            },
+            "corrected_code": {
+              "type": "string",
+              "description": "Complete replacement source block; empty only for edit_kind=delete."
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source_file_path",
+            "symbol",
+            "edit_kind",
+            "original_code",
+            "corrected_code",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "no_change_required": {
+        "type": "boolean"
+      },
+      "provided_contracts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "required_contracts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "required_tests": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "manual_review_required": {
+        "type": "boolean"
+      },
+      "review_assumptions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "confidence": {
+        "type": "string",
+        "enum": [
+          "high",
+          "medium",
+          "low"
+        ]
+      }
+    },
+    "required": [
+      "decision",
+      "source_file_path",
+      "explanation",
+      "edits",
+      "no_change_required",
+      "provided_contracts",
+      "required_contracts",
+      "required_tests",
+      "manual_review_required",
+      "review_assumptions",
+      "confidence"
+    ],
+    "additionalProperties": false
+  },
+  "instructions": "Generate edits for exactly one file in an atomic coordinated Java/Kotlin fix. Return JSON only. If this file needs no change because its code already fits the contracts the other files provide (for example a caller whose entry point is kept), return edits [] with no_change_required true and say why in explanation; never change a file only to have an edit to return. When test_classpath is present, this file is a test and may import only the repository's own packages, the listed always_available_prefixes, and the libraries in declared_dependencies: a test runner or helper the module does not declare does not compile, and adding it to the build file is outside this change. Write the test the declared libraries support. The reported target file always needs edits, and no_change_required must be false whenever edits is non-empty.For an existing file, copy every original_code verbatim from the supplied target source. For new_file=true, emit exactly one edit_kind=create with an empty original_code and the complete file in corrected_code. Do not edit another path. When the target file is a build file -- a Gradle script, a version catalog or versions.properties -- change only the declaration lines the plan names, copying each original_code line verbatim, and keep the file's own declaration style (catalog alias, constant or literal). Compatibility uncertainty must be recorded in review_assumptions and must not cause abstention for a review-only decision. Preserve every existing public or protected method signature unless the policy explicitly authorizes an API break. Never keep a function name that states a behaviour the patch removes (an algorithm, an encoding, a version): call an existing correctly named declaration instead, or rename the reported method only when rename_safety.allowed is true, updating every one of rename_safety.references in this batch. When replacing a deprecated API, keep every entry of deprecated_api_invariants (execution order, callback thread, cancellation, exception propagation) unless the plan names the deviation; never let a background task's exception disappear into an unread Future. verified_repository_imports are import lines a passing build of this repository contained: use exactly those for their symbols. previous_attempts_of_this_finding says how earlier runs of this finding ended; do not repeat what stopped them. Implement it with recommended_mechanisms; never build a queue, executor or cancellation scheme by hand on top of a mechanism listed under not_recommended. Keep the existing entry-point names so callers need no edit, and do not add a method that only delegates to a renamed one. Keep checked throws/catch contracts compilable across changed callers and callees. Kotlin helpers that are not an intended external API must be declared internal or private; never rely on Kotlin's implicit public visibility for a migration seam. A new declaration's callable scope is fixed by the brace nesting of its original_code anchor, not by how corrected_code is indented. If a new function or property will be called unqualified from another file or from a different class in this same edit batch (including a coordinated test file), the chosen anchor must already sit at file top-level -- outside every class/object/interface body. A helper written with no leading indentation does not become a top-level declaration merely because it looks like one; it inherits the nesting of whatever original_code it replaces. A sibling nested class that is not declared inner has no implicit access to another nested class's or the outer class's instance members. Do not retain a whole owner object merely to replace a retained crypto primitive unless lifecycle evidence and dispose tests require it. Dispose or wipe replaced sensitive wrappers before assignment. Prefer a package-private test seam over reflection. Use edit_kind=delete and corrected_code exactly empty for an intentional deletion such as an obsolete import. Never emit an empty corrected_code for another edit kind. Tamper tests must assert the concrete authentication-failure cause, and lifecycle-changing edits must test dispose behavior. Before adding tests to an existing test source, inspect the entire supplied file for calls to APIs that are absent from the supplied production sources. Never assume a historically stale test container compiles. Prefer another demonstrably compilable test source when the plan permits it; otherwise include only the minimal evidence-backed API migrations required for that edited test source to compile, and describe them explicitly in the edit reasons. When previous_validation_feedback marks verified or preexisting test debt and target_file is one of the diagnosed sources, repair each cited compiler error using only current APIs proven by supplied production declarations. Preserve test intent. Delete a diagnosed test file only if exact source proves it is wholly obsolete or duplicated and it contains no unique valid test behavior; otherwise migrate the failing lines. Do not perform unrelated cleanup. For a runtime discriminator, remove MessageDigest rather than changing its algorithm; preserve every known application-ID to configuration mapping, keep unknown legacy mappings explicit as review assumptions, and add non-reflective tests for known variants and the fallback behavior. Never assert equality between two separately constructed values of a type that does not declare equals(Object): Java compares references, so such an assertion can only fail. Assert on the fields or on the same instance instead.  sibling_files_api_surface lists the declarations of the other files in this batch: their type headers, constructors and member signatures as they exist after the supplied sources. Call only what it shows, with the exact argument count each constructor and method declares. A created test file has no source of its own, so this outline is the only proof of the API it exercises; never assume a constructor, an overload or a nested-class accessor that is absent from it, and never assume a type is an inner class unless its declaration says so. If the API you need is genuinely not there, record that in review_assumptions instead of inventing a signature. Every file in shared_plan is generated separately. Do not claim that another planned file is excluded, omitted, or left as follow-up merely because this call may edit only target_file; use previous_file_contracts and required_contracts to coordinate it. When previous_validation_feedback.semantic_validation_retry is present, this exact target_file was already generated once for this fix and the assembled result failed the listed automated cross-file contract checks; treat every 'code' and its 'details' as a mandatory requirement this new draft must satisfy, not merely a suggestion.",
+  "input": "Generate all edits required for target_file by target_plan. Use previous_file_contracts to keep cross-file APIs consistent. Persisted file-format behavior is outside the authorized change.\n\n{\n  \"decision\": \"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\n  \"target_file\": \"app/src/main/java/com/nononsenseapps/jsonfeed/JsonFeedParser.kt\",\n  \"target_plan\": [\n    {\n      \"source_file_path\": \"app/src/main/java/com/nononsenseapps/jsonfeed/JsonFeedParser.kt\",\n      \"symbol\": \"cachingHttpClient\",\n      \"reason\": \"Change the resolved client's trustAllCerts option so the default path no longer selects the legacy unsafe behavior. Retain the existing callable entry point and parameter name for compatibility; any explicit legacy option must not be able to restore trust-all TLS behavior because the preserved extension entry point is safe.\",\n      \"create_new_file\": false,\n      \"edit_category\": \"Resolved caller default hardening\",\n      \"supporting_claim_ids\": [\n        \"CLM-002\",\n        \"CLM-003\"\n      ]\n    }\n  ],\n  \"source\": \"package com.nononsenseapps.jsonfeed\\n\\nimport com.squareup.moshi.JsonAdapter\\nimport com.squareup.moshi.Moshi\\nimport com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory\\nimport okhttp3.Cache\\nimport okhttp3.OkHttpClient\\nimport okhttp3.Request\\nimport okhttp3.ResponseBody\\nimport java.io.File\\nimport java.io.IOException\\nimport java.util.concurrent.TimeUnit\\n\\nfun cachingHttpClient(\\n    cacheDirectory: File? = null,\\n    cacheSize: Long = 10L * 1024L * 1024L,\\n    trustAllCerts: Boolean = true,\\n    connectTimeoutSecs: Long = 30L,\\n    readTimeoutSecs: Long = 30L,\\n    block: (OkHttpClient.Builder.() -> Unit)? = null,\\n): OkHttpClient {\\n    val builder: OkHttpClient.Builder = OkHttpClient.Builder()\\n\\n    if (cacheDirectory != null) {\\n        builder.cache(Cache(cacheDirectory, cacheSize))\\n    }\\n\\n    builder\\n        .connectTimeout(connectTimeoutSecs, TimeUnit.SECONDS)\\n        .readTimeout(readTimeoutSecs, TimeUnit.SECONDS)\\n        .followRedirects(true)\\n\\n    if (trustAllCerts) {\\n        builder.trustAllCerts()\\n    }\\n\\n    block?.let {\\n        builder.block()\\n    }\\n\\n    return builder.build()\\n}\\n\\nfun feedAdapter(): JsonAdapter<Feed> =\\n    Moshi\\n        .Builder()\\n        .addLast(KotlinJsonAdapterFactory())\\n        .build()\\n        .adapter(Feed::class.java)\\n\\n/**\\n * A parser for JSONFeeds. CacheDirectory and CacheSize are only relevant if feeds are downloaded. They are not used\\n * for parsing JSON directly.\\n */\\nclass JsonFeedParser(\\n    private val httpClient: OkHttpClient,\\n    private val jsonFeedAdapter: JsonAdapter<Feed>,\\n) {\\n    constructor(\\n        cacheDirectory: File? = null,\\n        cacheSize: Long = 10L * 1024L * 1024L,\\n        trustAllCerts: Boolean = true,\\n        connectTimeoutSecs: Long = 5L,\\n        readTimeoutSecs: Long = 5L,\\n    ) : this(\\n        cachingHttpClient(\\n            cacheDirectory = cacheDirectory,\\n            cacheSize = cacheSize,\\n            trustAllCerts = trustAllCerts,\\n            connectTimeoutSecs = connectTimeoutSecs,\\n            readTimeoutSecs = readTimeoutSecs,\\n        ),\\n        feedAdapter(),\\n    )\\n\\n    /**\\n     * Download a JSONFeed and parse it\\n     */\\n    fun parseUrl(url: String): Feed {\\n        val request: Request\\n        try {\\n            request =\\n                Request\\n                    .Builder()\\n                    .url(url)\\n                    .build()\\n        } catch (error: Throwable) {\\n            throw IllegalArgumentException(\\n                \\\"Bad URL. Perhaps it is missing an http:// prefix?\\\",\\n                error,\\n            )\\n        }\\n\\n        val response = httpClient.newCall(request).execute()\\n\\n        if (!response.isSuccessful) {\\n            throw IOException(\\\"Failed to download feed: $response\\\")\\n        }\\n\\n        return response.body?.let { body ->\\n            val contentType = body.contentType()\\n            when (contentType?.type) {\\n                \\\"application\\\", \\\"text\\\" -> {\\n                    when {\\n                        contentType.subtype.contains(\\\"json\\\") -> {\\n                            parseJson(body)\\n                        }\\n\\n                        else -> {\\n                            throw IOException(\\\"Incorrect subtype: ${contentType.type}/${contentType.subtype}\\\")\\n                        }\\n                    }\\n                }\\n\\n                else -> {\\n                    throw IOException(\\\"Incorrect type: ${contentType?.type}/${contentType?.subtype}\\\")\\n                }\\n            }\\n        } ?: throw IOException(\\\"Failed to parse feed: body was NULL\\\")\\n    }\\n\\n    /**\\n     * Parse a JSONFeed\\n     */\\n    fun parseJson(responseBody: ResponseBody): Feed = parseJson(responseBody.string())\\n\\n    /**\\n     * Parse a JSONFeed\\n     */\\n    fun parseJson(json: String): Feed =\\n        jsonFeedAdapter.fromJson(json)\\n            ?: throw IOException(\\\"Failed to parse JSONFeed\\\")\\n}\\n\\ndata class Feed(\\n    val version: String? = \\\"https://jsonfeed.org/version/1\\\",\\n    val title: String?,\\n    val home_page_url: String? = null,\\n    val feed_url: String? = null,\\n    val description: String? = null,\\n    val user_comment: String? = null,\\n    val next_url: String? = null,\\n    val icon: String? = null,\\n    val favicon: String? = null,\\n    val author: Author? = null,\\n    val expired: Boolean? = null,\\n    val hubs: List<Hub>? = null,\\n    val items: List<Item>?,\\n)\\n\\ndata class Author(\\n    val name: String? = null,\\n    val url: String? = null,\\n    val avatar: String? = null,\\n)\\n\\ndata class Item(\\n    val id: String?,\\n    val url: String? = null,\\n    val external_url: String? = null,\\n    val title: String? = null,\\n    val content_html: String? = null,\\n    val content_text: String? = null,\\n    val summary: String? = null,\\n    val image: String? = null,\\n    val banner_image: String? = null,\\n    val date_published: String? = null,\\n    val date_modified: String? = null,\\n    val author: Author? = null,\\n    val tags: List<String>? = null,\\n    val attachments: List<Attachment>? = null,\\n)\\n\\ndata class Attachment(\\n    val url: String?,\\n    val mime_type: String? = null,\\n    val title: String? = null,\\n    val size_in_bytes: Long? = null,\\n    val duration_in_seconds: Long? = null,\\n)\\n\\ndata class Hub(\\n    val type: String?,\\n    val url: String?,\\n)\\n\",\n  \"new_file\": false,\n  \"rename_safety\": {\n    \"allowed\": true,\n    \"symbol\": \"trustAllCerts\",\n    \"declaration\": {\n      \"path\": \"app/src/main/java/com/nononsenseapps/jsonfeed/OkHttpBuilderExtensions.kt\",\n      \"line\": 12\n    },\n    \"references\": [\n      {\n        \"path\": \"app/src/main/java/com/nononsenseapps/jsonfeed/JsonFeedParser.kt\",\n        \"line\": 34\n      }\n    ],\n    \"blocked_by\": [],\n    \"bound\": \"Lexical and deliberately conservative: any condition it cannot verify blocks the rename. Build validation still compiles every reference after the patch is applied.\",\n    \"module_build_file\": \"app/build.gradle.kts\"\n  },\n  \"deprecated_api_invariants\": [],\n  \"recommended_mechanisms\": [],\n  \"previous_attempts_of_this_finding\": [\n    {\n      \"run\": \"run_20261006_223750\",\n      \"ended_at\": \"validated\",\n      \"failure_signatures\": [],\n      \"details\": []\n    },\n    {\n      \"run\": \"run_20261009_012517\",\n      \"ended_at\": \"validated\",\n      \"failure_signatures\": [],\n      \"details\": []\n    }\n  ],\n  \"sibling_files_api_surface\": {\n    \"app/src/main/java/com/nononsenseapps/jsonfeed/OkHttpBuilderExtensions.kt\": [\n      \"override fun checkClientTrusted( chain: Array<out X509Certificate>?, authType: String?, )\",\n      \"override fun checkServerTrusted( chain: Array<out X509Certificate>?, authType: String?, )\"\n    ],\n    \"app/src/androidTest/java/com/nononsenseapps/feeder/model/FeedParserClientTest.kt\": [\n      \"class FeedParserClientTest : DIAware\",\n      \"fun stopServer()\",\n      \"fun setup()\",\n      \"fun noPasswordInAuthAlsoWorks()\",\n      \"fun reasonableUserAgentIsPassed()\",\n      \"withContext(Dispatchers.IO)\",\n      \"fun badProtocolInLinksAreHandled()\"\n    ]\n  },\n  \"shared_plan\": {\n    \"affected_symbols\": [\n      \"FeedParserClientTest\",\n      \"cachingHttpClient\",\n      \"trustAllCerts\"\n    ],\n    \"required_edits\": [\n      {\n        \"source_file_path\": \"app/src/main/java/com/nononsenseapps/jsonfeed/OkHttpBuilderExtensions.kt\",\n        \"symbol\": \"trustAllCerts\",\n        \"reason\": \"Remove the anonymous all-trusting X509TrustManager, SSLContext.getInstance(\\\"TLS\\\")/init trace, custom socket-factory installation, and always-true HostnameVerifier. Preserve the existing extension name for binary/source callers, but make its implementation leave the OkHttp builder on its normal TLS and hostname-validation defaults rather than installing replacement TLS components.\",\n        \"create_new_file\": false,\n        \"edit_category\": \"TLS configuration removal while preserving the extension entry point\",\n        \"supporting_claim_ids\": [\n          \"CLM-001\",\n          \"CLM-002\",\n          \"CLM-003\"\n        ]\n      },\n      {\n        \"source_file_path\": \"app/src/main/java/com/nononsenseapps/jsonfeed/JsonFeedParser.kt\",\n        \"symbol\": \"cachingHttpClient\",\n        \"reason\": \"Change the resolved client's trustAllCerts option so the default path no longer selects the legacy unsafe behavior. Retain the existing callable entry point and parameter name for compatibility; any explicit legacy option must not be able to restore trust-all TLS behavior because the preserved extension entry point is safe.\",\n        \"create_new_file\": false,\n        \"edit_category\": \"Resolved caller default hardening\",\n        \"supporting_claim_ids\": [\n          \"CLM-002\",\n          \"CLM-003\"\n        ]\n      },\n      {\n        \"source_file_path\": \"app/src/androidTest/java/com/nononsenseapps/feeder/model/FeedParserClientTest.kt\",\n        \"symbol\": \"FeedParserClientTest\",\n        \"reason\": \"Extend the established Android test class with a runner-discovered regression test that exercises the normal client-builder path and verifies, using only the existing test runner plus Kotlin/JDK checks and the module's OkHttp APIs, that applying the retained trustAllCerts entry point does not replace the untouched builder's normal TLS socket-factory or hostname-verifier configuration. The test must not use network fixtures, additional assertions libraries, custom trust managers, or permissive hostname verifiers.\",\n        \"create_new_file\": false,\n        \"edit_category\": \"Regression test\",\n        \"supporting_claim_ids\": [\n          \"CLM-002\",\n          \"CLM-003\"\n        ]\n      }\n    ],\n    \"required_tests\": [\n      \"In app/src/androidTest/java/com/nononsenseapps/feeder/model/FeedParserClientTest.kt, add and run the regression test comparing the retained trustAllCerts entry point's resulting client TLS/hostname configuration with an untouched normal OkHttp builder configuration; it must establish that no all-accepting trust manager or hostname verifier is installed. [CLM-002, CLM-003]\",\n      \"Run the patched module's Gradle build after the above test edit.\",\n      \"Run the patched module's unit-test task after the above test edit.\",\n      \"Compile the patched module's androidTest sources containing the updated FeedParserClientTest.\",\n      \"Run a deterministic source-level recheck of app/src/main/java/com/nononsenseapps/jsonfeed/OkHttpBuilderExtensions.kt and app/src/main/java/com/nononsenseapps/jsonfeed/JsonFeedParser.kt confirming that the prior SSLContext.init TrustManager provenance trace, anonymous all-trusting X509TrustManager, and always-true HostnameVerifier are absent. [CLM-001, CLM-002, CLM-003]\"\n    ],\n    \"compatibility_policy_required\": true,\n    \"scope_evidence\": [\n      \"Claim IDs: CLM-001, CLM-002, CLM-003\"\n    ]\n  },\n  \"test_classpath\": {},\n  \"case_migration_policy\": {},\n  \"previous_validation_feedback\": {},\n  \"previous_file_contracts\": [\n    {\n      \"source_file_path\": \"app/src/main/java/com/nononsenseapps/jsonfeed/OkHttpBuilderExtensions.kt\",\n      \"provided_contracts\": [\n        \"trustAllCerts remains available with the existing OkHttpClient.Builder extension signature.\",\n        \"Calling trustAllCerts does not install or replace TLS trust managers, SSL socket factories, or hostname verifiers.\"\n      ],\n      \"required_contracts\": [\n        \"JsonFeedParser's existing trustAllCerts call remains source-compatible and resolves to this retained extension entry point.\",\n        \"The coordinated Android regression test must verify that applying trustAllCerts produces the same TLS socket-factory and hostname-verifier configuration as an untouched OkHttpClient.Builder.\"\n      ]\n    }\n  ],\n  \"digest_contract_assessment\": {\n    \"security_relevance\": \"false\",\n    \"contract_kind\": \"unknown\",\n    \"expected_digest_source\": \"\",\n    \"backend_repository_available\": false,\n    \"backend_change_required\": false,\n    \"client_only_change_safe\": false,\n    \"rollout_strategy\": \"\",\n    \"pull_request_note\": \"\"\n  },\n  \"review_only\": true\n}\n\nREQUIRED JSON SCHEMA:\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"decision\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\"\n      ]\n    },\n    \"source_file_path\": {\n      \"type\": \"string\"\n    },\n    \"explanation\": {\n      \"type\": \"string\"\n    },\n    \"edits\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"source_file_path\": {\n            \"type\": \"string\",\n            \"description\": \"The requested repository-relative path.\"\n          },\n          \"symbol\": {\n            \"type\": \"string\"\n          },\n          \"edit_kind\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"method\",\n              \"declaration\",\n              \"constant\",\n              \"test\",\n              \"create\",\n              \"delete\"\n            ]\n          },\n          \"original_code\": {\n            \"type\": \"string\",\n            \"description\": \"Exact existing source block.\"\n          },\n          \"corrected_code\": {\n            \"type\": \"string\",\n            \"description\": \"Complete replacement source block; empty only for edit_kind=delete.\"\n          },\n          \"reason\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"source_file_path\",\n          \"symbol\",\n          \"edit_kind\",\n          \"original_code\",\n          \"corrected_code\",\n          \"reason\"\n        ],\n        \"additionalProperties\": false\n      }\n    },\n    \"no_change_required\": {\n      \"type\": \"boolean\"\n    },\n    \"provided_contracts\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"required_contracts\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"required_tests\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"manual_review_required\": {\n      \"type\": \"boolean\"\n    },\n    \"review_assumptions\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"confidence\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"high\",\n        \"medium\",\n        \"low\"\n      ]\n    }\n  },\n  \"required\": [\n    \"decision\",\n    \"source_file_path\",\n    \"explanation\",\n    \"edits\",\n    \"no_change_required\",\n    \"provided_contracts\",\n    \"required_contracts\",\n    \"required_tests\",\n    \"manual_review_required\",\n    \"review_assumptions\",\n    \"confidence\"\n  ],\n  \"additionalProperties\": false\n}\n\nYour previous draft for this file was rejected by a deterministic shape check. Return the same fix with these issues corrected and nothing else changed.\n{\n  \"issues\": [\n    \"original_code must occur exactly once\"\n  ],\n  \"previous_draft\": {\n    \"explanation\": \"Harden both public default construction paths by changing the retained trustAllCerts option's default from true to false. The parameter name and callable entry points remain unchanged, and explicit true remains source-compatible while the coordinated retained extension is safe and cannot restore trust-all TLS behavior.\",\n    \"review_assumptions\": [\n      \"The coordinated OkHttpClient.Builder.trustAllCerts extension remains available with its existing signature and is changed to a no-op that preserves OkHttp's normal TLS and hostname-verification configuration.\",\n      \"Changing the default value of the public trustAllCerts parameter is an intentional source-level behavior hardening compatible with the review plan; explicit callers remain source-compatible.\"\n    ],\n    \"no_change_required\": false,\n    \"decision\": \"MULTI_FILE_FIX_PROPOSED_FOR_REVIEW\",\n    \"confidence\": \"high\",\n    \"edits\": [\n      {\n        \"source_file_path\": \"app/src/main/java/com/nononsenseapps/jsonfeed/JsonFeedParser.kt\",\n        \"original_code\": \"    trustAllCerts: Boolean = true,\",\n        \"edit_kind\": \"declaration\",\n        \"corrected_code\": \"    trustAllCerts: Boolean = false,\",\n        \"reason\": \"Ensure callers using cachingHttpClient's default configuration no longer opt into the legacy trustAllCerts path while preserving the parameter and callable entry point.\",\n        \"symbol\": \"cachingHttpClient\"\n      },\n      {\n        \"source_file_path\": \"app/src/main/java/com/nononsenseapps/jsonfeed/JsonFeedParser.kt\",\n        \"original_code\": \"        trustAllCerts: Boolean = true,\",\n        \"edit_kind\": \"declaration\",\n        \"corrected_code\": \"        trustAllCerts: Boolean = false,\",\n        \"reason\": \"Keep JsonFeedParser's convenience constructor aligned with cachingHttpClient's hardened default so its normal construction path does not select the legacy option.\",\n        \"symbol\": \"JsonFeedParser\"\n      }\n    ],\n    \"manual_review_required\": true,\n    \"provided_contracts\": [\n      \"cachingHttpClient retains its existing callable signature and trustAllCerts parameter name, with a hardened false default.\",\n      \"JsonFeedParser's convenience constructor retains its existing parameter names and forwarding behavior, with a hardened false trustAllCerts default.\"\n    ],\n    \"required_contracts\": [\n      \"The retained OkHttpClient.Builder.trustAllCerts extension must remain source-compatible and must not install or replace TLS trust managers, SSL socket factories, or hostname verifiers.\",\n      \"The coordinated Android regression test must establish that invoking trustAllCerts leaves the resulting client's TLS socket-factory and hostname-verifier configuration equivalent to an untouched OkHttpClient.Builder.\"\n    ],\n    \"source_file_path\": \"app/src/main/java/com/nononsenseapps/jsonfeed/JsonFeedParser.kt\",\n    \"required_tests\": [\n      \"Compile the patched module and its androidTest sources.\",\n      \"Run the coordinated FeedParserClientTest regression test that compares trustAllCerts-applied and untouched OkHttp client TLS/hostname configuration.\",\n      \"Run the module unit-test task.\",\n      \"Perform the required source-level recheck confirming the unsafe TLS implementation artifacts are absent.\"\n    ]\n  }\n}",
+  "context": {
+    "finding_id": "com.nononsenseapps.jsonfeed.OkHttpBuilderExtensionsKt:::trustAllCerts:::SSLContextSpec:::UnsatisfiedConstraint:::the TrustManager[] given to SSLContext.init holds a manager of a class the application defines and was not observed coming from a TrustManagerFactory",
+    "stage": "code_generation.coordinated_file",
+    "prompt_version": "llm-pipeline-v2.0",
+    "schema_version": "2.0",
+    "policy_version": "2.0",
+    "context_builder_version": "2.12",
+    "semantic_resolver_version": "tree-sitter-semantic-v2",
+    "section_telemetry": {
+      "patch_plan": {
+        "characters": 3222,
+        "approx_tokens": 806,
+        "sha256": "b39030c422b283fa4931ad1d741d4c779b1ab469a28e367077d91840c17c9cb4"
+      },
+      "target_file": {
+        "characters": 63,
+        "approx_tokens": 16,
+        "sha256": "398a60f9bed548caac264e3321ff57fae76afc46973000bd524741ff7da1ba59"
+      },
+      "previous_file_contracts": {
+        "characters": 673,
+        "approx_tokens": 168,
+        "sha256": "91a0485ca9067f6140e0719d7583a7d55f9def906d6fee6cff75e83b1dcd92e4"
+      }
+    }
+  },
+  "input_sha256": "1db9201cc2aef49bb1b58748b83d6490b532d39a17b2935797c7e21c48f8492f"
+}
