@@ -1,7 +1,7 @@
 # cognalys-artefacts
 
-Data behind the paper *Cognalys: A Python Library Complementing RVSec with
-Evidence-Guided Analysis and Repair* (undergraduate thesis, University of
+Data behind the paper *Cognalys: Evidence-Guided Analysis and Repair of Cryptographic API Misuse
+Warnings* (undergraduate thesis, University of
 Brasília, 2026). The library itself is at
 [jpantonow/cognalys](https://github.com/jpantonow/cognalys).
 
@@ -12,7 +12,7 @@ states, origin (our earlier runs, the RVSec group's campaign, or our queues), an
 
 | Folder | Content |
 |---|---|
-| `paper/` | LaTeX source (`main.tex`, `referencias.bib`) and PDF of the paper, revised on November 29, 2026; it compiles with `latexmk -pdf main.tex`; the IEEEtran class and BibTeX style (LPPL, unmodified) are included |
+| `paper/` | LaTeX source (`main.tex`, `referencias.bib`) and PDF of the paper, revised on November 30, 2026; it compiles with `latexmk -pdf main.tex`; the IEEEtran class and BibTeX style (LPPL, unmodified) are included |
 | `00_method_and_sample/` | Case-study inventory and the runs behind the method section |
 | `01_RQ1_adjudication/` | October 2026 snapshot: per-finding evidence, adjudications, plans, prompt traces; `outputs/exp_final_20261019/<run>/` holds the direct output of the 15 runs of the snapshot (11 with attributed calls in RQ5): adjudications, plans, drafts, pull-request and issue previews, statistics; `later_reanalyses/` holds reanalyses run after the snapshot (see its README) |
 | `02_RQ2_build/` | Generated fixes, application at the branch tip, build reports and logs of the case-study runs |
@@ -85,7 +85,7 @@ Other files of a queue folder: `sources.csv` (APK, repository, and commit of eac
 - APK binaries, cloned third-party repositories, credentials, and the RVSec
   group's raw campaign data are not included. Run folders keep the author's
   git identity and local working paths as recorded. The campaign is described in
-  Costa, Miranda, and Bonifácio (manuscript submitted to ACM TOSEM).
+  Costa, Miranda, and Bonifácio (manuscript in preparation for journal submission).
 - The paper reports pull-request states on November 23, 2026. The full collection
   is the one of November 18; between the two dates one pull request changed
   state (prim-ftpd #453, merged on November 22), and `pr_states_20261123.csv`

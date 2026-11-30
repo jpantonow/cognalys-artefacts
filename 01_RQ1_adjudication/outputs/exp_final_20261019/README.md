@@ -1,6 +1,6 @@
 # October 2026 case-study snapshot (34 findings)
 
-`consolidated/findings.json` holds the 34 case-study findings together (Table I of
+`consolidated/findings.json` holds the 34 case-study findings together (Table II of
 the paper). Each record gives the final outcome of the finding (`outcome`) and the
 run whose analysis produced it (`run`): `run2` 28, `subset_gates` 2, and
 `subset_policy`, `subset_policy2`, `subset_bitbanana` and

@@ -83,7 +83,7 @@ HTTP Shortcuts #576 has no finding identity in the inventory; its specification,
 
 ## The 10 issues
 
-States as collected on November 18, 2026. By the run that produced them, five come from our earlier runs, three from runs on the campaign data, and two from our queues (paper, Table II). The 23 issues opened on August 4, 2026, while testing the pipeline with a local model, are left out of every count.
+States as collected on November 18, 2026. By the run that produced them, five come from our earlier runs, three from runs on the campaign data, and two from our queues (paper, Table I). The 23 issues opened on August 4, 2026, while testing the pipeline with a local model, are left out of every count.
 
 *Run folder* is the run holding the issue's earliest creation record; OpenBible2 #190, criticalmaps #379, and RedReader #1394 have none.
 
