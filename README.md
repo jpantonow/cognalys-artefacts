@@ -31,6 +31,39 @@ Paths inside each folder mirror the original working tree (`outputs/...`,
 `docs/...`), so scripts and records that reference those paths still resolve
 relative to the folder.
 
+## Run folder names
+
+Run folders keep the names they had in the original working tree; nothing was
+renamed. The naming changed as the work went on:
+
+- `run_YYYYMMDD_HHMMSS` (August – October 2026): one Cognalys run, named by its
+  start time. Most are our earlier runs (up to September 16) on RVSec reports
+  that predate the campaign; the later ones ran on the campaign's data.
+- `exp_final_20261019/` and `rerun_correcoes_20261022/`: the October case-study
+  snapshot and its reruns (runs on the group's campaign data).
+- Themed batches (October 15–17, 2026): before the automatic queue existed, each
+  RVSec batch was named after the misuse it looked for (`tls`, `misuse`,
+  `sslctx`) and holds one to four applications, listed in its `sources.csv`:
+
+| Folder | Applications (APK) | Pull requests |
+|---|---|---|
+| `rvsec_tls_20261015` | io.github.exclude0122.xivpn.debug, network.loki.messenger.fdroid.debug | 0xZhangKe/Fread #168, session-foundation/session-android #2241 |
+| `rvsec_misuse_20261016` | org.jimvixx.smsecure.debug, com.seeker.seekprivacy.debug, top.yztz.msggo.debug, com.ritesh.cashiro.debug | javalc6/rssreader #4, jimvixx/ShortMessageSecure #83, jimvixx/ShortMessageSecure #89 |
+| `rvsec_misuse2_20261016` | de.jepfa.yapm.debug, app.notesr.debug | jenspfahl/ANOTHERpass #103 |
+| `rvsec_misuse3_20261016` | com.ounben.amaradio.debug, com.vrem.wifianalyzer.debug | VREMSoftwareDevelopment/WiFiAnalyzer #618, ounben/AMARadio #122 |
+| `rvsec_misuse5_20261017` | com.idunnololz.summit.fdroid.debug, de.danoeh.antennapod.debug | idunnololz/summit #54 |
+| `rvsec_sslctx_20261017` | com.zfdang.zsmth_android.debug | zfdang/zSMTH-Android #66 |
+
+- `rvsec_<app>_<date>` (from October 18): one queue folder per application,
+  named with a short name of the app (e.g., `rvsec_notallyx_20261028`).
+- `rvsec_<package>_<date>` (from November 1): when candidates came from the
+  automatic queue, the folder took the Android package name with dots replaced
+  by underscores (e.g., `rvsec_com_gigabytedevelopersinc_app_CometOTP_20261107`).
+
+Inside a queue folder, `run/`, `run2/`, `run_v5/`, ... are successive Cognalys
+runs on the same RVSec report; `PULL_REQUESTS.md` gives the folder of each pull
+request.
+
 ## Notes
 
 - The frozen configuration of the comparison refers to library revisions
