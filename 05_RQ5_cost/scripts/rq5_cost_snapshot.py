@@ -2,7 +2,7 @@
 
 The snapshot is outputs/exp_final_20261019/consolidated/findings.json: 34
 distinct findings, each with the outcome of its latest analysis (run2 plus
-the targeted reruns, assembled on 2026-10-22). The cost of a finding is read
+the targeted reruns, assembled on 2026-10-20). The cost of a finding is read
 from the prompt traces of every run that made calls for it, with
 cognalys.llm.cost.usage_by_finding (list prices of data/llm_prices.json,
 calls delivered to a paid provider, cache hits and replays left out).
