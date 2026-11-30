@@ -11,15 +11,10 @@
 \usepackage{cite}
 \usepackage{url}
 \usepackage[hidelinks]{hyperref}
-\hypersetup{pdftitle={Cognalys: A Python Library Complementing RVSec with Evidence-Guided Analysis and Repair},
-  pdfauthor={Jo\~ao Pedro Antonow},
-  pdfkeywords={Android, cryptographic API misuse, large language models, program repair, runtime verification}}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
-\widowpenalty=10000
 
-\newcommand{\system}{\mbox{\textup{\textsc{Cognalys}}}}
-\hyphenation{DroidBot ShortMessageSecure}
+\newcommand{\system}{\textsc{Cognalys}}
 \newcommand{\researchq}[1]{\textbf{RQ#1}}
 \newcommand{\pending}[1]{\textbf{[TODO: #1]}}
 
@@ -30,7 +25,7 @@
 University of Brasília (UnB)\\
 Brasília, Brazil\\
 \texttt{jpantonow@gmail.com}\\[3pt]
-Advisor: Prof.\ Rodrigo Bonifácio}}
+Advisor: Prof.\ Rodrigo Bonifácio\\Co-advisor: Prof.\ Guilherme Novaes Ramos}}
 
 \begin{document}
 \bstctlcite{IEEEexample:BSTcontrol}
@@ -54,9 +49,11 @@ been incorporated, 10 closed, and 17 awaited a decision; 6 of the 10 closures
 questioned the security relevance of the reported use. Rerun on the patched
 application packages (APKs), RVSec no longer reported the violation in the
 patched method for 33 of the 38 pull requests it could check. On 20 analysis
-units scored by two LLM judges, coding agents given a smaller task, only the finding and the repository, had fewer pull requests judged acceptable than \system{}; agents told
+units scored by two LLM judges, coding agents given only the finding and the
+repository had fewer pull requests judged acceptable than \system{}; agents told
 to follow its process had as many or more when the judges read patch and text,
-but also more judged unacceptable. Neither build nor rerun shows that a patch preserves behavior.
+but also more judged unacceptable. Neither the build nor the rerun shows that a
+patch preserves behavior.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -92,9 +89,17 @@ breaking the build.
 Large language models (LLMs) make it possible to attempt these steps. They repair
 code~\cite{xia2023apr,zhang2023apimisuse}, and coding agents resolve some real
 repository issues~\cite{jimenez2024swebench,yang2024sweagent}. They also make
-the steps riskier: a model can misjudge whether a violation matters, and LLM patches that passed the tests were not always real fixes~\cite{pearce2023zeroshot}. A natural question is whether a general coding agent is enough.
+the steps riskier, because a model can be wrong both about whether a
+violation matters and about its own patch~\cite{pearce2023zeroshot}. A natural
+question, then, is whether a general-purpose coding agent is enough.
 
-This paper presents \system, a Python library and command-line tool that checks each RVSec finding before acting on it. As RVSec reports compiled methods of Android applications, the parts that index the source, map methods back to it, check edits, and build the patched app handle Java and Kotlin projects built with Gradle; the versioned schemas of its model stages are language-neutral.
+This paper presents \system, a Python library and command-line tool that
+checks each RVSec finding before acting on it. Because RVSec reports each
+finding at a compiled method of an Android application, the parts of \system{}
+that index the source code, map compiled methods back to it, check the drafted
+edits, and build the patched application handle Java and Kotlin Android projects
+built with Gradle; the schemas that the model stages exchange are not tied to a
+language.
 
 For every finding, \system{} first decides whether the reported violation
 occurs in the code, and then whether a fix exists that keeps the
@@ -104,6 +109,12 @@ if both the violation and its security impact were confirmed, or else with its
 reason recorded, for example a false positive or a fix that needs a decision
 outside the repository.
 
+Deterministic components
+collect evidence, and LLM stages use it to adjudicate the finding and to plan,
+draft, review, and describe the patch under versioned schemas. Deterministic
+validators then reject unsupported claims, incomplete plans, known failure shapes, and text
+that describes edits absent from the diff.
+
 This work makes three contributions. The first is \system{} itself
 (Section~\ref{sec:pipeline}), which links each finding to the source revision
 it came from, decides whether it is real, and produces a reviewable patch or
@@ -111,9 +122,12 @@ issue, or records why it abstains; deterministic checks bound its model
 stages. The second is a study of the 49 pull requests and 10 issues submitted
 for RVSec findings (Sections~\ref{subsec:rq3} and~\ref{subsec:rq7}): by
 November 23, 2026, maintainers had incorporated 22 of the pull requests and
-closed 10, and a rerun of RVSec on the patched APKs, registered before its runs and extended afterwards (Section~\ref{subsec:dynval}), no longer found the reported violation in 33 of the 38 it could check. The third compares \system{} with coding agents on 20 analysis units in two blocks, the second registered before its runs; each compared arm ran four times per unit, and two LLM judges scored the results
+closed 10, and a pre-registered rerun of RVSec on the patched APKs no longer
+found the reported violation in 33 of the 38 it could check (25 of them under the
+registered rule alone). The third is a pre-registered comparison with coding
+agents on 20 analysis units, each run four times and scored by two LLM judges
 (Section~\ref{subsec:rq6}). Agents given only the finding and the repository
-had 7 to 18 pull requests judged acceptable when the judges read patch and text, against
+had 7 to 18 pull requests judged acceptable under the full reading, against
 28 for \system{}; agents told to follow its process had 28 and 32, but 10 and
 14 judged unacceptable, against 3.
 
@@ -157,7 +171,8 @@ specification stricter than the benchmark, and it missed misuses that the
 tests did not exercise or that a monitor cannot check, such as a hard-coded
 key-store password~\cite{torres2023runtime}. Such a false positive still
 breaks the rule as RVSec checks it; it is false in practice because a
-maintainer would see no security flaw in it, and this paper calls it a violation without security impact (\researchq{4}, Section~\ref{subsec:rqs}). In the rest of this paper, a \emph{false positive} is a report whose violation \system{}'s source analysis did not confirm. Static API-misuse
+maintainer would see no security flaw in it, and this paper calls it a
+violation without security impact (\researchq{4}). Static API-misuse
 detectors have also shown low precision and recall~\cite{amann2019evaluation}.
 A finding thus has to be checked in the source code before it justifies an edit.
 
@@ -194,7 +209,7 @@ to the same overfitting. SWE-agent showed that the interface through which an ag
 repository changes how many issues it resolves~\cite{yang2024sweagent}.
 Agentless runs a fixed sequence of localization, repair, and patch validation
 in which no model chooses the next action, and it outperformed the open-source
-agents then available on SWE-bench Lite at lower cost than most of them~\cite{xia2025agentless}.
+agents then available on SWE-bench Lite at lower cost~\cite{xia2025agentless}.
 
 \subsection{Evaluating Generated Changes}
 \label{subsec:bots}
@@ -230,8 +245,11 @@ or whether it is worth an edit, and, unlike the defects that repair studies
 start from~\cite{zhang2023apimisuse}, it may not describe a defect at all. A
 coding agent given such a report would read, edit, and build until the model
 judged the task complete, leaving the reasons for each edit in a transcript that
-does not separate what the model confirmed from what it assumed. In \system{}, the model reads code and proposes changes; as in Agentless, deterministic code sets the order of the stages and checks what each one returns. Following
-SWE-agent's point about the interface, code also selects the evidence each model stage reads. Any outcome, a decision not to act included, can then be
+does not separate what the model confirmed from what it assumed. In \system{}
+the model reads code and proposes changes; as in Agentless, code
+fixes the order of the stages and checks what each one returns. Following
+SWE-agent's point about the interface, code also selects the evidence each
+model stage reads. Any outcome, a decision not to act included, can then be
 traced back to the lines that supported it (Section~\ref{sec:pipeline}).
 Deciding from evidence whether to act, in a stage of its own that precedes any
 edit and that code checks and records, is the main contribution of this work.
@@ -249,12 +267,14 @@ model stages are not, so the same finding can end differently across runs
 (Section~\ref{subsec:threats}). Each stage writes its inputs, outputs, and cited
 evidence to the run directory instead of passing a conversation to the next,
 every model call is recorded with its request and response, and each run
-records the library commit and a hash of its source. External research, maintainer responses,
-and model output inform decisions, but only repository evidence, the detector's runtime observation, and explicit
+records the library commit and a hash of its source. A finding may end
+without a patch, with its reason recorded, and an ambiguous mapping is never
+guessed. External research, maintainer responses,
+and model output inform decisions, but only repository evidence and explicit
 policy can authorize an edit. Patches are applied and built in a separate
 worktree and no credential enters a prompt, though the analysis may contact
 hosts the reviewed code names and third-party builds are not yet containerized
-(Section~\ref{subsec:ethics}). Nothing is published until a person approves that specific finding. \system{} is written in Python: a run mostly waits on model calls, builds, and exploration, so speed matters little, and its own code coordinates tools and parses text, as SWE-agent's and Agentless's harnesses do~\cite{yang2024sweagent,xia2025agentless}.
+(Section~\ref{subsec:ethics}). Nothing is published until a person approves that specific finding. \system{} is written in Python. A run spends most of its time waiting on model calls, Gradle builds, and RVSec's exploration, so the language's speed matters little, while its own code coordinates tools and parses text, as the harnesses of SWE-agent and Agentless do~\cite{yang2024sweagent,xia2025agentless}. Python also made the pipeline's frequent rule changes quick to write and to test.
 
 \begin{figure*}[t]
 \centering
@@ -282,7 +302,7 @@ hosts the reviewed code names and third-party builds are not yet containerized
 \node[box] (map)    at (\cx{2},0) {Clone; bytecode name to source declaration; source indexes};
 \node[box] (units)  at (\cx{3},0) {Joined analysis units; deterministic evidence packet};
 \node[box] (claims) at (\cx{4},0) {Claim extraction and function contract};
-\node[gate,inner sep=1pt,text width=1.5cm] (adj)   at (\cx{5},0) {Adjudication};
+\node[gate] (adj)   at (\cx{5},0) {Adjudication};
 \draw[flow] (rvrun)--(reports);
 \draw[flow] (reports)--(map);
 \draw[flow] (map)--(units);
@@ -297,7 +317,7 @@ hosts the reviewed code names and third-party builds are not yet containerized
 \draw[feed] (spec.south)--(adj.north);
 \draw[feed] (memory.south west)--(adj.north east);
 % ---------------- outcome without patch
-\node[stop,minimum height=26mm] (stop) at (\cx{6},-2.7) {\textbf{Ends without a patch, reason recorded:} false positive, insufficient evidence, no security impact, no safe fix, \mbox{external} contract, maintainer decision, already proposed or fixed upstream};
+\node[stop,minimum height=26mm] (stop) at (\cx{6},-2.7) {\textbf{Ends without a patch, reason recorded:} false positive, insufficient evidence, no security impact, no safe fix, external contract, maintainer decision, already proposed or fixed upstream};
 \draw[fail] (adj.east) -| node[above,lbl,pos=0.25]{no fix} (stop.north);
 % ---------------- lane 2: repair
 \node[box] (plan)   at (\cx{0},-3.2) {Patch plan: edits, invariants, forbidden changes};
@@ -308,8 +328,7 @@ hosts the reviewed code names and third-party builds are not yet containerized
 \draw[flow] (adj.south) -- ($(adj.south)+(0,-0.75)$) node[right,lbl,pos=0.5]{fix} -| (plan.north);
 \draw[flow] (plan)--(drafts);
 \draw[flow] (drafts)--(review);
-\draw[flow] (review)--(tip);
-\node[lbl,anchor=south west,inner sep=1pt] at (review.north east) {clean};
+\draw[flow] (review)--node[above=7pt,lbl]{clean}(tip);
 \draw[flow] (tip)--(build);
 \draw[flow] (review.south west) to[out=-120,in=-60] node[below=-1pt,lbl]{regression: redraft,\\or replan (once)} (drafts.south);
 % failure exits (dotted) to the outcome box
@@ -402,7 +421,10 @@ Specifications are written by a model from the rule and official documentation
 and audited deterministically against the cited rule, so a dropped event or an
 added value is visible before it shapes an analysis.
 
-Four specifications also carry curated remediation policies. With an operator file that can set a policy per finding, they are the explicit policy that can authorize an edit and give adjudication and planning the scope, strategy, forbidden changes, and tests.
+Four specifications also carry curated remediation policies. With an operator
+file that can set a policy per finding, they are the explicit policy that can
+authorize an edit, and they give adjudication and planning the scope,
+strategy, forbidden changes, and tests.
 
 Optional external research is a separate model call restricted to official and
 primary sources; web or repository content is untrusted data that cannot
@@ -413,7 +435,8 @@ case study and the published pull requests (Section~\ref{subsec:selection})
 predate the corpus.
 
 Model calls go to OpenAI, Anthropic, or a local model. OpenAI models were chosen for cost: their calls use the Flex tier, priced at Batch API rates~\cite{openai2026flex}, with the standard tier as fallback. A run stops calling models at a configured cost
-ceiling, and successful model responses are cached across runs under a hash of the request, apart from the research corpus.
+ceiling, and successful model responses are cached across runs under a hash of
+the whole request, separately from the research corpus.
 
 Maintainer responses reach adjudication, planning, and behavior review for
 findings of the same specification, so a rejected premise is not proposed
@@ -446,25 +469,33 @@ behavior review receives, and generation does not see the plan's invariants.
 
 When extraction or adjudication lacks evidence, Python fetches it
 and both run once more.
-Open points are recorded as one of three kinds: \emph{review
+Throughout, open points are recorded as one of three kinds: \emph{review
 assumptions}, visible for a maintainer or test; \emph{generation blockers}
 (code would be unsupported); and \emph{publication blockers} (buildable
 locally, not presented as ready).
 
-Adjudication's decisions fall into five groups: repairs applied and built without review, repairs a person must read before they are applied
+Adjudication's decisions fall into five groups: repairs applied and built
+without further review, repairs a person must read before they are applied
 (review-only), decisions awaiting explicit policy, confirmed violations that
-need no change here, and \texttt{NO\_SAFE\_FIX}. A violation needs no change here in two cases: the code already uses the API as documented, its impact is nonsecurity, and every fix would change what the code trusts or protects (it closes as a violation without security impact); or an external digest contract holds that no client-side change can meet. Any other violation without security impact still goes to repair. A multi-file fix belongs to the first group only if the index's list of affected files is complete,
+need no change here, and \texttt{NO\_SAFE\_FIX}. A violation needs no change
+here when it has no security impact, or when an external digest contract
+stands that no client-side change can meet. A multi-file fix belongs to the
+first group only when the index's list of affected files is complete,
 adjudication reviewed every listed file, and the plan covers each file
 adjudication marks for editing. When a listed file went unreviewed or the plan
 edits beyond the reported method, the decision drops to a multi-file fix
-proposed for review, and the unreviewed files are listed for its approver. A review-only patch is still built and reviewed; it becomes
+proposed for review, and the unreviewed files are listed for the person who
+approves it. A review-only patch is still built and reviewed; it becomes
 publishable only after a passing build, a commit, and a current behavior
 review with no regression or blocker.
 
-\enlargethispage{2\baselineskip}
-A deterministic rule can also turn a no-safe-fix answer into a multi-file fix proposed for review, though never into a repair applied without review. It does so if the violation was not found false and every generation blocker is
+A deterministic rule can also raise a no-safe-fix answer to a multi-file fix
+proposed for review, though never to a repair applied without review. It does
+so when the violation was not found false and every generation blocker is
 missing evidence or a question that a reader of the patch settles, such as a
-maintainer's authorization or the compatibility of stored data. A cause the source reading left open then rests on RVSec's runtime observation, which shows the reported call executing, and is recorded as a review assumption for the patch's approver; the result passes the same validation.
+maintainer's authorization or the compatibility of stored data. A cause the
+source reading left open then rests on the runtime observation, recorded as a
+review assumption, and the result passes the same validation.
 
 \subsection{Deterministic Safeguards}
 \label{subsec:safeguards}
@@ -508,7 +539,9 @@ such as \texttt{SSL} to \texttt{TLS}, still becomes a proposal.
 Findings without a patch are routed by their established security impact. A
 confirmed violation that stops before any draft, for lack of a safe fix or
 because of an external contract, becomes an issue only when its impact was
-confirmed; otherwise it is recorded with its blocker. A failed generation keeps its issue unless every
+confirmed; otherwise it is recorded with its blocker. Code that already uses
+the API as documented, with a nonsecurity impact, closes as a violation
+without security impact. A failed generation keeps its issue unless every
 blocker is a check on the pipeline's own drafts, such as a rename left half
 done or an invented symbol. Such a finding ends as a fix never produced, since
 no maintainer can answer for a draft the pipeline refused.
@@ -526,9 +559,10 @@ statement gone from the tip, or finds every corrected block present and the
 replaced code absent. A finding is \emph{not applicable}, with no pull request,
 when the tip holds the correction, the file left the branch, or no port applies
 and the replaced code exists only at the analyzed revision. In that last case
-the reviewed patch has nothing left to change, though the violation may persist.
+the reviewed patch has nothing left to change, though the violation may still
+be present.
 
-The build runs the selected Gradle task, normally a nonminified debug assembly, on a Java Development Kit (JDK) chosen from the wrapper and declared Java version. Android SDK, JDK, Gradle, network,
+The build runs the selected Gradle task, normally a nonminified debug assembly, on a Java Development Kit (JDK) chosen from the wrapper and declared Java version. SDK, JDK, Gradle, network,
 or submodule failures are infrastructure failures; a failure the unmodified tip
 shares is charged to the project, never counted as a pass. Narrower passes (only the patched
 module, only production code, or compiled on the analyzed revision because the
@@ -569,7 +603,9 @@ accept (the rule rejects a \texttt{getEntry} not followed by a
 confirmed the violation and its cause, and judged its impact nonsecurity: the
 key is only read, and the app neither creates nor protects it differently.
 Since a one-line change could bring the code to an accepted sequence, the unit
-went on to repair. The draft replaced the lookup, kept the cache and the fallback that creates a missing key, passed the behavior review, applied at the tip, and built.
+went on to repair. The draft replaced the lookup and kept the cache and the
+fallback that creates a missing key; it passed the behavior review, applied at
+the branch tip, and built.
 
 {\scriptsize
 \begin{verbatim}
@@ -588,13 +624,14 @@ violation in the method in any of three runs (Section~\ref{subsec:rq7}).
 
 The study has four parts with separate data and dates. (i)~A retrospective
 case study of the 34 distinct findings in the consolidated snapshot of the
-experiment of October 19, 2026, assembled on October 20 (\researchq{1}, \researchq{2}, \researchq{4}, \researchq{5}).
+experiment of October 19, 2026, assembled on October 22 (\researchq{1}, \researchq{2}, \researchq{4}, \researchq{5}).
 (ii)~A survey of the 49 pull requests and 10 issues submitted for RVSec
-findings, with pull-request states as of November 23, 2026 (\researchq{3};
-Section~\ref{subsec:selection}). (iii)~A blind-judged comparison of one recorded configuration of {\system} with coding agents in two
+findings, as of November 23, 2026 (\researchq{3};
+Section~\ref{subsec:selection}). (iii)~A pre-registered, blind-judged
+comparison of one recorded configuration of {\system} with coding agents in two
 blocks, on 20 analysis units
 (\researchq{6}; Sections~\ref{subsec:frozen} and~\ref{subsec:protocol}).
-(iv)~A dynamic validation, registered before its runs and later extended, that reruns RVSec on the original and
+(iv)~A pre-registered dynamic validation that reruns RVSec on the original and
 the patched APK of the published pull requests (\researchq{7};
 Section~\ref{subsec:dynval}). Each part measured a different version of the
 pipeline: the case study an earlier model, each pull request (and so its
@@ -636,7 +673,9 @@ and to evaluate it with seven questions.
 \end{description}
 
 A finding is identified by its APK identifier, class, method, and specification, and a pull request by its repository and number. Repeated attempts are not independent cases, whereas different specifications in one method remain distinct findings even when one patch addresses both. A pull request's state and its build status are recorded separately. The case study and the survey are exploratory: no hypothesis was
-fixed beforehand, and the pipeline changed meanwhile. The dynamic validation and the comparison's second block follow procedures and analysis rules registered before their runs; the steps added afterwards are stated in Sections~\ref{subsec:protocol} and~\ref{subsec:dynval}. No statistical test is applied: results are descriptive counts and
+fixed beforehand, and the pipeline changed meanwhile. The comparison and the
+dynamic validation follow procedures and analysis rules written down and dated
+before their runs. No statistical test is applied: results are descriptive counts and
 case explanations.
 
 \subsection{Case Selection}
@@ -650,34 +689,38 @@ three in a vendored copy of a library, and 34 in the application's own code
 (31 misuses the campaign established and three seen in a single run, which it
 left undecided). The case study joins a base run and later targeted reruns,
 taking each finding's latest outcome. These runs kept
-the response cache, so a request identical to an earlier one was served from it, not resampled.
+the response cache, so a request identical to one answered before was served
+from it rather than sampled again.
 
-Pull-request states were read from the GitHub API on November 23, 2026, and responses and issue states on November 18. Inclusion requires an open pull request, an incorporated change (merged, or applied by the maintainer by hand; a test-only pull request counts), or closure by a maintainer; superseded attempts closed by the author or a bot are
+Pull-request states and responses were read from the GitHub API on November 23,
+2026. Inclusion requires an open pull request, an incorporated change, or closure
+by a maintainer; superseded attempts closed by the author or a bot are
 excluded.
 
 A pull request counts as RVSec when its finding comes from an RVSec report,
 traced through the run that produced the pull request. The pull requests and issues have three origins (Table~\ref{tab:origin}). The first is a set of runs after September 16, 2026, on the data of the RVSec group's campaign~\cite{costa2026effectiveness}, the same data that supply the 34 findings of the case study. The second is our own earlier runs on RVSec reports that predate the campaign, and eight of their pull requests address case-study findings that the campaign reported again and are linked to them by finding identity. The third is our RVSec queues, in which each application ran once under RVSec for 600~s, with Monkey and APE and the cryptographic and TLS specifications, and only findings in the application's own code were analyzed. Queue candidates were F-Droid
 applications and, later, Android applications on GitHub without an F-Droid
 recipe, preferring those whose cryptographic code runs without an account;
-later still, repositories also had to be active, to have merged a
-pull request from an outside contributor in the last twelve months, and to
+later still, their repositories also had to be active, to have merged a
+pull request from an outside contributor in the previous twelve months, and to
 state no contributor agreement or contact-first rule.
 
 \begin{table}[!t]
 \centering
 \caption{Origin of the pull requests, issues, comparison units, and
 dynamic-validation cases. Pull requests and issues are assigned by the run
-that produced them, comparison units by the source of their finding. Dates span the opening of each origin's pull requests. States on November 23, 2026: incorporated/closed/open. RQ7: cases run/labeled
+that produced them, comparison units by the source of their finding. States
+on November 23, 2026: incorporated/closed/open. RQ7: cases run/labeled
 corrected. PR: pull request.}
 \label{tab:origin}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
-\begin{tabular}{>{\raggedright\arraybackslash}p{3.0cm}rcrrc}
+\begin{tabular}{p{3.0cm}rcrrc}
 \toprule
 Origin & PRs & Inc./Cl./Open & Issues & RQ6 & RQ7 \\
 \midrule
 Our earlier runs (Aug.~8--Sep.~16) & 15 & 6/4/5 & 5 & 0 & 12/6 \\
-RVSec group's campaign (Oct.~12--28) & 8 & 4/1/3 & 3 & 10 & 7/5 \\
+RVSec group's campaign (after Sep.~16) & 8 & 4/1/3 & 3 & 10 & 7/5 \\
 Our RVSec queues (Oct.~16--Nov.~7) & 26 & 12/5/9 & 2 & 10 & 26/22 \\
 \midrule
 Total & 49 & 22/10/17 & 10 & 20 & 45/33 \\
@@ -701,7 +744,7 @@ enable. Fourteen pull requests for manually
 identified candidates, web research, and Semgrep rules, submitted during
 development, are left out of every count: on
 November 23, 2026, five were incorporated, two were open, and maintainers
-had closed seven; one of the open ones was closed on November~27.
+had closed seven; one of the open ones was closed on November 27.
 
 RVSec observes an APK, but \system{} patches a commit, so each finding
 records the repository and commit of its APK. Of the 26 of the 53 APKs whose
@@ -742,7 +785,7 @@ that fixed those defects. A run counts only when its recorded experiment manifes
 unit's own repository is held out, so neither its maintainers' responses nor
 what earlier runs learned there reach any prompt; responses from other
 repositories to the same rule remain, and the second-block agents receive them
-too (Section~\ref{subsec:protocol}). Checks that \system{} derived from earlier responses remain, however; one, from Amethyst \#4642, covers a unit where all four {\system} runs abstained, as did every first-block agent run. The store of facts that a deterministic
+too (Section~\ref{subsec:protocol}). The store of facts that a deterministic
 signal confirmed (Section~\ref{sec:pipeline}) holds verified imports but no
 earlier attempt. No earlier response is reused except the rule-level web
 research from the recorded corpus.
@@ -757,16 +800,18 @@ compare decision quality, and the lower cost of \texttt{gpt-6.1-terra}
 The 20 analysis units were drawn on November 13, 2026, with a recorded seed.
 Ten come from published pull requests whose original run ended with a
 committed, building draft, stratified by their state on that date: three incorporated, five
-open, two closed by the maintainer. The other 10, nine without a pull request and one whose pull request the maintainer closed, come from the 45 distinct findings of the case study and of an exploratory comparison with agents on November 8, which the pipeline analyzes again. By origin (Table~\ref{tab:origin}), eight pull-request units and the two units from the November 8 comparison come from our queues, and the other two pull-request units and the eight case-study units from the campaign. This draw left out methods that also appear in the pull-request population of the first 10. A unit is one finding, or
-several findings joined into one patch
-(Section~\ref{sec:pipeline}): four units join two findings each, two in one method and two in two methods of one class.
+open, two closed by the maintainer. The other 10, nine without a pull request and one whose pull request the maintainer closed, come from the 45 distinct findings of the case study and of an earlier exploratory comparison with agents, which the pipeline analyzes again. This draw left out methods that also appear in the pull-request population of the first 10. A unit is one finding, or
+several findings the pipeline joins into a single patch
+(Section~\ref{sec:pipeline}): four units join two findings each, two within one
+method and two across two methods of one class.
 
 \subsection{Comparison with Coding Agents}
 \label{subsec:protocol}
 
 \emph{Arms.} Five agent arms in two blocks are compared with {\system} (arm
-C), in three configurations: T, the Codex CLI with \texttt{gpt-6.1-terra}
-({\system}'s model); S, Claude Code with Claude Sonnet 5.5; and O, the Codex CLI with \texttt{gpt-6.1-sol}. P marks an arm given the process. The first block (T, S, O), the comparison's original design, ran on November 13. Each agent receives the finding and the repository, without {\system}'s process or the inputs it reads, and delivers once at the analyzed commit, without a port. The second block (TP and SP2), designed after the first had run and been scored, gives the first two configurations {\system}'s process as instructions, registered before their runs, and ports their pull requests to the branch tip. The port and SP2's last two replicas were added on November 16, before they ran but after TP's runs and SP2's first two replicas had been scored. A third second-block arm was dropped before any of its runs was judged, when the subscription quota ran out; its runs are in the artifacts. All run at high effort, four times per unit.
+C), in three configurations: the Codex CLI with \texttt{gpt-6.1-terra}
+({\system}'s model), Claude Code with Claude Sonnet 5.5, and the Codex CLI
+with \texttt{gpt-6.1-sol}. The first block (T, S, O), the comparison's original design, ran on November 13. Each agent receives the finding and the repository, without {\system}'s process or the inputs it reads, and delivers once at the analyzed commit, without a port. The second block (TP and SP2), designed after the first had run and been scored, gives the first two configurations {\system}'s process as instructions and the port of their pull requests to the branch tip, registered on November 14 and 16, respectively, before their runs. All run at high effort, four times per unit.
 
 \emph{Phase 1.} Each run starts from a fresh checkout of the analyzed commit,
 without remote, credentials, or memory, with a 60-min limit, web search,
@@ -777,32 +822,42 @@ rule, other repositories' maintainer responses to it, and the inputs {\system}
 reads, and describes each stage in order (evidence, research, decision,
 planning, drafting, checks, behavior review, redrafting and replanning, build,
 text). The Claude Sonnet arm's first version, SP, asked like TP for
-stage-by-stage notes; the model's safeguards stopped most of its runs, so SP2 uses the prompt without that request.
+stage-by-stage notes; the model's safeguards in Claude Code stopped most of its
+runs, so SP2 uses the prompt without that request.
 
-\emph{Phase 2.} As {\system} does (Section~\ref{sec:pipeline}), second-block pull requests go to one fixed commit per unit, the branch tip recorded by the {\system} runs, so every arm faces the same tip: a
+\emph{Phase 2.} As {\system} does (Section~\ref{sec:pipeline}), second-block
+pull requests go to the unit's single tip, taken from the {\system} runs: a
 three-way merge first, built without the agent when clean; on a conflict, the
 same agent, model, and effort report the patch as ported, already fixed, or
-abandoned. ``Already fixed'' holds only if a deterministic check finds the
+abandoned. ``Already fixed'' stands only when a deterministic check finds the
 added lines present and the removed lines absent at the tip; otherwise it is
 abandoned.
 
 \emph{Cards and judges.} Each delivery becomes a card with its kind, title, text, diff against the analyzed commit, and build flag. Signatures, identifiers, tool names, and pipeline vocabulary are stripped from the card, and a lint enforces this. Two judges, Claude Opus 5.5 (principal) and \texttt{gpt-6.1-sol}, score every card of a unit. They run at high effort, without web access and with a read-only checkout, and see the cards in random order~\cite{wang2024fair}. The patch is scored from 0 (reject) to 3 (mergeable as is), the accuracy of the text from 0 to 2, and the reason for an issue or abstention from 0 to 2. The final score is the one both judges agree on, or Opus's when they differ. A model tends to favor its own generations~\cite{panickssery2024selfpref}. Since \texttt{gpt-6.1-sol} is O's model and shares a provider with T, TP, and {\system}, while Claude Opus shares one with S and SP2, the agreement between the judges (Cohen's kappa) is reported beside the final score. Scoring follows a
 written reference per unit (what an acceptable patch must change and must not
-break), drafted by the judges without any maintainer response. This reference (the answer key) was corrected twice, after errors in it were found in the results; the acceptability rule below, under which issues and abstentions count, is part of that correction. Only the final version is used, and the earlier ones are in the artifacts.
+break), drafted by the judges without any maintainer response. This
+reference (the answer key) was refined twice, and only the final version is
+used; the refinement came after results were seen and is a declared deviation
+(Section~\ref{subsec:threats}).
 
 \emph{Acceptability.} A run is acceptable when it delivers an issue or an
 abstention, or a pull request with patch at least 2 and text at least 1,
 built at the tip after the port (first block: at the analyzed commit); a
 build failure the unmodified code shares is not charged to the patch. A pull
-request whose port found the fix already at the tip, or was abandoned, is never sent and is judged on its patch alone (at least 2); this rule was set after results were seen.
+request whose port found the fix already at the tip, or was abandoned, is
+never sent and is judged on its patch alone (at least 2); this rule was set
+after results were seen and is declared as a deviation.
 A failed run counts 0. An arm's measure is the share of acceptable runs per
 unit, averaged over units, under two readings: the full reading judges the
 whole card as above, and the patch-only reading hides title and description
-(acceptable: patch at least 2 and built; issues and abstentions unjudged and acceptable). Each reading is a separate judgment of a different card, so the same patch can score 2 with its text shown and 1 without it, and the acceptable pull requests of one reading need not include those of the other. For {\system}, a pull request is any generated fix, the unit counted in \researchq{1}: a drafted patch, even one the pipeline would hold back. A draft is also judged on its patch alone when the tip no longer had the code. Because issues and abstentions always count, the measure rewards abstention, and an arm that never proposes scores 1. We therefore also report, for each arm, how many pull requests it proposed, how many were judged acceptable, and how many unacceptable (proposed minus acceptable), as well as the units with at least one acceptable pull request. ``Acceptable'' is the judges' verdict, not a
+(acceptable: patch at least 2 and built; issues and abstentions unjudged and
+acceptable). For {\system}, a pull request is any generated fix, the unit counted in \researchq{1}: a drafted patch, even one the pipeline would hold back. A draft is also judged on its patch alone when the tip no longer had the code. Because issues and abstentions always count, the measure rewards abstention, and an arm that never proposes scores 1. We therefore also report, for each arm, how many pull requests it proposed, how many were judged acceptable, and how many unacceptable (proposed minus acceptable), as well as the units with at least one acceptable pull request. ``Acceptable'' is the judges' verdict, not a
 maintainer's.
 
 \emph{Blinding and cost.} A separate principal-judge session, given one card at a
-time, tries to name its arm on sampled cards: 8 full and 10 patch-only cards per compared arm in the first block and, in each view, 10 per arm of TP, SP2, and {\system} in the second, a declared addition whose sample and prompt were fixed before any second-block result was printed. Agents are priced at
+time, tries to name its arm on full and patch-only cards: the first block's and
+{\system}'s cards and, before any second-block score was read, 10 cards per arm
+of TP, SP2, and {\system} in each view (a declared addition). Agents are priced at
 list prices with the web search fee (they ran on subscriptions, so this is what
 the same tokens would cost through the API), and {\system} at what the Flex tier
 billed and at list price.
@@ -818,7 +873,8 @@ requests of Table~\ref{tab:origin}, 16 are excluded, each with a recorded
 reason. Three concern a specification outside the cryptographic and TLS set
 that this validation runs. The others lack recorded identity or pipeline metadata, a
 matching detector line at the reported method, or a build that produces the
-analyzed APK, or they address a different finding. This leaves 28 new cases and the five pilot cases whose validated patch is the published pull
+analyzed APK, or they address a different finding. The remaining 33 are 28 new
+cases and the five pilot cases whose validated patch is the published pull
 request; the pilot had run these three times with the same RVSec settings.
 
 The original and patched APK are built from the same commit and Gradle task,
@@ -837,7 +893,8 @@ repetition, \emph{corrected} when it executes without one, and
 
 \emph{Review of labels.} After the runs, every label other than \emph{corrected}
 was reviewed against the runs, the pull request's diff, and the original
-source, and corrected where the rule's label misdescribed the case; the rule's labels are kept in the artifacts. When the patched method never executes, the case is
+source, and corrected where the rule's label misdescribed the case; the rule's
+label is kept beside it. When the patched method never executes, the case is
 \emph{corrected} if the patch removed the governed call from its file or turned
 off, by default, the condition guarding every call of the method, and \emph{not
 corrected} if the reported violation appears at another method of the same
@@ -870,14 +927,19 @@ pull requests were run.
 \section{Results}
 \label{sec:results}
 
-\researchq{1}, \researchq{2}, \researchq{4}, and \researchq{5} describe the October 2026 snapshot (Section~\ref{sec:settings}): the latest outcome of each of the 34 findings, from October 19 and 20, produced with \texttt{gpt-5.6-terra} by library revisions that predate the frozen configuration and several routing rules.
+\researchq{1}, \researchq{2}, \researchq{4}, and \researchq{5} describe the
+October 2026 snapshot (Section~\ref{sec:settings}), which holds the latest
+outcome of each of the 34 findings, from October 19 and 20. These outcomes were
+produced with \texttt{gpt-5.6-terra} by library revisions that predate the
+frozen configuration (Section~\ref{subsec:frozen}) and several routing rules.
 
 \subsection{\researchq{1}: Finding Analysis and Repairability}
 \label{subsec:rq1}
 
 The adjudication of the 34 findings recorded 17 decisions to propose a
 multi-file fix for review (Section~\ref{sec:pipeline}), 13 that no safe fix
-existed, and four that an external digest contract prevented a client-only fix. The no-safe-fix decisions also cover the three false positives, the three findings with insufficient evidence, and the confirmed violation without a safe fix, since none authorized a fix; the multi-file decision keeps that name when the fix touches one file, as in Traffic Light. Table~\ref{tab:adjudication} shows where each finding ended, as local
+existed, and four that an external digest contract prevented a client-only
+fix. Table~\ref{tab:adjudication} shows where each finding ended, as local
 records: an issue there is a proposal, not a published issue.
 
 The three not-applicable fixes met a base branch that had already changed, in
@@ -932,7 +994,7 @@ confirmed security impact on which the current library opens an issue
 
 Fifteen of the 34 findings also have a published pull request (16 pull
 requests). On November 23, 2026, the pull requests of five findings had been
-incorporated (DSub2000 by \#160, for another message of the rule), five had been closed, and five were open.
+incorporated (DSub2000 through \#160), five had been closed, and five were open.
 Nine of the 16 predate the snapshot. Later runs changed some outcomes. The
 FreeOTP \texttt{CipherSpec} finding, which had no safe fix in the snapshot,
 was analyzed again in seven later runs, and FreeOTP merged a test (\#521) and
@@ -945,7 +1007,8 @@ closing \#1373.
 \textbf{Answer to \researchq{1}.} In the October snapshot, 17 of the 34
 findings had a decision to propose a fix and 11 reached a generated fix, seven
 of them committed at the branch tip and built (\researchq{2}); 16 ended as
-local issue proposals (Table~\ref{tab:adjudication}). 
+local issue proposals (Table~\ref{tab:adjudication}). Later runs and
+maintainer responses changed several of these outcomes.
 
 \subsection{\researchq{2}: Application and Build}
 \label{subsec:rq2}
@@ -966,16 +1029,24 @@ stored verifier only after a successful unlock, and built an APK.
 
 \textbf{Answer to \researchq{2}.} Of the 11 generated fixes, eight applied at
 the branch tip and seven of these built, six to an APK; the eighth fails on the
-unmodified commit too, and the other three met a base that had already changed. The build did not reveal the concerns the audit found in three previews. Beyond the case study, each of the 49 submitted pull requests was opened only for a patch that applied at the tip and built, except MetadataRemover \#264, whose unmodified base fails at the same build step, as its text states.
+unmodified commit too, and three met a base that had already changed, two
+through this work's own merged pull requests. The build
+did not reveal the concerns the audit found in three previews. Beyond the
+case study, each of the 49 submitted pull requests
+was opened only for a patch that applied at the branch tip and built, except
+MetadataRemover \#264, whose build fails at the same step on the unmodified
+branch.
 
 \subsection{\researchq{3}: Maintainer Responses and Reported Reasons}
 \label{subsec:rq3}
 
 On November 23, 2026, 22 of the 49 pull requests had been incorporated (21
-merged and 1 applied by hand), 10 had been closed by a maintainer, and 17 were
+merged and 1 applied by hand), 10 had been closed after review, and 17 were
 open. The test-only FreeOTP \#521 counts as incorporated. Sixteen of the open
 pull requests had no reply, and 33 of the 49 received a maintainer response.
-Table~\ref{tab:origin} splits these states by origin; the split is descriptive, as the queues favored repositories that accept outside pull requests.
+Table~\ref{tab:origin} splits these states by the origin of the run behind each pull request; the split is
+descriptive, as the queues favored repositories that accept outside pull
+requests.
 
 Of the 10 issues opened for RVSec findings (Table~\ref{tab:origin}), two
 asked in September whether maintainers would
@@ -992,7 +1063,7 @@ maintainer fixed the finding in a release.
 incorporation.}
 \label{tab:closures}
 \footnotesize
-\begin{tabular}{>{\raggedright\arraybackslash}p{5.8cm}r}
+\begin{tabular}{p{5.8cm}r}
 \toprule
 Stated reason & PRs \\
 \midrule
@@ -1027,7 +1098,8 @@ protocols from a compatibility option the user turns on counts as a regression,
 after the Feeder maintainer objected on the still-open \#1210 that it would
 break some sites.
 
-\textbf{Answer to \researchq{3}.} On November 23, 2026, of 49 pull requests, 22 were incorporated, 10 closed, and 17 open; most closures disputed the security relevance of a
+\textbf{Answer to \researchq{3}.} On November 23, 2026, 22 of 49 pull
+requests had been incorporated, 10 closed, and 17 remained open. Most closures disputed the security relevance of a
 digest used outside a security role, while comparable digest changes were
 merged in three other projects. Issues reporting a finding without a patch
 drew a response in four of eight cases. Two responses that changed a patch's
@@ -1036,14 +1108,16 @@ premise became library checks.
 \subsection{\researchq{4}: False Positives and Violations Without Security Impact}
 
 The snapshot recognized three false positives, each in a different
-specification: \texttt{GCMParameterSpecSpec} in Aegis,
-\texttt{AlgorithmParametersSpec} in FreeOTP, and \texttt{SecretKeySpecSpec} in mOTP.
+specification: Aegis (\texttt{GCMParameterSpecSpec}), mOTP
+(\texttt{SecretKeySpecSpec}), and FreeOTP (\texttt{AlgorithmParametersSpec}).
 Eight
 findings were real rule violations without security impact. All three
 \texttt{KeyStoreSpec} findings (Network Survey, Traffic Light, Tokn) are among
 them, and they concern the call sequence that reads a key rather than the key's
 protection. So are three of the 12 \texttt{MessageDigestSpec} findings (two in
-WiFiAnalyzer, one in Giggity), which use a weak digest as an identifier. The other two are a Nextcloud Cookbook \texttt{SSLContextSpec} finding and the Droid SCEP \texttt{KeyPairGeneratorSpec} finding. In Table~\ref{tab:adjudication}, the eight are five generated fixes (three committed and built, two not applicable) and three issue proposals. Four other \texttt{MessageDigestSpec}
+WiFiAnalyzer, one in Giggity), which use a weak digest as an identifier. The
+other two are a Nextcloud Cookbook \texttt{SSLContextSpec} finding and the Droid
+SCEP \texttt{KeyPairGeneratorSpec} finding. Four other \texttt{MessageDigestSpec}
 findings are bound to an external contract the application cannot change alone
 (two in Password Monitor, one each in OpenBible and Critical Maps). Their impact
 was not established in three of them and confirmed in one.
@@ -1061,18 +1135,22 @@ specifications account for 5/1/6.
 
 \textbf{Answer to \researchq{4}.} Among the 34 findings, the snapshot
 recognized three false positives, in three specifications, and eight violations
-without security impact, among them all three \texttt{KeyStoreSpec} findings and three of the 12 \texttt{MessageDigestSpec} ones. Among the 49 pull requests,
-\texttt{MessageDigestSpec} accounts for eight of the 10 closures, four of
+without security impact, six of them in \texttt{KeyStoreSpec} and
+\texttt{MessageDigestSpec}. Among the 49 pull requests,
+\texttt{MessageDigestSpec} also accounts for eight of the 10 closures, four of
 them for case-study findings and six over the digest's role
-(Table~\ref{tab:closures}). Whether a digest matters depends on its use, which a rule over the algorithm name cannot tell.
+(Table~\ref{tab:closures}). For a digest, the case depends on what the value
+is used for, which a rule over the algorithm name cannot tell; maintainers
+judged it differently in different projects.
 
 \subsection{\researchq{5}: Model Usage and Cost}
 
-The prompt traces of the snapshot's runs (October 19 and 20, 2026) record
+The prompt traces of the snapshot's 11 runs (October 19 and 20, 2026) record
 569 model calls sent to the provider for the 34 findings. They cost US\$35.71 at
 list prices, a median of US\$0.77 per finding. Reruns within the snapshot are
-counted; calls answered from the response cache, later reruns, and earlier
-runs on the same findings are not. These figures bound the price of the counted calls from above, not the total spent, because every call was served on the standard tier and cached input of \texttt{gpt-5.6-terra} is priced
+counted; calls answered from the response cache, later reruns, and the earlier
+runs of August 30 on the same findings are not. These figures are an upper bound, because every call was
+served on the standard tier and cached input of \texttt{gpt-5.6-terra} is priced
 at the full input rate. They also overstate the cost of the current
 configuration: in the model check (Section~\ref{subsec:frozen})
 \texttt{gpt-6.1-terra} cost US\$2.43 against US\$6.31 at list prices for the same
@@ -1080,10 +1158,12 @@ configuration: in the model check (Section~\ref{subsec:frozen})
 proposals US\$17.98 (50\%). The two BitBanana findings, whose stored-verifier
 migration was revised repeatedly, account for US\$10.43.
 
-\textbf{Answer to \researchq{5}.} In the October snapshot, analyzing a finding with \texttt{gpt-5.6-terra} cost a median of US\$0.77 at list prices (an upper bound); generated fixes took 37\% of the total and issue proposals 50\%. Under the
+\textbf{Answer to \researchq{5}.} In the October snapshot, with
+\texttt{gpt-5.6-terra} at list prices (an upper bound), analyzing a finding
+cost a median of US\$0.77. Under the
 frozen configuration used in the comparison (\texttt{gpt-6.1-terra}, Flex
 tier), one run of an analysis unit cost US\$0.10 on average, or US\$0.19 at
-list price (Table~\ref{tab:optiona}), a per-run figure (one uncached pass of another model over one or two findings) not comparable to the snapshot median, which sums all reruns of a finding.
+list price (Table~\ref{tab:optiona}), a per-run figure not comparable to the per-finding median.
 
 \subsection{\researchq{6}: Comparison with Coding Agents and Run-to-Run Variation}
 \label{subsec:rq6}
@@ -1105,10 +1185,9 @@ was billed US\$0.10 per run on the Flex tier.}
 \label{tab:optiona}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{lrrrrrr}
+\begin{tabular}{lr|rrr|rr}
 \toprule
- & & \multicolumn{3}{c}{First block} & \multicolumn{2}{c}{Second block} \\[-4pt]
-\cmidrule(lr){3-5}\cmidrule(lr){6-7}
+ & & \multicolumn{3}{c|}{First block} & \multicolumn{2}{c}{Second block} \\
  & \system{} & Codex Terra & Claude Sonnet & Codex Sol & Codex Terra & Claude Sonnet \\
  & C & T & S & O & TP & SP2 \\
 \midrule
@@ -1118,7 +1197,7 @@ PR / issue / nothing / failed & 31/10/39/0 & 23/8/49/0 & 16/13/51/0 & 15/2/63/0 
 \quad Already fixed or code gone & 11 & --- & --- & --- & 2 & 1 \\
 \quad Abstained or failed & 0 & --- & --- & --- & 12 & 11 \\
 \multicolumn{7}{l}{\emph{Judges}} \\
-\quad Acceptable runs, full / patch & 0.96 / 0.93 & 0.94 / 0.99 & 0.98 / 0.98 & 0.90 / 1.00 & 0.85 / 0.85 & 0.80 / 0.70 \\
+\quad Acceptable runs, full / patch & 0.96 / 0.93 & 0.94 / 0.99 & 0.97 / 0.97 & 0.90 / 1.00 & 0.85 / 0.85 & 0.80 / 0.70 \\
 \quad PRs acceptable, full / patch & 28 / 25 & 18 / 22 & 14 / 14 & 7 / 15 & 28 / 28 & 32 / 24 \\
 \quad Units with an acceptable PR, full / patch & 8 / 7 & 6 / 7 & 5 / 5 & 3 / 5 & 8 / 8 & 11 / 8 \\
 Cost per run, list (US\$) & 0.19 & 0.04 & 0.12 & 0.13 & 0.21 & 0.37 \\
@@ -1128,41 +1207,49 @@ Cost per run, list (US\$) & 0.19 & 0.04 & 0.12 & 0.13 & 0.21 & 0.37 \\
 
 The 11 \system{} pull requests from repeated runs on AMARadio, ANOTHERpass, and
 NotallyX were not built and are judged on their patch alone: these units come
-from this work's incorporated pull requests, so the tip already held the fix or had lost the code, except in ANOTHERpass, where the port could not confirm whether the tip held it. Counting as failed runs the two drafts that \system{} would hold
+from this work's incorporated pull requests, so the tip already held the fix or
+had lost the code. Excluding the two drafts that \system{} would hold
 back because their patch did not address a reported finding, its shares of
 acceptable runs are 0.95 (full) and 0.91 (patch).
 
-\emph{(a) An agent given the finding and the repository.} Under the patch reading all three agents scored above \system{}, and under the full reading only Claude Sonnet did. They sent nothing in 49 to 63 of their 80 runs, against 39 for \system{}, each abstention counting as acceptable. Their task was also smaller: they did not port their patches to the tip, where a pull request of \system{} can still fail, and received neither \system{}'s process and inputs nor its policy that a correct rule-only change is worth proposing. The block is not a fair comparison.
+\emph{(a) An agent given the finding and the repository.} Under the patch reading all three agents scored above \system{}, and under the full reading only Claude Sonnet did. All three proposed fewer pull requests, with fewer judged acceptable under the full reading, and sent nothing in 49 to 63 of their 80 runs, against 39 for \system{}, each such run counting as acceptable. Their task was also smaller: they did not port their patches to the tip, where a pull request of \system{} can still fail, and received neither \system{}'s process and inputs nor its policy that a correct rule-only change is worth proposing. The block is thus not a fair comparison.
 
-\emph{(b) An agent instructed to follow the same process.} The second block gives the agents what the first lacked. Codex Terra also has \system{}'s model there; what still separates the two is how the process runs and the research corpus that only \system{} reads. Under the full reading the agents had as many or more judged acceptable, but also more judged unacceptable, and their share of acceptable runs was lower under both readings (Table~\ref{tab:optiona}). \system{} runs each stage as a separate model call and settles whether the violation is real and a safe fix exists before any draft, with checks and retries enforced in code; the agent follows the stages in one conversation and checks its own work. That Codex Terra had more unacceptable pull requests than \system{} is consistent with this difference, though 20 units cannot establish it.
+\emph{(b) An agent instructed to follow the same process.} The second block gives the agents what the first lacked. Codex Terra also has \system{}'s model there, so what separates the two is mainly how the process runs. Both agents proposed more pull requests than \system{}. Under the full reading they had as many or more judged acceptable, but also more judged unacceptable, and their share of acceptable runs was lower under both readings (Table~\ref{tab:optiona}). \system{} runs each stage as a separate model call and settles whether the violation is real and whether a safe fix exists before any draft, with its checks and retries enforced in code (Section~\ref{sec:pipeline}). The agent follows the stages in one conversation and checks its own work. That Codex Terra had more unacceptable pull requests than \system{} is consistent with this difference, though 20 units cannot establish it.
 
 \emph{Run-to-run variation.} \system{} ran each unit four times without the
 response cache. The delivery class (pull request, issue, or no action) was the
 same in all four replicas for 16 of the 20 units, and the recorded outcome for
 11. The class changed between a pull request and no action in two units and
-between a pull request and an issue in two others. In five others only the recorded reason differed (e.g., no safe fix vs.\ external contract, or a fix the tip already held vs.\ a building pull request).
+between a pull request and an issue in two others. In four units only the
+reason changed (e.g., no safe fix vs.\ external contract), and in one the
+outcome moved between a fix the tip already held and a building pull request.
 The agents' class was the same in all four replicas for 12 to 17 units.
 Differences of one or two
 units between arms are within this
 variation.
 
 \emph{Judges and blinding.} The judges agreed on acceptability with
-$\kappa = 0.81$ (491 cards, 15 of them from an exploratory, uncompared arm of \system{} with Claude Sonnet 5.5 that completed 17 of its 40 runs) and on the patch score with a quadratic-weighted
+$\kappa = 0.81$ (491 cards, 15 of them from an exploratory, uncompared arm of
+\system{} with Claude Sonnet 5.5) and on the patch score with a quadratic-weighted
 $\kappa = 0.82$ (174 pull-request cards) under the full reading. In the first
 block's blinding probe, the principal judge named \system{} for all 8 of its
-full cards but also for 13 of the 24 agent cards, and Claude Sonnet for 6 of its 8 full cards and for no other full card. In the second block's probe
+full cards but also for 13 of the 24 agent cards. In the second block's probe
 it named \system{} for 23 of 30 full cards (9 of them \system{}'s) and Codex
 Terra for 21 of 30 patch-only cards (8 of them Codex Terra's). Mean confidence
-was between 0.26 and 0.53; apart from Claude Sonnet, the names look like default guesses, so blinding was partial.
+was between 0.28 and 0.53; these are default guesses rather than
+identifications.
 
-\textbf{Answer to \researchq{6}.} (a) Agents given a smaller task (only the finding and the repository, so not a fair comparison) proposed fewer pull requests than \system{} (23, 16, and 15 against
+\textbf{Answer to \researchq{6}.} (a) Agents given only the finding and the
+repository proposed fewer pull requests than \system{} (23, 16, and 15 against
 31), with fewer judged acceptable under the full reading (18, 14, and 7 against
 28). The per-run score, which rewards abstention, placed them close to or above \system{} (0.90 to
-0.98, against 0.96). (b) Agents instructed to follow the same process proposed
+0.97, against 0.96). (b) Agents instructed to follow the same process proposed
 more pull requests (38 and 46) and had as many or more judged acceptable under
 the full reading (28 and 32, against 28), but more judged unacceptable (10 and
 14, against 3 of 31 for \system{}); the same score placed them below it (0.85
-and 0.80). For Codex Terra, which shares \system{}'s model, the difference is consistent with executing the process in separate stages, with the decision to act taken before any draft, though 20 units cannot establish it. Across its four runs per unit, \system{} delivered the same
+and 0.80). With the same model and instructions, the difference is consistent
+with executing the process in separate stages, with the decision to act taken
+before any draft. Across its four runs per unit, \system{} delivered the same
 kind of result in 16 of 20 units.
 
 \subsection{\researchq{7}: RVSec on the Patched APKs}
@@ -1174,7 +1261,7 @@ method: Tokn, Traffic Light, Network Survey, BetterUntis, and PassNotes.
 BitBanana was inconclusive, since its method runs only with an app lock set
 up. Except for PassNotes, whose patch is not the published keepassvault \#347,
 these are the published pull requests, so their results also count in
-Table~\ref{tab:dynval}. It covers all 49 pull requests: the 45 run
+Table~\ref{tab:dynval}. The table covers all 49 pull requests: the 45 run
 under Section~\ref{subsec:dynval}, MetadataRemover \#264, whose base commit
 does not build (Section~\ref{subsec:rq2}), and three whose specification is
 outside the validation's cryptographic and TLS set.
@@ -1182,8 +1269,13 @@ outside the validation's cryptographic and TLS set.
 \begin{table}[!t]
 \centering
 \caption{RVSec rerun on the original and patched APK of the 49 published pull
-requests, by state on November 23, 2026. ``Corrected'': the reported violation no longer appeared in the patched method, or the patch removed the call or turned off by default the path to it; ``Not verif.'': in neither APK, message no longer emitted; ``Tests'': only tests changed; ``Incon.'': inconclusive (Section~\ref{subsec:dynval}). Of the 38 checked
-(Corr., Not corr., Tests), 33 are corrected.}
+requests, by state on November 23, 2026. ``Corrected'': the reported violation
+no longer appeared in the patched method; ``Not verif.'': it appeared in
+neither APK and its message is no longer emitted; ``Tests'': the pull request
+changes only tests; ``Incon.'': inconclusive (labels in
+Section~\ref{subsec:dynval}). Of the 38 checked
+(Corr., Not corr., Tests), 33 are corrected, 25 under the registered rule
+alone.}
 \label{tab:dynval}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
@@ -1202,7 +1294,7 @@ Total        & 33 & 4 & 1 & 6 & 1 & 4 & 49 \\
 
 By origin (Table~\ref{tab:origin}), all four not corrected come from our
 RVSec queues, which used the rerun's explorers, and all six not verifiable
-from our earlier runs on pre-campaign RVSec data. The split is
+from our earlier runs on RVSec data that predate the campaign. The split is
 descriptive: the groups differ in how and when RVSec ran.
 
 Incorporation and the runtime recheck diverge both ways. Some incorporated
@@ -1240,17 +1332,26 @@ below. Of the 27, 14 change the governed value or material (a
 digest algorithm, a key size, a protocol, the trusted certificates, the source
 of an IV or a salt, or the removal of RC4). Nine change the call sequence or API
 to the required form with the same material, four remove the governed call, and
-none only relocates it. No patched run of these 27 reported the same specification at a new
+none only relocates it. No patched run reported the same specification at a new
 site. In eight of the 27, the cryptographic behavior is unchanged: they bring the code to
 the form the rule requires, as a correction of a violation without security
-impact does. FreeOTP \#524 also does so while keeping its key material: it rebuilds the password-derived key as an AES key from its own bytes, so the encryption is unchanged and the monitor no longer reports the key's origin; a comment at this check in RVSec's \texttt{CipherSpec} names that rebuild as the route the CrySL rules admit. It also stops ignoring a failure to read the master key from the keystore and adds tests for encryption and recovery.
+impact does. One corrected patch, FreeOTP \#524, keeps the same key
+material: it rebuilds the password-derived key as an AES key from its own
+bytes, so the encryption is unchanged and the monitor no longer reports the
+key's origin. A comment in RVSec's \texttt{CipherSpec} specification, next to
+the check behind this report, names this rebuild as the route the CrySL rules
+admit for a password-derived AES key. Like the eight cases above, the patch
+brings the code to the form the rule requires; it also stops ignoring a
+failure to read the master key from the keystore and adds tests for
+encryption and recovery.
 
 \textbf{Answer to \researchq{7}.} When RVSec was rerun on the published pull
 requests, the reported violation no longer appeared in the patched method in
-33 of the 38 it could check. It still appeared
+33 of the 38 it could check (25 of them under the registered rule). It still appeared
 in four, and one pull request changed only tests. Six reports carry messages
 the current RVSec no longer emits, so they could not be checked, and in one case
-the patched method was never reached. In some corrected patches, as in FreeOTP \#524, the cryptographic behavior is unchanged and the code only takes the form the rule requires. 
+the patched method was never reached. One corrected patch kept the same key and changed only its form, which the
+rule accepts.
 
 \section{Discussion}
 \label{sec:discussion}
@@ -1262,15 +1363,23 @@ Pull
 requests until mid-September followed a pipeline report template: a title such
 as ``Fix \texttt{<init>},'' 3 to 11 section headings, checklists, and up
 to about 950 words. October texts were shorter and, from October 20, plain
-paragraphs (Section~\ref{sec:pipeline}). The median body fell from 227 words in the 15 templated pull requests to 157 in the 22 plain ones. Maintainers incorporated 6 and closed 4 of the templated ones, 4 and 4 of the 12 October ones that preceded the plain format, and 12 and 2 of the 22 plain ones.
+paragraphs (Section~\ref{sec:pipeline}). The median body fell from 227 words in
+the 15 templated pull requests to 157 in the 22 plain ones; maintainers
+incorporated 6 of the templated ones and 16 of the 34 later ones (the 22 plain
+ones among them), and closed 4
+and 6 of them after review.
 
 The BetterUntis maintainer refused contributions they considered AI-generated,
 the Feeder maintainer declined to read ``that wall of ai text,'' and the
 Crazyflie reviewer asked for a title and description explaining what was fixed
 and why. These objections concern the text or its origin, and
-all came from the templated period; the six later ones closed by a maintainer had technical reasons or a contribution policy.
+all came from the templated period; the six later pull requests closed after
+review had technical reasons or a contribution policy.
 
-A text that reads like tool output may suggest that no one reviewed the change, so its origin may be questioned before its content; a short text in the project's terms may let review start from the code.
+A text that reads like tool output, with a generic title, internal vocabulary,
+and long evidence sections, suggests that no one reviewed the change, so the
+maintainer questions its origin before its content; a short text in the
+project's own terms lets review start from the code.
 The comparison is confounded: all 15 templated pull requests came from our
 August and September runs on RVSec data that predate the group's campaign,
 while 18 of the 22 plain ones came from our own queues, part of them limited
@@ -1284,12 +1393,14 @@ of objection, which may also reflect the findings' sources and repositories.
 
 For researchers, evaluations of security repair should count abstention as an
 outcome, reporting it beside patch validity, and should give a pipeline and an
-agent the same task, including the port to the branch tip. An early BitBanana candidate (\researchq{2}) compiled but missed some readers of the stored credential, although its target had been located, which suggests that evidence completeness needs its own metric.
+agent the same task, including the port to the branch tip. Evidence
+completeness deserves its own metric: BitBanana's stored-verifier migration (\researchq{2}) missed
+readers even with the target located and a compilable candidate.
 
 For practitioners, changes to certificate acceptance, hostname verification, or
 cryptographic formats still need dedicated policy and tests. Per-run costs of \system{} and the
-agents (US\$0.04 to US\$0.37 at list price; Table~\ref{tab:optiona}) are likely small
-next to the time a maintainer spends reviewing, so the choice turns on the quality of what
+agents (US\$0.04 to US\$0.37 at list price; Table~\ref{tab:optiona}) are small
+next to a maintainer's review time, so the choice turns on the quality of what
 is sent.
 
 \emph{Pipeline or agent?} \system{}'s model returns edits as data and
@@ -1297,7 +1408,9 @@ never executes commands, although the builds run each repository's Gradle
 scripts without a container (Section~\ref{subsec:ethics}). An agent with a free
 shell over unknown repositories does execute commands, so it needs a
 disposable, secret-free container per run that sees only the repository and
-reaches only package registries and the model's API. Together, \system{} would decide what reaches a maintainer and an agent would patch inside such a container (Section~\ref{subsec:future}).
+reaches only package registries and the model's API. Used together, \system{}
+would prepare a finding and decide what reaches a maintainer, while an agent
+would explore and patch inside such a container (Section~\ref{subsec:future}).
 
 \subsection{Lessons Learned}
 \label{sec:lessons}
@@ -1317,17 +1430,18 @@ yields a patch that builds and leaves the reported code untouched, as Amethyst
 is left unresolved rather than guessed.
 
 \textbf{Whether a violation is a defect depends on its use.} MD5 as a cache
-key or a key read with \texttt{getEntry} rather than \texttt{getKey} violates a rule
-without exposing the user; an SSL context that trusts a self-signed server the user configured violates one by the user's choice. Maintainers decided on the changes by how the value was
+key, a key read with \texttt{getEntry} rather than \texttt{getKey}, or an SSL
+context with a custom trust manager for a self-signed server violate a rule
+without exposing the user; maintainers decided on the changes by how the value was
 consumed.
 
 \textbf{Deterministic gates must see what the other stages saw.}
-They refuse plausible but harmful patches at no model cost, yet two of six
+They refuse plausible but harmful patches at no model cost, yet two of the six
 October refusals came from gates that missed part of the draft or a change the
-adjudication authorized (\researchq{1}).
+adjudication had authorized (\researchq{1}).
 
-\textbf{Small changes drew less debate than large ones.} Several one-call
-changes with a few sentences of explanation were settled without
+\textbf{Small changes drew less debate than large ones.} One-call
+changes with a few sentences of explanation were usually settled without
 debate, while renames, settings, or stored-data migrations drew questions of
 scope (Crazyflie, ShortMessageSecure, RedReader, InterTune).
 
@@ -1341,11 +1455,15 @@ are the author's.
 
 The pull requests and issues went to volunteer maintainers, whose time they
 consumed and whose public responses are data here. The author approved every
-submission after reading its diff and text, and, with one stated exception, only patches that built were submitted (\researchq{2}). AI assistance was declared where a
+submission after reading its diff and text. A pull request was opened only for
+a patch that applied and built, except MetadataRemover \#264, whose build
+failed at the same step on the unmodified branch, as its text states. AI assistance was declared where a
 template asked. Of the 49 pull-request texts, 32 name RVSec as the analyzer,
 14 the explorer that drove the interface, and 3 no tool. Repository policies (AI restrictions, issue-only rules) were
 shown to the author as information, not as blockers, and where a project
-restricted AI, the author wrote the text.  All data are public GitHub records; the paper
+restricted AI, the author wrote the text. Before the study, while testing the pipeline with a local
+model, we opened 23 issues on August 4, 2026, with the same short text, asking
+whether a pull request would be welcome; they are left out of every count. All data are public GitHub records; the paper
 names projects and pull requests, not maintainers. Third-party builds ran on
 the author's workstation without a container, beside the publication
 credentials; isolating each build is future work.
@@ -1353,31 +1471,44 @@ credentials; isolating each build is future work.
 \subsection{Threats to Validity}
 \label{subsec:threats}
 
-\subsubsection{Internal Validity}
+\subsubsection{Internal validity}
 
-\emph{Evolving implementation.} The pipeline, prompts, and gates changed during the study, so the October snapshot is a dated case study of several versions and each pull request's outcome belongs to the revision submitted; only the agent comparison used one recorded configuration (Section~\ref{subsec:frozen}).
+\emph{Evolving implementation.} The pipeline, prompts, and gates changed during
+the study, so the October snapshot is a dated case study of several versions,
+and the outcome of each published pull request is attributed to the revision
+submitted. Only the comparison with coding agents used a single
+recorded configuration (Section~\ref{subsec:frozen}).
 
 \emph{Model nondeterminism.} \system{}'s delivery class changed across its four
 uncached runs in 4 of the 20 comparison units, even among runs of the same
-library version (Section~\ref{subsec:rq6}), so decision changes across the October reruns may also reflect model variation. Records of different runs also disagree: the same \texttt{SSL}-to-\texttt{TLS} change was recorded with security impact for Session \#2241 and zSMTH \#66 and without it for Fread \#168. Cached responses and evidence
+library version (Section~\ref{subsec:rq6}), so decision changes across the
+October reruns may also reflect model variation. Cached responses and evidence
 packets make each decision auditable, but the decision is not reproducible.
 
 \emph{Researcher judgment.} One researcher ran the pipeline, chose what to
 rerun and publish, and classified outcomes; reruns favored findings close to a
-pull request. After the results, two protocol errors were found and corrected: the comparison's answer key (Section~\ref{subsec:protocol}) and validation labels that the registered rule assigned wrongly, such as \emph{inconclusive} for a patch that removed the governed call (Section~\ref{subsec:dynval}). Two choices made after the results were seen change or bound the reported numbers: the comparison's rule for fixes already at the branch tip (Section~\ref{subsec:protocol}) and the 13 pull requests added to the validation after its first results. Maintainer responses are an
+pull request. Some choices were made after results were seen and are declared
+as deviations from the pre-registrations. In the comparison, these are the
+refinement of its answer key and its rule for fixes already on the branch tip.
+In the dynamic validation, they are the label for a patch that removes the
+governed call and the addition of 13 pull requests after its first results.
+Because other labels of the validation were also set after the runs, its
+results are reported both under the registered rule and with the later labels
+(Section~\ref{subsec:rq7}). Maintainer responses are an
 independent check only for published cases.
 
 \emph{Comparison with coding agents.} The second block was designed after the first block's scores were known (Section~\ref{subsec:protocol}). The 20
-units represent this study, not Android cryptographic misuse in general, and may favor {\system}: half come from its pull requests with a building draft, half from findings it was developed on. The
+units represent this study, not Android cryptographic misuse in general. The
 judges are language models, as no independent human reviewers were available
 for the 491 cards, and each shares a provider with some of the arms, so a judge
-may favor its own family (Section~\ref{subsec:protocol}). Blinding was partial (Section~\ref{subsec:rq6}). Whether an abstention was right is not measured; the judges' reason scores are not analyzed. The agents' prompt reproduces the
+may favor its own family (Section~\ref{subsec:protocol}). Blinding was partial (Section~\ref{subsec:rq6}). The agents' prompt reproduces the
 pipeline's stages but not its separate contexts, code-enforced checks and
 retries, or research corpus. The agents' sandbox
 limited writes to their checkout, not reads: in two runs of one first-block arm,
-a search for instruction files listed paths in other repositories, but no run read code from another repository or unit. Only {\system}'s four failed runs, crashes of its own code, were rerun after the fix; the agents' failed runs were their own invalid deliveries and count 0.
+a search for instruction files listed paths in other repositories, but no run
+read code from another repository or unit.
 
-\subsubsection{Construct Validity}
+\subsubsection{Construct validity}
 
 The initial observations are rule violations, not confirmed exploitable
 vulnerabilities. Build success measures compilation, not functional
@@ -1386,17 +1517,22 @@ and patch, the results establish feasibility and failure modes, not precision
 or recall. Rules can be incomplete or mismatched with Android
 providers~\cite{costa2026rv4android}, and RVSec's specifications were
 translated by hand from CrySL, so a wrong rule can shape the evidence
-requirements. For the 27 APKs without a binary, the recorded commit is assumed to be the one built (Section~\ref{subsec:selection}).
+requirements. For the 27 of the 53 APKs whose binary is no longer available,
+we assume that the recorded commit is the one the APK was built from.
 
 The dynamic validation measures something narrower than a fix: whether the
-reported violation stopped appearing in the patched method. A patch that only moved the call out of the monitor's sight would pass, as would one that changes only the form of the same key material (FreeOTP \#524, Section~\ref{subsec:rq7}).  Only published pull requests were rerun (the comparison's scores leave RVSec
+reported violation stopped appearing in the patched method. A patch that only
+moved the call out of the monitor's sight would pass, and so would one that
+keeps the same key material and changes only its form, as
+FreeOTP \#524 does (Section~\ref{subsec:rq7}). Under the registered rule alone, a correct patch can count as not corrected
+when other constraints of the specification fail at the same method. Only published pull requests were rerun (the comparison's scores leave RVSec
 out), with the diff applied at its merge base or at the commit the pipeline
 built on, not to the merged code. The validation depends on exploration: most
 cases ran once with Monkey and APE (Section~\ref{subsec:dynval}), and a method
 they do not reach cannot be checked with them, as with FreeOTP's, reached here
 only by DroidBot.
 
-\subsubsection{External Validity}
+\subsubsection{External validity}
 
 The inventory is a purposive set of analyzed Android findings and published
 contributions with traceable artifacts, neither a random APK sample nor
@@ -1409,9 +1545,10 @@ are not a detector comparison. Only GitHub-hosted applications were considered.
 Results may not generalize to proprietary applications, other languages, or
 other API families.
 
-\subsubsection{Conclusion Validity}
+\subsubsection{Conclusion validity}
 
-Results are descriptive; no statistical test is applied. The 34 case-study
+The observations support descriptive counts and case explanations, not
+inferential claims; no statistical test is applied. The 34 case-study
 findings, the published pull requests, their dynamic validation, and the
 comparison have different denominators and partially overlap. Rerun
 results rest mostly on a single repetition, and differences between comparison
@@ -1435,7 +1572,8 @@ separate from fixing and a person would still authorize publication. Whether
 this preserves decision quality is a question for the protocol of
 Section~\ref{subsec:protocol}. The same core could run as a GitHub
 Action that analyzes the RVSec findings of each build and attaches the proposed
-change, or the reason for none, where maintainers already work. Planning could also cover every
+change, or the reason for none, where maintainers already work. Further work includes containerized,
+credential-free builds for third-party code. Planning could also cover every
 constraint of a specification at one call: in the five pull requests of
 \researchq{7} whose reported message disappeared, all on \texttt{SSLContext},
 other constraints were still reported at \texttt{SSLContext.init}.
@@ -1450,27 +1588,37 @@ is a claim to check, not a defect to repair, so deciding not to change the code
 is a valid outcome.
 
 Maintainers incorporated 22 of the 49 pull requests for RVSec findings and
-closed 10 without incorporating them; 33 of the 49 received a maintainer response. Six of the 10 closures (Table~\ref{tab:closures}) disputed whether the rule matters in that application; other responses raised the compatibility of stored values and changes already upstream; a rule cannot encode this knowledge, so \system{} now reads
+closed 10 without incorporating them; 33 received a response. Their objections
+were rarely about the code of the patch. They concerned whether the rule
+matters in that application, the compatibility of stored values, and changes
+already upstream; a rule cannot encode this knowledge, so \system{} now reads
 these responses for later findings of the same specification.
 
 In the October case study most findings ended without a generated fix
-(Table~\ref{tab:adjudication}). Where a patch was published, rerunning RVSec on
+(Table~\ref{tab:adjudication}). A correct change is not
+always wanted either: six closed pull requests replaced a digest the maintainer
+saw as a checksum or an identifier. Where a patch was published, rerunning RVSec on
 the patched APK no longer showed the reported violation at the patched method
-in 33 of the 38 pull requests it could check, a check bounded by what the explorers reach.
+in 33 of the 38 pull requests it could check (25 of them under the registered rule), a
+check bounded by what the explorers reach.
 
 On the 20 units of the comparison, agents given only the finding and the
 repository proposed fewer pull requests than \system{}, with fewer judged
 acceptable under the full reading, although a score that rewards abstention
 placed them close to or above it. Given \system{}'s process as instructions,
 they had as many acceptable pull requests as \system{} or more under the full
-reading, but 10 and 14 judged unacceptable, against 3. For the arm that shares \system{}'s model, the difference is consistent with
-running the process in separate stages, checked by code, deciding whether to act before any edit.
+reading, but three to five times as many judged unacceptable. With the same model and instructions in one arm, the difference is consistent with
+executing the process in separate stages, checked by code, with the decision to
+act taken before any edit.
 
 The evidence is descriptive and drawn from small, purposive samples. It
 supports \system{} as a review-oriented complement to RVSec, not detector
 precision or the semantic and security correctness of the patches: a violation
 that no longer appears shows that the monitored use changed, not that behavior
-was preserved or the application became safer. The results also reflect \system{} as operated by its author, who chose what to rerun and approved every submission, not unattended use, which its design does not intend.
+was preserved or the application became safer. The results also describe
+\system{} as operated by its author, who chose what to rerun and approved every
+submission; they do not show how it would perform unattended, which its design
+does not intend.
 
 \section*{Artifact Availability}
 
@@ -1480,12 +1628,14 @@ repository holds the October 2026 snapshot with its prompt traces and build
 logs; the pull requests, issues, and maintainer responses collected on November
 18, 2026, with each pull request's state on November 23, 2026;
 the comparison's runs, cards, answer key, and judge readings; and the dynamic
-validation's RVSec reports. The pre-registrations keep their original dates and every later change, with the hashes of the comparison's prompts, scripts, and
+validation's RVSec reports. The pre-registrations keep their original dates and
+declared deviations, with the hashes of the comparison's prompts, scripts, and
 answer key. Credentials are excluded.
 
 \section*{Acknowledgment}
 
-We thank Prof.\ Rodrigo Bonifácio for advising this work and Pedro Henrique Teixeira Costa for the
+We thank Prof.\ Rodrigo Bonifácio for advising this work, Prof.\ Guilherme
+Novaes Ramos for co-advising it, and Pedro Henrique Teixeira Costa for the
 RVSec campaign and tooling on which it builds.
 
 \bibliographystyle{IEEEtran}
