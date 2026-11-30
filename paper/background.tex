@@ -1,0 +1,175 @@
+\section{Background and Related Work}
+\label{sec:background}
+
+\subsection{Cryptographic API Misuses}
+
+An API-use specification describes constraints beyond type checking, such as
+calling \texttt{load} before reading a key store or initializing a cipher
+consistently with its mode; some depend on data flow, provider behavior, or runtime
+state. Static analyzers such as CogniCrypt
+and CryptoGuard check source or bytecode against such rules, and CryLogger
+observes values at
+runtime~\cite{krueger2017cognicrypt,rahaman2019cryptoguard,piccolboni2021crylogger}.
+CrySL, the rule language behind CogniCrypt, combines allowed event sequences,
+constraints on values, and predicates that one object passes to
+another~\cite{krueger2021crysl}.
+\rev{However, accurately detecting API misuses remains challenging:
+a systematic evaluation of static API misuse detectors found
+both low precision and low recall~\cite{amann2019evaluation}.}
+
+RVSec applies runtime verification to the same problem. Its cryptographic
+monitors are generated from JavaMOP~\cite{jin2012javamop} specifications
+translated by hand from CrySL rules, and its authors found that runtime and
+static techniques expose
+different misuses~\cite{torres2023runtime}.
+\rev{RVSec's Android extension, RV4Android~\cite{costa2026rv4android},}
+instruments an APK's bytecode with these
+monitors and exercises the app on an emulator with test-generation tools such
+as Monkey~\cite{androidmonkey}, APE~\cite{gu2019ape}, and
+DroidBot~\cite{li2017droidbot}. In the reports we analyzed, each violation
+carries a code that names the broken constraint and, when available, the
+observed and expected values. The version of RVSec we used monitors 47
+cryptographic specifications.
+\rev{In a subsequent study involving 163 F-Droid~\cite{fdroid}
+applications, RVSec reported 453 unique misuses in 89
+applications, 82\% of them in bundled library
+code~\cite{costa2026effectiveness}.}
+
+A runtime monitor sees only the paths that exploration reached, and different
+exploration tools reach different code~\cite{costa2026effectiveness}, so the
+absence of a report is not evidence of correct use~\cite{costa2026rv4android}.
+On benchmarks with known misuses, RVSec's few false positives came from one
+specification stricter than the benchmark, and it missed misuses that the
+tests did not exercise or that a monitor cannot check, such as a hard-coded
+key-store password~\cite{torres2023runtime}.
+
+\rev{These findings illustrate an important distinction between
+violations of API usage specifications and security-relevant
+misuses. With respect to a given specification, a reported
+violation is a false positive if the specified constraint
+is not actually violated. Conversely, an actual violation
+may have no security impact in its application-specific
+context. The false positives reported in the RVSec benchmark
+evaluation illustrate a related issue: a detector may
+correctly identify a violation of a constraint that is
+stricter than the one accepted by the benchmark.
+Assessing the security relevance of reported violations
+therefore requires reasoning beyond the detector's output.}
+
+
+\subsection{Automated Repair and Coding Agents}
+\label{subsec:apr}
+
+Automated program repair produces candidate patches for a reported
+defect and keeps those that an oracle accepts, usually the project's tests. A
+patch can satisfy that oracle without fixing the defect, a problem known as
+patch overfitting~\cite{smith2015overfitting}.
+\rev{The oracle is also only as strong as the tests behind it:
+when an application has limited test coverage, a patch that
+compiles and passes all available tests may still introduce
+unintended behavioral changes.}
+Where repair has been deployed at scale, engineers reviewed each fix
+before it landed, as with SapFix at Facebook~\cite{marginean2019sapfix}.
+
+\rev{Existing repair approaches for cryptographic API misuses
+primarily focus on transforming insecure API usage into usage that
+conforms to predefined security rules or learned repair patterns.}
+CDRep detects seven types of misuse in Android bytecode and rewrites
+each with a fix pattern~\cite{ma2016cdrep}; Seader infers detection and
+repair templates for the Java cryptographic APIs from pairs of insecure
+and secure code~\cite{zhang2022seader}.
+\rev{LLMs have also been explored for repairing software
+defects and API misuses~\cite{xia2023apr,zhang2023apimisuse}.
+However, language models that successfully repaired synthetic and
+hand-crafted vulnerabilities struggled to correctly repair real-world
+vulnerabilities~\cite{pearce2023zeroshot}.}
+
+Coding agents run a model in a loop with tools, reading and editing files and
+running commands until the model decides the task is
+done~\cite{yang2024sweagent}; the Codex CLI~\cite{openai2026codex} and Claude
+Code~\cite{anthropic2026claudecode} run that loop on a developer's machine.
+SWE-bench \rev{evaluates patches for real GitHub issues using tests
+derived from the pull requests that resolved
+them}~\cite{jimenez2024swebench}\rev{.
+As with other test-based evaluation frameworks, passing these
+tests does not necessarily establish the correctness of a
+generated patch.}
+SWE-agent showed that the interface through which an agent views and edits a
+repository changes how many issues it resolves~\cite{yang2024sweagent}.
+Agentless \rev{explores an alternative architecture based on
+a predefined sequence of localization, repair, and patch validation
+stages, rather than allowing the model to control the workflow.
+It outperformed the open-source agents available at the time on
+SWE-bench Lite while incurring lower costs}~\cite{xia2025agentless}.
+
+
+\subsection{\texorpdfstring{\rev{Assessing Automatically Generated Changes}}{Assessing Automatically Generated Changes}}
+\label{subsec:bots}
+\label{subsec:judges-bg}
+
+\rev{The technical validity of an automatically generated change
+does not necessarily imply its acceptance by project maintainers.
+Previous studies on automated dependency updates found that,
+although bots encourage more frequent updates, developers
+often refrain from merging their pull requests because of
+compatibility concerns and the effort required to understand
+the proposed changes~\cite{mirhosseini2017autopr}.
+Pull requests submitted by bots have also been found to
+experience lower acceptance rates and longer response times
+than those submitted by human developers~\cite{wyrich2021botprs}.
+These findings highlight the importance of considering
+maintainers' perspectives when evaluating automatically
+generated changes. In the context of cryptographic API misuses,
+maintainers may additionally question the security relevance
+of a reported violation or the compatibility of its proposed
+repair with application-specific requirements.}
+
+\rev{LLMs have also been explored as automated evaluators of
+generated artifacts. Although strong LLM judges can achieve
+levels of agreement comparable to those among human
+evaluators in some tasks~\cite{zheng2023judge}, their judgments
+are susceptible to biases related to response length,
+presentation order, and preference for their own
+outputs~\cite{zheng2023judge,wang2024fair,panickssery2024selfpref}.
+Recent research on software engineering artifacts further
+suggests that the reliability of LLM-based evaluation varies
+across annotation tasks~\cite{ahmed2025annotation}.}
+
+\rev{These perspectives provide complementary means of
+assessing automatically generated artifacts.
+Maintainers' responses provide evidence of the practical
+relevance and acceptability of repair proposals, whereas
+LLM-based evaluation enables a systematic comparison of
+the artifacts produced by \system{} and general-purpose
+coding agents. We adopt both perspectives in our empirical
+study. Section~\ref{subsec:protocol} describes the measures
+we adopt to mitigate known biases in LLM-based evaluation.}
+
+
+\subsection{Positioning of This Work}
+
+\rev{Existing approaches to cryptographic API misuse
+detection identify violations of predefined usage
+constraints, while automated repair approaches typically
+focus on generating patches for reported defects.
+Our work addresses the intermediate problem of determining
+whether a reported violation warrants a repair.
+This requires reasoning about the context in which the
+API is used, the security implications of the violation,
+and the feasibility of repairing it without introducing
+unintended behavioral changes.}
+
+\rev{Like Agentless~\cite{xia2025agentless}, \system{}
+adopts a predefined sequence of stages rather than
+delegating control of the entire workflow to an LLM.
+However, its distinguishing aspect is the integration
+of explicit warning assessment into the repair process.
+Rather than assuming that every reported violation
+requires a repair, \system{} uses repository evidence
+to assess whether a repair is warranted and feasible.
+Deterministic checks constrain the decisions and artifacts
+produced throughout the pipeline, while recorded evidence
+supports the review of both repair proposals and decisions
+to abstain from patch generation.
+Section~\ref{sec:pipeline} describes how these principles
+are implemented in \system{}.}

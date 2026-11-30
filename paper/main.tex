@@ -10,6 +10,8 @@
 \usepackage{float}
 \usepackage{cite}
 \usepackage{url}
+\usepackage{xcolor}
+\newcommand{\rev}[1]{\textcolor{blue}{#1}}
 \usepackage[hidelinks]{hyperref}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
@@ -18,7 +20,7 @@
 \newcommand{\researchq}[1]{\textbf{RQ#1}}
 \newcommand{\pending}[1]{\textbf{[TODO: #1]}}
 
-\title{Cognalys: A Python Library Complementing RVSec with Evidence-Guided Analysis and Repair}
+\title{Cognalys: \rev{Evidence-Guided Analysis and Repair of Cryptographic API Misuse Warnings}}
 
 \author{\IEEEauthorblockN{João Pedro Antonow}
 \IEEEauthorblockA{Department of Computer Science (CIC)\\
@@ -33,27 +35,29 @@ Advisor: Prof.\ Rodrigo Bonifácio\\Co-advisor: Prof.\ Guilherme Novaes Ramos}}
 \maketitle
 
 \begin{abstract}
-Cryptographic API misuses remain common in Android applications. RVSec, a
-runtime verification tool, detects them while an application runs, but its
-reports say only that a specification rule was broken, not whether the
-violation holds in the source code or how to fix it safely. We propose
-\system, a Python library and command-line tool that checks each RVSec finding
-before any repair. Large language model (LLM) stages, reading repository
-evidence, decide whether the violation is real and whether a fix keeps the
-application's behavior, and deterministic checks reject what the evidence does
-not support. A confirmed violation with such a fix becomes a built patch; other
-findings end with their reason recorded. Nothing is published without human
-approval. On
-November 23, 2026, of 49 pull requests submitted for RVSec findings, 22 had
-been incorporated, 10 closed, and 17 awaited a decision; 6 of the 10 closures
-questioned the security relevance of the reported use. Rerun on the patched
-application packages (APKs), RVSec no longer reported the violation in the
-patched method for 33 of the 38 pull requests it could check. On 20 analysis
-units scored by two LLM judges, coding agents given only the finding and the
-repository had fewer pull requests judged acceptable than \system{}; agents told
-to follow its process had as many or more when the judges read patch and text,
-but also more judged unacceptable. Neither the build nor the rerun shows that a
-patch preserves behavior.
+Cryptographic API misuses remain common in Android applications\rev{, and many
+tools detect them. Whether their warnings are actionable, however, is rarely
+examined: a warning names the violated rule, not whether the violation holds in
+the code, matters for security, or can be fixed without breaking the
+application. We propose \system, a command-line tool that decides whether each
+warning is actionable before acting on it.} Large language model (LLM) stages,
+reading repository evidence, decide whether the violation is real and whether a
+fix keeps the application's behavior, and deterministic checks reject what the
+evidence does not support. A confirmed violation with such a fix becomes a
+built patch; other findings end with their reason recorded. \rev{Because the
+final decision belongs to the project's developers, \system{} submits each
+patch as a pull request, and nothing} is published without human approval.
+\rev{We evaluate \system{} in a case study with RVSec, a runtime verification
+tool.} On November 23, 2026, of 49 pull requests submitted for RVSec findings,
+22 had been incorporated, 10 closed, and 17 awaited a decision; 6 of the 10
+closures questioned the security relevance of the reported use. Rerun on the
+patched application packages (APKs), RVSec no longer reported the violation in
+the patched method for 33 of the 38 pull requests it could check. On 20
+analysis units scored by two LLM judges, coding agents given only the finding
+and the repository had fewer pull requests judged acceptable than \system{};
+agents told to follow its process had as many or more when the judges read
+patch and text, but \rev{a larger share of theirs was} judged unacceptable.
+Neither the build nor the rerun shows that a patch preserves behavior.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -62,197 +66,8 @@ language models, open-source contributions, program repair, runtime
 verification
 \end{IEEEkeywords}
 
-\section{Introduction}
-\label{sec:introduction}
-
-Misuses of Java cryptographic APIs remain common in Android
-applications~\cite{egele2013crypto,costa2026rv4android}, and many static and
-dynamic tools detect them~\cite{krueger2017cognicrypt,
-rahaman2019cryptoguard,piccolboni2021crylogger,torres2023runtime}. Detection has
-been studied extensively, but acting on a report much less. A report names the violated
-rule but does not say whether the violation matters in that application or how
-to change the program without breaking it. For example, replacing \texttt{SHA-1}
-with \texttt{SHA-256} changes the bytes that storage, synchronization, or a server
-expect, and pinning a TLS version removes protocols a peer may still need.
-
-RVSec~\cite{torres2023runtime,costa2026rv4android} monitors cryptographic API calls while an
-instrumented Android application package (APK) runs and reports each violation at the method that made the
-call. Unlike a static warning, its findings show that the misuse executes.
-They refer, however, to a compiled APK rather than to source code, so the
-reported method may be a Kotlin lambda or coroutine, a name changed by the
-compiler, or library code bundled in the app. Three steps separate such a
-finding from a patch a maintainer can accept. One must locate the code in the
-repository revision the APK was built from, decide whether the violation is real
-and matters there, and fix it without changing the application's behavior or
-breaking the build.
-
-Large language models (LLMs) make it possible to attempt these steps. They repair
-code~\cite{xia2023apr,zhang2023apimisuse}, and coding agents resolve some real
-repository issues~\cite{jimenez2024swebench,yang2024sweagent}. They also make
-the steps riskier, because a model can be wrong both about whether a
-violation matters and about its own patch~\cite{pearce2023zeroshot}. A natural
-question, then, is whether a general-purpose coding agent is enough.
-
-This paper presents \system, a Python library and command-line tool that
-checks each RVSec finding before acting on it. Because RVSec reports each
-finding at a compiled method of an Android application, the parts of \system{}
-that index the source code, map compiled methods back to it, check the drafted
-edits, and build the patched application handle Java and Kotlin Android projects
-built with Gradle; the schemas that the model stages exchange are not tied to a
-language.
-
-For every finding, \system{} first decides whether the reported violation
-occurs in the code, and then whether a fix exists that keeps the
-application's behavior. A confirmed violation with such a fix becomes a patch,
-whether or not it has security impact. Otherwise, the finding ends as an issue
-if both the violation and its security impact were confirmed, or else with its
-reason recorded, for example a false positive or a fix that needs a decision
-outside the repository.
-
-Deterministic components
-collect evidence, and LLM stages use it to adjudicate the finding and to plan,
-draft, review, and describe the patch under versioned schemas. Deterministic
-validators then reject unsupported claims, incomplete plans, known failure shapes, and text
-that describes edits absent from the diff.
-
-This work makes three contributions. The first is \system{} itself
-(Section~\ref{sec:pipeline}), which links each finding to the source revision
-it came from, decides whether it is real, and produces a reviewable patch or
-issue, or records why it abstains; deterministic checks bound its model
-stages. The second is a study of the 49 pull requests and 10 issues submitted
-for RVSec findings (Sections~\ref{subsec:rq3} and~\ref{subsec:rq7}): by
-November 23, 2026, maintainers had incorporated 22 of the pull requests and
-closed 10, and a pre-registered rerun of RVSec on the patched APKs no longer
-found the reported violation in 33 of the 38 it could check (25 of them under the
-registered rule alone). The third is a pre-registered comparison with coding
-agents on 20 analysis units, each run four times and scored by two LLM judges
-(Section~\ref{subsec:rq6}). Agents given only the finding and the repository
-had 7 to 18 pull requests judged acceptable under the full reading, against
-28 for \system{}; agents told to follow its process had 28 and 32, but 10 and
-14 judged unacceptable, against 3.
-
-\section{Background and Related Work}
-\label{sec:background}
-
-\subsection{Cryptographic API Misuses}
-
-An API-use specification describes constraints beyond type checking, such as
-calling \texttt{load} before reading a key store or initializing a cipher
-consistently with its mode; some depend on data flow, provider behavior, or runtime
-state. Static analyzers such as CogniCrypt
-and CryptoGuard check source or bytecode against such rules, and CryLogger
-observes values at
-runtime~\cite{krueger2017cognicrypt,rahaman2019cryptoguard,piccolboni2021crylogger}.
-CrySL, the rule language behind CogniCrypt, combines allowed event sequences,
-constraints on values, and predicates that one object passes to
-another~\cite{krueger2021crysl}.
-
-RVSec applies runtime verification to the same problem. Its cryptographic
-monitors are generated from JavaMOP~\cite{jin2012javamop} specifications
-translated by hand from CrySL rules, and its authors found that runtime and
-static techniques expose
-different misuses~\cite{torres2023runtime}. RVSec's Android part, published as
-RV4Android~\cite{costa2026rv4android}, instruments an APK's bytecode with these
-monitors and exercises the app on an emulator with test-generation tools such
-as Monkey~\cite{androidmonkey}, APE~\cite{gu2019ape}, and
-DroidBot~\cite{li2017droidbot}. In the reports we analyzed, each violation
-carries a code that names the broken constraint and, when available, the
-observed and expected values. The version of RVSec we used monitors 47
-cryptographic specifications. In an earlier study on 163
-F-Droid~\cite{fdroid} applications, RVSec reported 453 unique misuses in 89
-applications, 82\% of them in bundled library
-code~\cite{costa2026effectiveness}.
-
-A runtime monitor sees only the paths that exploration reached, and different
-exploration tools reach different code~\cite{costa2026effectiveness}, so the
-absence of a report is not evidence of correct use~\cite{costa2026rv4android}.
-On benchmarks with known misuses, RVSec's few false positives came from one
-specification stricter than the benchmark, and it missed misuses that the
-tests did not exercise or that a monitor cannot check, such as a hard-coded
-key-store password~\cite{torres2023runtime}. Such a false positive still
-breaks the rule as RVSec checks it; it is false in practice because a
-maintainer would see no security flaw in it, and this paper calls it a
-violation without security impact (\researchq{4}). Static API-misuse
-detectors have also shown low precision and recall~\cite{amann2019evaluation}.
-A finding thus has to be checked in the source code before it justifies an edit.
-
-\subsection{Automated Repair and Coding Agents}
-\label{subsec:apr}
-
-Automated program repair produces candidate patches for a reported
-defect and keeps those that an oracle accepts, usually the project's tests. A
-patch can satisfy that oracle without fixing the defect, a problem known as
-patch overfitting~\cite{smith2015overfitting}. \system{} has no test that
-encodes the misuse, and none of its checks observes whether the violation is
-gone. For that reason, the evaluation reruns the detector on the patched
-applications. Where repair
-has been deployed at scale, engineers reviewed each fix before it landed, as
-with SapFix at Facebook~\cite{marginean2019sapfix}. In this study, the
-author approved every submission.
-
-Repair tools for cryptographic misuses take each detector report as a defect to fix. CDRep
-detects seven types of misuse in Android bytecode and rewrites each with a fix
-pattern~\cite{ma2016cdrep}; Seader infers detection and repair templates for
-the Java cryptographic APIs from pairs of insecure and secure
-code~\cite{zhang2022seader}. LLM-based repair also starts from a known
-defect~\cite{xia2023apr,zhang2023apimisuse}, and language models that repaired
-synthetic and hand-crafted vulnerabilities struggled to fix real ones
-correctly~\cite{pearce2023zeroshot}.
-
-Coding agents run a model in a loop with tools, reading and editing files and
-running commands until the model decides the task is
-done~\cite{yang2024sweagent}; the Codex CLI~\cite{openai2026codex} and Claude
-Code~\cite{anthropic2026claudecode} run that loop on a developer's machine.
-SWE-bench accepts a patch for a real GitHub issue when tests taken from the
-pull request that resolved it pass~\cite{jimenez2024swebench}, an oracle open
-to the same overfitting. SWE-agent showed that the interface through which an agent views and edits a
-repository changes how many issues it resolves~\cite{yang2024sweagent}.
-Agentless runs a fixed sequence of localization, repair, and patch validation
-in which no model chooses the next action, and it outperformed the open-source
-agents then available on SWE-bench Lite at lower cost~\cite{xia2025agentless}.
-
-\subsection{Evaluating Generated Changes}
-\label{subsec:bots}
-\label{subsec:judges-bg}
-
-Part of our evaluation is the maintainers' decision on the pull requests we
-sent, and earlier work shows how demanding that decision is. Pull requests that bots open to upgrade
-out-of-date dependencies led projects to upgrade more often, but many were left
-unmerged, with developers citing the risk of breaking changes and the effort of
-understanding the change~\cite{mirhosseini2017autopr}. Pull requests opened by
-bots are also merged less often and wait longer for a response than those
-opened by people~\cite{wyrich2021botprs}. A dependency update can be checked
-against a release, whereas a fix for an API misuse changes the project's own
-code, and whether it is wanted depends on what that code protects.
-
-Our comparison with coding agents is scored by LLM judges, a method with
-known biases. On chat-assistant questions, strong LLM judges agreed
-with human raters about as often as humans agreed with each other, but were
-swayed by answer position and length~\cite{zheng2023judge}. The order in
-which candidates are shown can change a verdict~\cite{wang2024fair}, and judges
-can recognize their own outputs and may favor
-them~\cite{zheng2023judge,panickssery2024selfpref}. On software engineering
-artifacts, LLM ratings approach human agreement on some annotation tasks but
-not others, and agreement between models signals when they can be
-trusted~\cite{ahmed2025annotation}. Section~\ref{subsec:protocol} describes how the
-comparison accounts for these biases.
-
-\subsection{Positioning of This Work}
-
-An RVSec report says that a constraint was broken
-at a compiled method, but not whether the violation holds in the source revision
-or whether it is worth an edit, and, unlike the defects that repair studies
-start from~\cite{zhang2023apimisuse}, it may not describe a defect at all. A
-coding agent given such a report would read, edit, and build until the model
-judged the task complete, leaving the reasons for each edit in a transcript that
-does not separate what the model confirmed from what it assumed. In \system{}
-the model reads code and proposes changes; as in Agentless, code
-fixes the order of the stages and checks what each one returns. Following
-SWE-agent's point about the interface, code also selects the evidence each
-model stage reads. Any outcome, a decision not to act included, can then be
-traced back to the lines that supported it (Section~\ref{sec:pipeline}).
-Deciding from evidence whether to act, in a stage of its own that precedes any
-edit and that code checks and records, is the main contribution of this work.
+\input{introduction}
+\input{background}
 
 \section{The \system{} Pipeline}
 \label{sec:pipeline}
