@@ -238,8 +238,8 @@ file of per-finding policies, they are the explicit policy that can
 authorize an edit and give adjudication and planning the scope,
 strategy, forbidden changes, and tests.
 
-Optional external research is a separate model call restricted to official and
-primary sources; web or repository content is untrusted data that cannot
+External research, on by default for remote models, is a separate model call
+instructed to use official and primary sources; web or repository content is untrusted data that cannot
 instruct the pipeline, choose files, or authorize publication. Its shared part,
 about the API and rule, is kept in a research corpus and reused for up to 90
 days only by an identical request; the case part is always researched. The 34-finding
@@ -581,32 +581,23 @@ words, one reason per pull request, without a second coder.
 \subsection{Fixed Configuration and Units of the Comparison}
 \label{subsec:frozen}
 
-The comparison runs {\system} at one fixed configuration:
-\texttt{gpt-6.1-terra} for every stage, at high reasoning
-effort with a 32,768-token output limit, on the Flex tier, with every patch
-built and a ceiling of US\$2 per run. Four of the 80 runs of {\system}
-failed on implementation defects and were rerun on a library revision
-that fixed them. A run counts only when its recorded configuration matches this one. The
-unit's own repository is held out, so neither its maintainers' responses nor
-what earlier runs learned there reach any prompt; responses from other
-repositories to the same rule remain. The store of facts that a deterministic
-signal confirmed (Section~\ref{sec:pipeline}) holds verified imports but no
-earlier attempt. No cached model response is reused except the rule-level research from the corpus.
-
-The model was chosen by a descriptive check: eight units (10 findings from
-six applications) were rerun with \texttt{gpt-5.6-terra}, used until
-November 2, 2026, and \texttt{gpt-6.1-terra}
-under the same settings; they agreed in four units, too few to
-compare decision quality, and the lower cost of \texttt{gpt-6.1-terra}
-(\researchq{5}) supported the change.
+The comparison runs \system{} at one fixed configuration: \texttt{gpt-6.1-terra}
+for every stage, at high reasoning effort, on the Flex tier, with every patch
+built and a ceiling of US\$2 per run. \texttt{gpt-6.1-terra} replaced
+\texttt{gpt-5.6-terra} on November 2, 2026, for its lower cost
+(\researchq{5}); on eight units rerun with both, they agreed in four, too few to
+compare decision quality. The unit's own repository is held out, so neither its
+maintainers' responses nor what earlier runs learned there reach any prompt, and
+no cached model response is reused except the rule-level research from the
+corpus. Four of \system{}'s 80 runs failed on implementation defects and were
+rerun after the fix.
 
 The 20 analysis units were drawn on November 13, 2026, with a recorded seed.
-Ten come from published pull requests whose original run ended with a
-committed, building draft, stratified by their state on that date: three incorporated, five
-open, two closed by the maintainer. The other 10, nine without a pull request and one whose pull request the maintainer closed, come from the 45 distinct findings of the case study and of an earlier exploratory comparison with agents, which the pipeline analyzes again. This draw left out methods that also appear in the pull-request population of the first 10. A unit is one finding, or
-several findings the pipeline joins into a single patch
-(Section~\ref{sec:pipeline}): four units join two findings each, two within one
-method and two across two methods of one class.
+Ten come from published pull requests whose original run ended with a building
+draft (three incorporated, five open, two closed); the other 10, nine without a
+pull request and one closed, come from the 45 findings of the case study and of
+an earlier exploratory comparison. A unit is one finding or several findings
+the pipeline joins into one patch; four units join two findings.
 
 \subsection{Comparison with Coding Agents}
 \label{subsec:protocol}
@@ -662,81 +653,63 @@ billed and at list price.
 \subsection{Dynamic Validation of Published Pull Requests}
 \label{subsec:dynval}
 
-The procedure of \researchq{7} extends a pilot on the six local pull-request
-previews of the snapshot (Section~\ref{subsec:rq2}) that built an APK, and
-covers the 49 pull requests of Table~\ref{tab:origin}. Three address RVSec's
-generic specifications (\texttt{Closeable}, \texttt{Collections}), outside the
-cryptographic and TLS set the validation monitors, and are not run;
-MetadataRemover \#264 does not build. Five cases are the pilot's, whose
-validated patch is the published pull request; the pilot ran these three times
-with the same RVSec settings. Seven reports use an earlier RVSec message
-format that no current detector line matches; these are labeled by the
-specification alone, so any violation of it at the method counts. For six
-cases, the analyzed APK or the finding identity was recovered from the
-pipeline's records.
+Each published pull request is checked by running RVSec again on the original
+and the patched APK. Of the 49 pull requests of Table~\ref{tab:origin}, 45 were
+run; the other four are three on RVSec's generic specifications
+(\texttt{Closeable}, \texttt{Collections}), which the validation does not
+monitor, and MetadataRemover \#264, which does not build. Five cases come from
+a pilot on the snapshot's previews (Section~\ref{subsec:rq2}) and ran three
+times.
 
-The original and patched APK are built from the same commit and Gradle task,
-without minification; the patch is the pull request's public diff at its
-merge base, or the pipeline's diff when identical. RVSec runs on each APK in a
-clean emulator for 600~s, with Monkey and APE and its cryptographic and
-TLS specifications. Every case gets one repetition, and an inconclusive or
-nonreproducing case a second, time permitting. A failing build is retried
-once, then reported as not built, as is a patch that does not apply; the
-application's code is never edited. Labels follow a rule fixed before the
-runs: \emph{base does not reproduce} (left out of the count) when the original
-APK shows no violation of the specification at the method in any repetition;
-otherwise \emph{not corrected} when the patched method reports one in any
-repetition, \emph{corrected} when it executes without one, and
-\emph{inconclusive} when it never executes.
+Both APKs are built from the same commit and Gradle task, without
+minification, with the pull request's public diff applied at its merge base;
+the application's code is never edited. RVSec runs on each APK for 600~s in a
+clean emulator, with Monkey and APE and its cryptographic and TLS
+specifications, once per case and once more when the result is inconclusive or
+the original does not reproduce the violation.
 
-\emph{Labels.} Every label other than \emph{corrected} was checked against the
-runs, the pull request's diff, and the original source. When the patched method never executes, the case is
-\emph{corrected} if the patch removed the governed call from its file or turned
-off, by default, the condition guarding every call of the method, and \emph{not
-corrected} if the reported violation appears at another method of the same
-file. A reported message that disappeared, leaving at the method only messages
-of the specification the original APK already showed, is \emph{corrected}; a
-pull request that changes only tests is labeled as such. A case is \emph{not
-verifiable} when the reported violation appears in neither APK and its message
-is emitted by no run of the validation, which suggests that the report came
-from an earlier RVSec version.
+\emph{Labels.} A case is \emph{corrected} when the patched method runs without
+a violation of the specification, \emph{not corrected} when it still reports
+one, and \emph{inconclusive} when it never runs; cases whose original APK shows
+no violation are left out. Labels other than \emph{corrected} were checked by
+hand against the runs, the diff, and the source, which settled three
+situations: a patch that removed the call or turned off its path by default
+counts as corrected, a violation that moved to another method of the same file
+as not corrected, and a reported message that disappeared while older messages
+remained as corrected. A pull request that changes only tests is labeled as
+such, and a report whose violation appears in neither APK and whose message no
+run emits is \emph{not verifiable}. Seven reports in an older message format
+are labeled by the specification alone.
 
-\emph{Further runs.} The FreeOTP finding came from the RVSec group's
-campaign~\cite{costa2026effectiveness}; in the campaign's original report, only
-DroidBot and two explorers that could not run here reached the method, so its
-two pull requests are also run with DroidBot for 300~s and three
-repetitions, beside the Monkey and APE results. Inconclusive cases and cases whose original APK did
-not reproduce the violation got one more repetition, labeled with all
-repetitions together: a third for four cases and a fourth for BitBanana,
-inconclusive in the pilot. When the corrected patches were classified by what they change
+\emph{Further runs.} In the campaign, FreeOTP's method was reached only by
+DroidBot and two explorers unavailable here~\cite{costa2026effectiveness}, so
+its two pull requests also ran with DroidBot for 300~s, three times. When the
+corrected patches were classified by what they change
 (Section~\ref{subsec:rq7}), each reading first tried to show that the patch
-merely moved or wrapped the call. In all, 45 of the 49
-pull requests were run.
+merely moved or wrapped the call.
 
 \section{Results}
 \label{sec:results}
 
-\researchq{1}, \researchq{2}, \researchq{4}, and \researchq{5} describe the
-October 2026 snapshot (Section~\ref{sec:settings}), which holds the latest
-outcome of the 34 findings, produced on October 19 and 20 with
-\texttt{gpt-5.6-terra} by library revisions that predate the
-frozen configuration (Section~\ref{subsec:frozen}) and several routing rules.
+\researchq{1}, \researchq{2}, \researchq{4}, and \researchq{5} report the October 2026 case study (the \emph{snapshot}): the last recorded outcome of each of the 34 findings,
+from runs on October 19 and 20 with \texttt{gpt-5.6-terra}. These runs used an
+earlier version of \system{} than the comparison (Section~\ref{subsec:frozen}),
+before some of the routing rules of Section~\ref{sec:pipeline} existed.
 
 \subsection{\researchq{1}: Finding Analysis and Repairability}
 \label{subsec:rq1}
 
 The adjudication of the 34 findings recorded 17 decisions to propose a
-multi-file fix for review (Section~\ref{sec:pipeline}), four that an external
-digest contract prevented a client-only fix, and 13 decisions not to fix,
+multi-file fix for review (Section~\ref{sec:pipeline}), four in which an external digest contract prevented a client-only fix, and 13 decisions not to fix,
 recorded as no safe fix; these include the three recognized false positives
 and the three findings with insufficient evidence. Table~\ref{tab:adjudication} shows where each finding ended; an issue there is a local
 proposal, not a published issue.
 
-The three not-applicable fixes met a base branch that had already changed, in
-two cases through this work's own merged pull requests. Nextcloud Cookbook's
-base already held \#204, while Giggity's maintainer had made an equivalent
-change independently and closed \#543. In DSub2000 the reported method had been
-changed by \#160, which addressed another message of the same rule, but the
+The three not-applicable fixes met a base branch that had already changed.
+Nextcloud Cookbook's base already held this work's merged \#204, and Giggity's
+maintainer had made an equivalent change and closed \#543. In DSub2000, this
+work's \#160 had changed the reported method for another message of the same
+rule, but the
 base still initialized TLS with an accept-all trust manager; a check rejected
 the adaptation because it removed what the user's insecure-connection option
 turned on, and the port step abstained.
@@ -765,19 +738,17 @@ Total & 34 \\
 \end{tabular}
 \end{table}
 
-Six proposal decisions ended as issue proposals because generation was
-blocked. Semantic gates refused six of the 17 proposals, five of these blocked
-generations and DSub2000's adaptation at the port. An audit judged four
-refusals correct: two mOTP drafts changed a
-protocol-mandated algorithm, RedReader's changed persisted database names, and
-Droid SCEP's overrode a caller-chosen RSA key size. The other two came from
-pipeline defects. A check of the exceptions handled by MTG Familiar's draft
-read only the edited fragment and missed an enclosing \texttt{catch}, though
-the draft also needed production credentials the repository lacks. At the
-port, the option gate had not read a change the adjudication authorized for
-DSub2000. The sixth blocked generation, BitBanana's, called nonexistent
+Six of the 17 fix decisions ended as issue proposals because generation was
+blocked: semantic gates refused five drafts, and BitBanana's called nonexistent
 verifier methods, although its migration reached a pull request through its
-sibling finding. The other 10 issue proposals came from no-safe-fix or
+sibling finding. The gates also refused DSub2000's adaptation at the port. An
+audit judged four of these six refusals correct: two mOTP drafts changed a
+protocol-mandated algorithm, RedReader's changed persisted database names, and
+Droid SCEP's overrode a caller-chosen RSA key size. The other two came from pipeline defects: the exception check on MTG
+Familiar's draft read only the edited fragment and missed an enclosing
+\texttt{catch} (the draft also needed production credentials the repository
+lacks), and at the port the option gate had not read a change the adjudication
+authorized for DSub2000. The other 10 issue proposals came from no-safe-fix or
 external-contract decisions; by the snapshot's records, nine lacked the confirmed security impact that the library later began to require for an issue
 (Section~\ref{sec:pipeline}).
 
@@ -789,9 +760,8 @@ FreeOTP \texttt{CipherSpec} finding, which had no safe fix in the snapshot,
 was analyzed again in seven later runs, and FreeOTP merged a test (\#521) and
 then the production fix (\#524). Droid SCEP's issue proposal became
 pull request \#2.
-For RedReader's \texttt{sha1}
-the snapshot proposed a fix whose premise the maintainer had rejected when
-closing \#1373.
+For RedReader's \texttt{sha1}, the snapshot decided to fix what the maintainer
+had rejected when closing \#1373.
 
 \textbf{Answer to \researchq{1}.} In the October snapshot, 17 of the 34
 findings had a decision to propose a fix and 11 reached a generated fix, seven
@@ -1280,54 +1250,52 @@ and the outcome of each published pull request is attributed to the revision
 submitted. Only the comparison with coding agents used a single
 recorded configuration (Section~\ref{subsec:frozen}).
 
-\emph{Model nondeterminism.} \system{}'s delivery class changed across its four
-uncached runs in 4 of the 20 comparison units, even among runs of the same
-library version (Section~\ref{subsec:rq6}), so decision changes across the
-October reruns may also reflect model variation. Cached responses and evidence
-packets make each decision auditable, but the decision is not reproducible.
+\emph{Model nondeterminism.} Like the agents, \system{} does not always repeat
+its decision: its delivery class was the same in all four uncached runs for 16
+of the 20 comparison units, against 12 to 17 for the agent arms
+(Section~\ref{subsec:rq6}), so decision changes across the October reruns may
+also reflect model variation. Cached responses and evidence packets make each
+decision auditable, but not reproducible.
 
 \emph{Researcher judgment.} One researcher ran the pipeline, chose what to
 rerun and publish, and classified outcomes; reruns favored findings close to a
 pull request.  Maintainer responses are an
 independent check only for published cases.
 
-\emph{Comparison with coding agents.} The first block gave the agents only the finding and the repository, so they
-skipped \system{}'s stages and cost less per run (US\$0.04 to 0.13, against
-0.19); the second block gives them the same process
-(Section~\ref{subsec:protocol}). The 20
-units represent this study, not Android cryptographic misuse in general. Ten
-were drawn from published pull requests, which may favor arms that propose
-pull requests, \system{} included. The
-judges are language models, as no independent human reviewers were available
-for the 491 cards, and each shares a provider with some of the arms, so a judge
-may favor its own family; blinding was partial (Section~\ref{subsec:rq6}). The agents' prompt reproduces the
-pipeline's stages but not its separate contexts, code-enforced checks and
-retries, or research corpus. The agents' sandbox
-limited writes to their checkout, not reads: in two runs of one first-block arm,
-a search for instruction files listed paths in other repositories, but no run read code from another repository or unit. Only {\system}'s four failed runs, crashes of its own code, were rerun after the fix; the agents' failed runs were their own invalid deliveries and count 0.
+\emph{Comparison with coding agents.} The comparison is small and judged by
+models, so it shows differences between arms but cannot establish them. Its 20
+units represent this study, not Android cryptographic misuse in general, and
+ten came from published pull requests, which may favor arms that propose pull
+requests, \system{} included. The first block did not give the agents
+\system{}'s process, and they cost less per run (US\$0.04 to 0.13, against
+0.19); the second block gives them that process (Section~\ref{subsec:protocol}).
+The judges are language models, since no independent human reviewers were
+available for the 491 cards; each shares a provider with some arms, and
+blinding was partial (Section~\ref{subsec:rq6}). Only \system{}'s four failed
+runs, crashes of its own code, were rerun after the fix; the agents' failed
+runs were invalid deliveries and count 0. The agents' sandbox limited writes
+but not reads; no run read code from another repository or unit.
 
 \subsubsection{Construct validity}
 
-The initial observations are rule violations, not confirmed exploitable
-vulnerabilities. Build success measures compilation, not functional
-correctness, security, or acceptance. Because no person labeled every decision
-and patch, the results establish feasibility and failure modes, not precision
-or recall. Rules can be incomplete or mismatched with Android
-providers~\cite{costa2026rv4android}, and RVSec's specifications were
-translated by hand from CrySL, so a wrong rule can shape the evidence
-requirements. For the 29 of the 53 APKs whose binary is no longer available,
+A finding is a rule violation, not a confirmed exploitable vulnerability, and a
+passing build shows that the code compiles, not that it is correct, secure, or
+acceptable. No person labeled every decision and patch, so the results show
+feasibility and failure modes, not precision or recall. RVSec's specifications
+were translated by hand from CrySL and can be incomplete or mismatched with
+Android providers~\cite{costa2026rv4android}, so a wrong rule shapes the
+evidence the analysis asks for. For the 29 of the 53 APKs whose binary is gone,
 we assume that the recorded commit is the one the APK was built from.
 
-The dynamic validation measures something narrower than a fix: whether the
-reported violation stopped appearing in the patched method. A patch that only
-moved the call out of the monitor's sight would pass, and so would one that
-keeps the same key material and changes only its form, as
-FreeOTP \#524 does (Section~\ref{subsec:rq7}).  Only published pull requests were rerun (the comparison's scores leave RVSec
-out), with the diff applied at its merge base or at the commit the pipeline
-built on, not to the merged code. The validation depends on exploration: most
-cases ran once with Monkey and APE (Section~\ref{subsec:dynval}), and a method
-they do not reach cannot be checked with them, as with FreeOTP's, reached here
-only by DroidBot.
+The dynamic validation checks less than a fix: only that the reported violation
+stopped appearing in the patched method. A patch that moved the call out of the
+monitor's sight would pass, as would one that keeps the key material and
+changes only its form, as FreeOTP \#524 does (Section~\ref{subsec:rq7}). Each
+published pull request's diff was applied at its merge base, or at the commit
+the pipeline built on, not to the merged code. The rerun also depends on
+exploration: most cases ran once with Monkey and APE
+(Section~\ref{subsec:dynval}), so a method they do not reach cannot be checked,
+as with FreeOTP's, reached only by DroidBot.
 
 \subsubsection{External validity}
 
@@ -1359,9 +1327,9 @@ random from RVSec campaigns, and add two independent human security reviews
 per case, so that the precision of fix decisions, the unsafe-fix rate, and
 the appropriateness of abstention can be measured; the detector rerun should
 use several repetitions per APK and the original report's explorers. Since
-exploration is the first bottleneck (Section~\ref{sec:lessons}), exploration
-guided to screens of the monitored specifications could raise both findings in
-application code and patches the rerun can confirm.
+exploration is the first bottleneck (Section~\ref{sec:lessons}), explorers that
+steer toward the screens where monitored APIs run would find more misuses in
+application code and let the rerun check more patches.
 
 \system{}'s checks (semantic validation, build, port, cost ceiling) could be
 offered to coding agents as tools or as an agent skill, while judging would stay
@@ -1370,10 +1338,7 @@ this preserves decision quality is a question for the protocol of
 Section~\ref{subsec:protocol}. The same core could run as a GitHub
 Action that analyzes the RVSec findings of each build and attaches the proposed
 change, or the reason for none, where maintainers already work. Further work includes containerized,
-credential-free builds for third-party code. Planning could also cover every
-constraint of a specification at one call: in the five pull requests of
-\researchq{7} whose reported message disappeared, all on \texttt{SSLContext},
-other constraints were still reported at \texttt{SSLContext.init}.
+credential-free builds for third-party code.
 
 \section{Conclusions}
 \label{sec:conclusion}
