@@ -1,6 +1,6 @@
 # Amostra delimitada do artigo
 
-> Retrato de 22/10/2026, mantido como foi registrado. Os 49 PRs do artigo e suas origens estão em `data/paper_data/prs_publicados_49.csv` e `PULL_REQUESTS.md`; este inventário só fornece as identidades de APK e de achado dos 34 achados do estudo de caso.
+> Retrato de 22/10/2026, mantido como foi registrado. Os 49 PRs do artigo e suas origens estão em `data/paper_data/prs_publicados_49.csv` e `PULL_REQUESTS.md`; este inventário só fornece as identidades de APK e de achado dos 34 achados do estudo de caso. Os contadores atuais da união estão em `counts` de `inventario.json`: 66 achados de 53 APKs, 24 com contêiner de APK verificado e 29 só com identificador; nas 24, pacote e versionCode iguais ao rótulo em 20.
 
 Inventário montado em 22/10/2026 com os 34 findings consolidados e os casos de PRs do relatório, acrescidos dos quatro registros de publicação de 20/10. Não usa a planilha histórica de erros.
 
