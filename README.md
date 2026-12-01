@@ -77,11 +77,13 @@ Other files of a queue folder: `sources.csv` (APK, repository, and commit of eac
   `fd90351` (80 runs) and `3dee64a` (four runs rerun after implementation
   defects were fixed) of the original development repository; the code
   published in `jpantonow/cognalys` is a later revision of the same library.
-- All reported readings of the comparison use the final answer key.
-  `judges/as_registered_20261116/` keeps the versions of the cards, answer key,
-  and judge and tabulation scripts whose hashes the pre-registration records;
-  the answer key was later corrected where errors were found, and the other
-  files changed as the pre-registration records.
+- All reported readings of the comparison use the final answer key,
+  `judges/gabarito_v3.json` (its changes are listed in
+  `judges/gabarito_v3_mudancas.md`). The two earlier versions it corrects are
+  not published, so `build_gabarito_v3.py` cannot be rerun here.
+  `judges/as_registered_20261116/` keeps the versions of the cards and of the
+  judge and tabulation scripts whose hashes the pre-registration records; these
+  files later changed as the pre-registration records.
 - APK binaries, cloned third-party repositories, credentials, and the RVSec
   group's raw campaign data are not included. Run folders keep the author's
   git identity and local working paths as recorded. The campaign is described in
